@@ -1,17 +1,4 @@
-/* V12 播放器电影感出场粒子：只在 #player 打开时播放一次，不拦截点击 */
-.v12-cine-cv {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: 1;
-  transition: opacity .45s ease;
-  mix-blend-mode: screen;
-}
-.v12-cine-cv.v12-fade { opacity: 0; }
-
+/* V12 播放器入场动效：只在 #player 打开时播放一次，不拦截点击 */
 .player.v12-cine .p-top {
   animation: v12-top .9s cubic-bezier(.16,1,.3,1) both;
 }
@@ -52,7 +39,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .v12-cine-cv { display: none !important; }
   .player.v12-cine .p-top,
   .player.v12-cine .pp1,
   .player.v12-cine .pp2,
