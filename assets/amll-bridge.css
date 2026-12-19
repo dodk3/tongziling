@@ -25,8 +25,19 @@
   padding: 0;
   mix-blend-mode: normal;
   text-align: left;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
   -webkit-mask-image: none;
   mask-image: none;
+}
+
+/* AMLL 的亮/暗两层不能分别改字重，否则逐字扫描时会出现宽度抖动。 */
+#lyrBox.amll-on .amll-lyric-player [class*="lyricMainLine"],
+#lyrBox.amll-on .amll-lyric-player [class*="wordBody"],
+#lyrBox.amll-on .amll-lyric-player [class*="wordWithRuby"] {
+  font-weight: 700;
 }
 
 #lyrBox.amll-on .amll-lyric-player [data-amll-role="translation"] {
@@ -44,8 +55,28 @@
 
 @media (min-width: 820px) {
   #lyrBox.amll-on .amll-lyric-player {
-    --amll-lp-font-size: clamp(20px, 1.55vw, 25px);
+    --amll-lp-font-size: clamp(22px, 1.62vw, 29px);
     --amll-lp-line-padding-x: 8px;
+  }
+
+  /* 浅色封面下给右栏歌词一层很轻的压暗，避免白字融进专辑底色。 */
+  #player:has(#lyrBox.amll-on) .pp2 .p-body::before {
+    content: "";
+    position: absolute;
+    inset: 8% -4% 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg,
+        transparent 0%,
+        rgba(0, 0, 0, 0.10) 24%,
+        rgba(0, 0, 0, 0.20) 100%);
+    mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+  }
+
+  #player:has(#lyrBox.amll-on) .pp2 .p-slide {
+    z-index: 1;
   }
 }
 
