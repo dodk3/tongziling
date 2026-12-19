@@ -704,18 +704,17 @@
     }
   }
 
-  function hashTint(str) {
-    var h = 0;
-    str = String(str || 'x');
-    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
-    var r1 = function (h) { return 'hsl(' + h + ' 62% 58%)'; };
-    return { c1: r1(h), c2: r1((h + 42) % 360), glow: 'hsla(' + h + ' 70% 55% / .45)' };
+  /* 取色失败时只用中性灰，不用随机色相，避免切歌时出现与当前专辑无关的颜色。 */
+  var NEUTRAL_TINT = { c1: 'rgb(116,120,136)', c2: 'rgb(146,149,162)', glow: 'rgba(146,149,162,.35)' };
+  function neutralTint() {
+    return { c1: NEUTRAL_TINT.c1, c2: NEUTRAL_TINT.c2, glow: NEUTRAL_TINT.glow, neutral: true };
   }
 
   function tintFrom(url) {
     if (!url) return Promise.resolve(null);
     if (TINT[url]) return Promise.resolve(TINT[url]);
     var tries = [url];
+    if (/^https?:\/\//.test(url)) tries.push('https://images.weserv.nl/?url=' + encodeURIComponent(url));
     if (App.relay && App.relay()) tries.push(App.relay() + '/api/img?u=' + encodeURIComponent(url));
 
     function pick(el) {
@@ -739,7 +738,7 @@
     return new Promise(function (resolve) {
       var i = 0;
       function attempt() {
-        if (i >= tries.length) { var t = hashTint(url); TINT[url] = t; resolve(t); return; }
+        if (i >= tries.length) { resolve(neutralTint()); return; }
         var src = tries[i++];
         var img = new Image();
         img.crossOrigin = 'anonymous';
@@ -769,6 +768,18 @@
   }
 
   var paintSeq = 0;
+  var bgFadeTimer = 0;
+
+  /* 快速切歌时，先把仍在淡入的下一张底图落成当前底图，避免叠出多层封面。 */
+  function settleBgOverlay(bg) {
+    var pending = bg && bg.querySelector('.pbg-x');
+    if (!pending) return false;
+    bg.style.backgroundImage = pending.style.backgroundImage;
+    if (pending.getAttribute('data-cover')) bg.setAttribute('data-cover', pending.getAttribute('data-cover'));
+    if (pending.parentNode) pending.parentNode.removeChild(pending);
+    return true;
+  }
+
   function paintSong(s) {
     var seq = ++paintSeq;
     var pl = $('#player');
@@ -795,33 +806,6 @@
       img.classList.remove('cover-swap');
     }
 
-    /* 先用稳定哈希色接管，避免异步取色期间残留上一首的 --c1/--c2。 */
-    var fallbackTint = hashTint(s.cover || (s.name + '|' + s.artist));
-    pl.style.setProperty('--c1', fallbackTint.c1);
-    pl.style.setProperty('--c2', fallbackTint.c2);
-    pl.style.setProperty('--glow', fallbackTint.glow);
-
-    var bg = $('#pBg');
-    if (bg) {
-      bg.classList.remove('bg-in');
-      if (!s.cover) {
-        bg.style.backgroundImage = '';
-      } else {
-        var bgImg = new Image();
-        bgImg.onload = function () {
-          if (seq !== paintSeq) return;
-          bg.style.backgroundImage = 'url("' + coverURL + '")';
-          bg.classList.add('bg-in');
-        };
-        bgImg.onerror = function () {
-          if (seq !== paintSeq) return;
-          bg.style.backgroundImage = 'url("' + s.cover + '")';
-          bg.classList.add('bg-in');
-        };
-        bgImg.src = coverURL;
-      }
-    }
-    $$('#pBlobs i').forEach(function (b) { b.style.backgroundImage = s.cover ? 'url("' + coverURL + '")' : ''; });
     $('#pTrial').classList.remove('on');
     paintBadges('');
     /* 同步歌词屏顶部小封面条 */
@@ -832,31 +816,127 @@
     if (lhImg) { if (s.cover) lhImg.src = s.cover; else lhImg.removeAttribute('src'); }
     setPage(0);
 
-    /* 快速收掉上一首的光晕层，避免多首快速切歌时旧颜色叠在新颜色上。 */
+    var bg = $('#pBg');
+    var blobsWrap = $('#pBlobs');
+    var blobEls = $$('#pBlobs i');
     var wash = $('#pWash');
+    pl.classList.add('glow');
+
+    /* 同一张封面（同专辑连播）不重播背景过渡；若首次取色尚未落定则补上。 */
+    if (bg && coverURL && bg.getAttribute('data-cover') === coverURL && !bg.querySelector('.pbg-x')) {
+      if (bg.getAttribute('data-tint') !== '1') {
+        tintFrom(s.cover).then(function (t) {
+          if (seq !== paintSeq) return;
+          applyPalette(t);
+          if (!t.neutral) addWash(t);
+        });
+      }
+      return;
+    }
+
+    /* 先把上一首的光晕淡出，新的色块和光晕等底图交叉淡化完成后再一起进场。 */
     if (wash) {
       Array.prototype.forEach.call(wash.querySelectorAll('.wl'), function (old) {
         old.classList.remove('in');
+        old.classList.add('out');
         setTimeout(function () { if (old.parentNode) old.parentNode.removeChild(old); }, 260);
       });
     }
+    clearTimeout(bgFadeTimer);
+    if (bg) {
+      bg.removeAttribute('data-tint');
+      settleBgOverlay(bg);
+    }
 
-    tintFrom(s.cover).then(function (t) {
-      if (!t || seq !== paintSeq) return;
+    function applyPalette(t) {
+      t = t || neutralTint();
       pl.style.setProperty('--c1', t.c1);
       pl.style.setProperty('--c2', t.c2);
       pl.style.setProperty('--glow', t.glow);
-      if (wash) {
-        var layer = document.createElement('div');
-        layer.className = 'wl';
-        layer.style.background = 'radial-gradient(120% 80% at 18% 0%, ' + t.c1 + ' 0%, transparent 62%),' +
-          'radial-gradient(100% 70% at 92% 100%, ' + t.c2 + ' 0%, transparent 66%)';
-        wash.appendChild(layer);
-        requestAnimationFrame(function () { layer.classList.add('in'); });
-        setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 1500);
+      if (bg) {
+        if (t.neutral) bg.removeAttribute('data-tint');
+        else bg.setAttribute('data-tint', '1');
       }
-    });
-    pl.classList.add('glow');
+    }
+
+    function addWash(t) {
+      if (!wash || !t) return;
+      var layer = document.createElement('div');
+      layer.className = 'wl';
+      layer.style.background = 'radial-gradient(120% 80% at 18% 0%, ' + t.c1 + ' 0%, transparent 62%),' +
+        'radial-gradient(100% 70% at 92% 100%, ' + t.c2 + ' 0%, transparent 66%)';
+      wash.appendChild(layer);
+      requestAnimationFrame(function () { layer.classList.add('in'); });
+      setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 1500);
+    }
+
+    function updateBlobs(url, fadeIn) {
+      if (!blobsWrap) return;
+      blobEls.forEach(function (b) { b.style.backgroundImage = url ? 'url("' + url + '")' : ''; });
+      if (fadeIn) {
+        void blobsWrap.offsetWidth;
+        blobsWrap.classList.remove('bg-swap');
+      }
+    }
+
+    if (!s.cover) {
+      if (bg) {
+        bg.style.backgroundImage = '';
+        bg.removeAttribute('data-cover');
+        bg.classList.remove('bg-in');
+      }
+      if (blobsWrap) blobsWrap.classList.remove('bg-swap');
+      updateBlobs('', false);
+      applyPalette(neutralTint());
+      return;
+    }
+
+    var pendingTint = tintFrom(s.cover);
+    var firstCover = !bg || !bg.getAttribute('data-cover');
+    var bgImg = new Image();
+
+    function commitNewCover(url) {
+      if (seq !== paintSeq) return;
+      if (firstCover) {
+        bg.style.backgroundImage = 'url("' + url + '")';
+        bg.setAttribute('data-cover', coverURL);
+        bg.classList.add('bg-in');
+        updateBlobs(url, false);
+        pendingTint.then(function (t) {
+          if (seq !== paintSeq) return;
+          applyPalette(t);
+          addWash(t);
+        });
+        return;
+      }
+
+      /* 旧底图保持不动；新封面放在 #pBg 内部的子层上淡入，滤镜与漂移完全同步。 */
+      var overlay = document.createElement('div');
+      overlay.className = 'pbg-x';
+      overlay.style.backgroundImage = 'url("' + url + '")';
+      overlay.setAttribute('data-cover', coverURL);
+      bg.appendChild(overlay);
+      if (blobsWrap) blobsWrap.classList.add('bg-swap');
+      void overlay.offsetWidth;
+      overlay.classList.add('on');
+      bgFadeTimer = setTimeout(function () {
+        if (seq !== paintSeq) return;
+        var pending = bg.querySelector('.pbg-x');
+        bg.style.backgroundImage = 'url("' + url + '")';
+        bg.setAttribute('data-cover', coverURL);
+        if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+        updateBlobs(url, true);
+        pendingTint.then(function (t) {
+          if (seq !== paintSeq) return;
+          applyPalette(t);
+          addWash(t);
+        });
+      }, 600);
+    }
+
+    bgImg.onload = function () { commitNewCover(coverURL); };
+    bgImg.onerror = function () { commitNewCover(s.cover); };
+    bgImg.src = coverURL;
   }
 
   function paintBadges(extra) {

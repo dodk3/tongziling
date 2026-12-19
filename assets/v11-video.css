@@ -384,6 +384,22 @@
   from { opacity: .35; filter: blur(72px) saturate(1.5) brightness(.34); }
   to   { opacity: 1; filter: blur(60px) saturate(1.4) brightness(.4); }
 }
+/* V11.4.3 切歌：旧底图保持不动，新封面在同滤镜/漂移的父层内部淡入，整层一次性交接。 */
+#player #pBg .pbg-x {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .58s cubic-bezier(.22,.8,.28,1);
+  will-change: opacity;
+}
+#player #pBg .pbg-x.on { opacity: 1; }
+#player #pBlobs { transition: opacity .28s ease; }
+#player #pBlobs.bg-swap { opacity: 0 !important; }
+#player .pwash .wl.out { opacity: 0; transition-duration: .22s; }
 #player #pArtImg {
   transition: opacity .32s ease, transform .58s cubic-bezier(.2,.82,.24,1);
   will-change: opacity, transform;
