@@ -1,0 +1,157 @@
+/* AMLL (Apple Music-like Lyrics) 试验适配层。
+   只负责把流体云现有歌词数据喂给 AMLL，并把点击行转回 seek。
+   若 window.AMLL 不存在，app-ui 会自动回退到旧歌词渲染。 */
+(function () {
+  'use strict';
+
+  var host = null;
+  var player = null;
+  var mapped = [];
+  var signature = '';
+  var rafId = 0;
+  var lastFrame = 0;
+  var boundAudio = false;
+
+  function toMs(v) {
+    var n = Number(v);
+    if (!isFinite(n) || n < 0) n = 0;
+    return Math.round(n * 1000);
+  }
+
+  function lineSignature(list, opts) {
+    return [opts.trans ? 'T' : '', opts.roma ? 'R' : '']
+      .concat(list.map(function (l) {
+        var words = Array.isArray(l.w)
+          ? l.w.map(function (w) { return w.t + ':' + w.d + ':' + w.s; }).join(',')
+          : '';
+        return [l.t, l.s, l.tr || '', l.ro || '', words].join('|');
+      })).join('||');
+  }
+
+  function mapLines(list, opts) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var l = list[i];
+      var start = toMs(l.t);
+      var nextStart = i + 1 < list.length ? toMs(list[i + 1].t) : 0;
+      var words = [];
+      var lineEnd = start + 1200;
+
+      if (Array.isArray(l.w) && l.w.length) {
+        var lastWordEnd = start;
+        l.w.forEach(function (w) {
+          var ws = toMs(w.t);
+          if (ws < start) ws = lastWordEnd;
+          var duration = Number(w.d) > 0 ? toMs(w.d) : 320;
+          var we = Math.max(ws + 80, ws + duration);
+          words.push({ startTime: ws, endTime: we, word: String(w.s || '') });
+          lastWordEnd = we;
+        });
+        lineEnd = Math.max(start + 800, lastWordEnd);
+      } else {
+        lineEnd = nextStart > start ? nextStart : start + 5200;
+        words.push({ startTime: start, endTime: lineEnd, word: String(l.s || '♪') });
+      }
+
+      if (lineEnd <= start) lineEnd = start + 1000;
+
+      out.push({
+        words: words,
+        translatedLyric: opts.trans ? String(l.tr || '') : '',
+        romanLyric: opts.roma ? String(l.ro || '') : '',
+        startTime: start,
+        endTime: lineEnd,
+        isBG: false,
+        isDuet: false
+      });
+    }
+    return out;
+  }
+
+  function frame(now) {
+    rafId = requestAnimationFrame(frame);
+    if (!player || !window.App || !App.audio) return;
+    var audio = App.audio;
+    var delta = lastFrame ? Math.min(50, now - lastFrame) : 0;
+    lastFrame = now;
+
+    if (!audio.paused) {
+      player.setCurrentTime(Math.round(audio.currentTime * 1000));
+    }
+    player.update(delta);
+  }
+
+  function bindAudio() {
+    if (boundAudio || !window.App || !App.audio) return;
+    var audio = App.audio;
+    boundAudio = true;
+
+    audio.addEventListener('play', function () {
+      if (player) player.resume();
+    });
+    audio.addEventListener('pause', function () {
+      if (player) player.pause();
+    });
+    audio.addEventListener('seeked', function () {
+      if (player) player.setCurrentTime(Math.round(audio.currentTime * 1000), true);
+    });
+  }
+
+  function ensure() {
+    if (player) return true;
+    if (!window.AMLL || !AMLL.LyricPlayer) return false;
+    host = document.getElementById('amllHost');
+    if (!host) return false;
+
+    player = new AMLL.LyricPlayer();
+    host.appendChild(player.getElement());
+
+    player.addEventListener('line-click', function (event) {
+      var index = event && event.lineIndex;
+      var line = mapped[index];
+      if (line && window.App && typeof App.setSeek === 'function') {
+        App.setSeek(line.startTime / 1000);
+      }
+    });
+
+    bindAudio();
+    if (!rafId) rafId = requestAnimationFrame(frame);
+    return true;
+  }
+
+  function render(list, timeSec, opts) {
+    if (!list || !list.length || !ensure()) return;
+    opts = opts || {};
+
+    var box = document.getElementById('lyrBox');
+    if (box) box.classList.add('amll-on');
+    host.classList.add('on');
+
+    var sig = lineSignature(list, opts);
+    if (sig !== signature) {
+      mapped = mapLines(list, opts);
+      var initial = Math.round((Number(timeSec) || 0) * 1000);
+      player.setLyricLines(mapped, initial);
+      player.setCurrentTime(initial, true);
+      signature = sig;
+    }
+
+    bindAudio();
+    if (App.audio && App.audio.paused) player.pause();
+    else player.resume();
+  }
+
+  function clear() {
+    var box = document.getElementById('lyrBox');
+    if (box) box.classList.remove('amll-on');
+    if (host) host.classList.remove('on');
+    signature = '';
+    mapped = [];
+  }
+
+  window.AMLLBridge = {
+    available: function () { return !!(window.AMLL && AMLL.LyricPlayer); },
+    render: render,
+    clear: clear
+  };
+})();

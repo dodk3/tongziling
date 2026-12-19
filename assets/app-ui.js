@@ -971,6 +971,14 @@
     applyLyrFont();
     var lrcBadge = $('#pBadges .lyric-src');
     if (lrcBadge) lrcBadge.style.display = list.length ? '' : 'none';
+    if (list.length && window.AMLLBridge && window.AMLLBridge.available()) {
+      window.AMLLBridge.render(list, App.audio.currentTime || 0, {
+        trans: !!lyrSet.trans,
+        roma: !!lyrSet.roma
+      });
+      return;
+    }
+    if (window.AMLLBridge) window.AMLLBridge.clear();
     if (!list.length) {
       if (lyrKey !== 'empty') {
         track.innerHTML = '<div class="lyric-message-container"><span class="message-text">纯音乐，请欣赏</span></div>';
@@ -1030,6 +1038,7 @@
     box.dataset.dg = '1';
     var startY = 0, baseY = 0, active = false, moved = false;
     box.addEventListener('pointerdown', function (e) {
+      if (box.classList.contains('amll-on')) return;
       startY = e.clientY; baseY = lyrCur; active = true; moved = false;
     });
     box.addEventListener('pointermove', function (e) {

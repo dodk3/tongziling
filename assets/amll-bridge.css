@@ -1,0 +1,57 @@
+/* AMLL 试验层：只在 #lyrBox.amll-on 时接管歌词区，旧歌词 DOM 保留以便快速回退。 */
+#amllHost {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  z-index: 1;
+  touch-action: pan-y;
+}
+
+#lyrBox.amll-on #amllHost {
+  display: block;
+}
+
+#lyrBox.amll-on #lyrTrack {
+  display: none !important;
+}
+
+#lyrBox.amll-on .amll-lyric-player {
+  --amll-lp-color: #ffffff;
+  --amll-lp-hover-bg-color: transparent;
+  --amll-lp-font-size: clamp(21px, 5.4vw, 29px);
+  --amll-lp-line-padding-x: 22px;
+  box-sizing: border-box;
+  padding: 0;
+  mix-blend-mode: normal;
+  text-align: left;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+#lyrBox.amll-on .amll-lyric-player [data-amll-role="translation"] {
+  margin-top: 8px;
+  font-size: 0.58em;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+#lyrBox.amll-on .amll-lyric-player [data-amll-role="romanization"] {
+  margin-top: 5px;
+  font-size: 0.5em;
+  opacity: 0.58;
+}
+
+@media (min-width: 820px) {
+  #lyrBox.amll-on .amll-lyric-player {
+    --amll-lp-font-size: clamp(20px, 1.55vw, 25px);
+    --amll-lp-line-padding-x: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lyrBox.amll-on .amll-lyric-player * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
