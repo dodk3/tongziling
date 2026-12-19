@@ -3,7 +3,7 @@
 一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和电影感出场动效。
 
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f?style=for-the-badge)](https://dodk3.github.io/tongziling/)
-[![版本](https://img.shields.io/badge/version-11.4.1-6d7cff?style=for-the-badge)]()
+[![版本](https://img.shields.io/badge/version-11.4.2-6d7cff?style=for-the-badge)]()
 [![PWA](https://img.shields.io/badge/PWA-可安装-7c5cff?style=for-the-badge)]()
 
 > 项目仅用于前端交互、音频可视化和 Web 技术学习。仓库不存储、不上传任何受版权保护的音频文件；音乐接口与播放内容均来自第三方服务，版权归原平台和权利人所有。
@@ -17,7 +17,7 @@
 ## 功能亮点
 
 - **响应式播放页**：桌面端左封面、右歌词与底部控制条；移动端支持封面/歌词分页滑动。
-- **逐字歌词**：接入 Apple Music-like Lyrics（AMLL）渲染层，支持翻译、罗马音、歌词偏移、字号调节和点击跳转；播放页带缓慢流动的专辑模糊底图与 PC 左缘频谱，无歌词或纯音乐时自动回退到内置简洁提示。
+- **逐字歌词**：接入 Apple Music-like Lyrics（AMLL）渲染层，使用 700 字重与官方混合模式，支持翻译、罗马音、歌词偏移、字号调节和点击跳转；播放页带大半径专辑模糊流体漂移底图与 PC 左缘频谱，无歌词或纯音乐时自动回退到内置简洁提示。
 - **动态氛围**：封面主色提取、流动背景、播放状态动效和 PC 左缘实时频谱。
 - **播放控制**：顺序/随机/单曲循环、单曲循环指定次数、进度拖拽、音量和播放队列。
 - **邮箱账号体系**：QQ/邮箱验证码、密码登录、验证码登录、实时密码强度提示。

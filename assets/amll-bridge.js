@@ -124,7 +124,9 @@
     opts = opts || {};
 
     var box = document.getElementById('lyrBox');
+    var p = document.getElementById('player');
     if (box) box.classList.add('amll-on');
+    if (p) p.classList.add('amll-fluid');
     host.classList.add('on');
 
     var sig = lineSignature(list, opts);
@@ -143,7 +145,9 @@
 
   function clear() {
     var box = document.getElementById('lyrBox');
+    var p = document.getElementById('player');
     if (box) box.classList.remove('amll-on');
+    if (p) p.classList.remove('amll-fluid');
     if (host) host.classList.remove('on');
     signature = '';
     mapped = [];
