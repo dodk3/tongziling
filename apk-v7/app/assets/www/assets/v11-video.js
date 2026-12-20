@@ -1,0 +1,270 @@
+/* V11.1 播放器增强：
+   1. PC 左缘频谱优先用 captureStream/Analyser 对齐真实声音，失败再平滑模拟；
+   2. 单曲循环遍数浮层；
+   3. 切歌/歌词过渡的 GPU 合成优化。 */
+(function () {
+  'use strict';
+
+  var player = document.getElementById('player');
+  if (!player) return;
+
+  var BAR_COUNT = 30;
+  var root = document.createElement('div');
+  root.className = 'v11-edge-spectrum';
+  root.setAttribute('aria-hidden', 'true');
+  var bars = [];
+  for (var i = 0; i < BAR_COUNT; i++) {
+    var bar = document.createElement('i');
+    bar.className = 'v11-es-bar';
+    root.appendChild(bar);
+    bars.push(bar);
+  }
+  player.appendChild(root);
+
+  var levels = new Array(BAR_COUNT).fill(0.16);
+  var raf = 0;
+  var lastFrame = 0;
+  var audioCtx = null;
+  var analyser = null;
+  var freqData = null;
+  var captureTried = false;
+  var realSignal = false;
+
+  function desktop() { return window.innerWidth >= 820; }
+  function audio() { return window.App && App.audio ? App.audio : null; }
+
+  function ensureCapture() {
+    if (captureTried || analyser) return;
+    var a = audio();
+    if (!a) return;
+    captureTried = true;
+    try {
+      var stream = null;
+      if (a.captureStream) stream = a.captureStream();
+      else if (a.mozCaptureStream) stream = a.mozCaptureStream();
+      if (!stream || !stream.getAudioTracks || !stream.getAudioTracks().length) return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      var src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.78;
+      analyser.minDecibels = -88;
+      analyser.maxDecibels = -18;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      src.connect(analyser);
+      if (audioCtx.state === 'suspended' && !a.paused) audioCtx.resume().catch(function () {});
+    } catch (e) {
+      audioCtx = null; analyser = null; freqData = null;
+    }
+  }
+
+  function getAnalyserData() {
+    var a = audio();
+    if (!a || a.paused || a.ended) return null;
+
+    /* 音效/旧频谱模块已经建过 AnalyserNode 时直接复用。 */
+    var bus = window.LiuBus;
+    if (bus && bus.ana && bus.freq) {
+      try {
+        bus.ana.getByteFrequencyData(bus.freq);
+        return {
+          data: bus.freq,
+          bins: bus.ana.frequencyBinCount,
+          sampleRate: (bus.ctx && bus.ctx.sampleRate) || 44100,
+          fftSize: bus.ana.fftSize
+        };
+      } catch (e) {}
+    }
+
+    ensureCapture();
+    if (analyser && freqData) {
+      try {
+        analyser.getByteFrequencyData(freqData);
+        return {
+          data: freqData,
+          bins: analyser.frequencyBinCount,
+          sampleRate: audioCtx.sampleRate || 44100,
+          fftSize: analyser.fftSize
+        };
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function sampleBins(info) {
+    var data = info.data;
+    var fft = info.fftSize || info.bins * 2;
+    var sr = info.sampleRate || 44100;
+    var maxHz = Math.min(14000, sr / 2 * 0.82);
+    var sum = 0;
+    var max = 0;
+    var out = [];
+    for (var i = 0; i < BAR_COUNT; i++) {
+      var f0 = 42 * Math.pow(maxHz / 42, i / BAR_COUNT);
+      var f1 = 42 * Math.pow(maxHz / 42, (i + 1) / BAR_COUNT);
+      var b0 = Math.max(1, Math.floor(f0 * fft / sr));
+      var b1 = Math.max(b0 + 1, Math.min(info.bins - 1, Math.ceil(f1 * fft / sr)));
+      var v = 0;
+      for (var k = b0; k < b1; k++) v += data[k] || 0;
+      v = v / (b1 - b0) / 255;
+      out.push(v);
+      sum += v;
+      if (v > max) max = v;
+    }
+    return { bars: out, avg: sum / BAR_COUNT, max: max };
+  }
+
+  function simulated(index, t, playing) {
+    var u = index / (BAR_COUNT - 1);
+    var envelope = 0.32 + 0.68 * Math.sin(Math.PI * u);
+    var waveA = 0.5 + 0.5 * Math.sin(t * 2.15 + index * 0.58);
+    var waveB = 0.5 + 0.5 * Math.sin(t * 3.35 - index * 0.31 + 1.7);
+    var pulse = playing ? 0.20 + 0.54 * Math.pow(waveA * 0.62 + waveB * 0.38, 1.7) : 0.07;
+    return Math.max(0.07, Math.min(0.95, (0.11 + pulse) * envelope));
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    if (!desktop() || !player.classList.contains('on')) {
+      root.classList.remove('is-on');
+      return;
+    }
+    root.classList.add('is-on');
+    if (now - lastFrame < 42) return;
+    lastFrame = now;
+
+    var a = audio();
+    var playing = !!(a && !a.paused && !a.ended);
+    var info = playing ? getAnalyserData() : null;
+    var sampled = info ? sampleBins(info) : null;
+    realSignal = !!(sampled && sampled.max > 0.035);
+
+    var t = now / 1000;
+    for (var i = 0; i < BAR_COUNT; i++) {
+      var target;
+      if (realSignal) {
+        /* 低频在下方，镜像成参考视频里的纵向阶梯；轻微增益让弱音也可见。 */
+        var idx = BAR_COUNT - 1 - i;
+        target = Math.max(0.08, Math.min(1, Math.pow(sampled.bars[idx] * 1.28, 0.82)));
+      } else {
+        target = simulated(i, t, playing);
+      }
+      var cur = levels[i];
+      var next = cur + (target - cur) * (target > cur ? 0.46 : 0.18);
+      levels[i] = next;
+      bars[i].style.setProperty('--v', next.toFixed(3));
+    }
+  }
+
+  function start() { if (!raf) raf = requestAnimationFrame(frame); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+
+  if (window.App && App.on) {
+    App.on('playing', function (on) {
+      if (on) {
+        ensureCapture();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+      }
+    });
+    App.on('song', function () {
+      captureTried = false;
+      analyser = null;
+      freqData = null;
+      audioCtx = null;
+      realSignal = false;
+    });
+  }
+
+  /* ---------- 单曲循环遍数 ---------- */
+  var loopBtn = document.getElementById('btnLoop');
+  if (loopBtn && window.App) {
+    var loopPop = document.createElement('div');
+    loopPop.className = 'v11-loop-pop';
+    loopPop.innerHTML =
+      '<b>单曲播放遍数</b>' +
+      '<div class="v11-loop-opts">' +
+      '<button data-n="0">∞ 无限</button>' +
+      '<button data-n="1">1 遍</button>' +
+      '<button data-n="3">3 遍</button>' +
+      '<button data-n="5">5 遍</button>' +
+      '<button data-n="10">10 遍</button>' +
+      '</div><small>达到设定遍数后自动切下一首</small>';
+    document.body.appendChild(loopPop);
+
+    function currentLimit() { return App.S && App.S.loopLimit || 0; }
+    function syncLoop() {
+      var m = App.S && App.S.loop || 'seq';
+      player.dataset.loop = m;
+      loopBtn.dataset.limit = String(currentLimit());
+      Array.prototype.forEach.call(loopPop.querySelectorAll('button'), function (b) {
+        b.classList.toggle('on', Number(b.dataset.n) === currentLimit());
+      });
+    }
+    function placePop() {
+      var r = loopBtn.getBoundingClientRect();
+      loopPop.style.left = Math.max(12, Math.min(window.innerWidth - 236, r.left - 78)) + 'px';
+      loopPop.style.bottom = Math.max(90, window.innerHeight - r.top + 12) + 'px';
+    }
+    function openPop() { syncLoop(); placePop(); loopPop.classList.add('on'); }
+    function closePop() { loopPop.classList.remove('on'); }
+
+    var pressTimer = 0;
+    var longFired = false;
+    loopBtn.addEventListener('pointerdown', function () {
+      longFired = false;
+      pressTimer = setTimeout(function () {
+        longFired = true;
+        openPop();
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 480);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      loopBtn.addEventListener(ev, function () { clearTimeout(pressTimer); });
+    });
+    loopBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); openPop(); });
+    loopBtn.addEventListener('click', function (e) {
+      if (longFired) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        longFired = false;
+      } else {
+        closePop();
+      }
+    }, true);
+    loopBtn.addEventListener('click', function () {
+      setTimeout(function () {
+        if (App.S.loop === 'one') {
+          try {
+            if (!localStorage.getItem('fc3.loopHint')) {
+              localStorage.setItem('fc3.loopHint', '1');
+              if (App.toast) App.toast('长按循环按钮，可设置播放遍数');
+            }
+          } catch (e) {}
+        }
+      }, 0);
+    });
+    loopPop.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-n]');
+      if (!b) return;
+      var n = Number(b.dataset.n);
+      if (App.setLoopLimit) App.setLoopLimit(n);
+      if (App.S.loop !== 'one' && App.setLoop) App.setLoop('one');
+      syncLoop();
+      closePop();
+    });
+    document.addEventListener('click', function (e) {
+      if (!loopPop.classList.contains('on')) return;
+      if (e.target === loopBtn || loopPop.contains(e.target)) return;
+      closePop();
+    });
+    window.addEventListener('resize', closePop);
+    if (App.on) {
+      App.on('loop', syncLoop);
+      App.on('looplimit', syncLoop);
+    }
+    syncLoop();
+  }
+})();

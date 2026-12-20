@@ -1,0 +1,186 @@
+/* ===========================================================
+   宽屏（平板 / 桌面）适配 —— 普通版与 Pro 共用
+   手机：原样不动；≥760 平板收成居中单栏；≥1080 放大列数并两栏列表
+   =========================================================== */
+
+@media (min-width:760px){
+  html,body{background:var(--bg)}
+  html[data-theme="dark"] body{background:#04050a}
+  #app{
+    max-width:720px;margin:0 auto;background:var(--bg);
+    border-left:1px solid var(--line);border-right:1px solid var(--line);
+    box-shadow:0 0 90px rgba(0,0,0,.12);
+  }
+  html[data-theme="dark"] #app{box-shadow:0 0 90px rgba(0,0,0,.55)}
+  .view{padding:0 26px 170px}
+  .hd{padding:16px 26px 8px}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .grid .pl-card b, .grid .pl-card .t{font-size:13.5px}
+  .hero h2{font-size:32px}
+  .sec h3{font-size:17px}
+  .mini{max-width:calc(720px - 24px)}
+  .tabbar{border-radius:18px}
+  /* 播放器：宽屏收成居中一块舞台（不改内部布局，避免滑动错位） */
+  .player{left:calc(50% - 280px);right:calc(50% - 280px);border-radius:24px;
+    border:1px solid rgba(255,255,255,.07)}
+  .player::before{content:"";position:fixed;inset:0;z-index:-1;display:none;
+    background:rgba(3,4,8,.93);pointer-events:none}
+  .player.on::before{display:block}
+  .player.on{box-shadow:0 30px 90px rgba(0,0,0,.7)}
+  .player .p-art{max-width:330px;margin-left:auto;margin-right:auto}
+  .detail .dt-list{max-width:100%}
+}
+
+@media (min-width:1080px){
+  #app{max-width:1040px}
+  .view{padding:0 40px 180px}
+  .hd{padding:18px 40px 10px}
+  .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .hero{margin:18px 0 30px}
+  .hero h2{font-size:38px}
+  .mini{max-width:calc(1040px - 32px)}
+  /* 搜索结果 / 歌单详情：桌面两栏，一屏看更多 */
+  #searchBody .rows, #plBody .rows, .dt-list{
+    display:grid;grid-template-columns:1fr 1fr;gap:4px 22px;align-content:start;
+  }
+  .comm-body #commBody{max-width:760px;margin:0 auto}
+  .detail .dt-list{max-width:100%;padding:0 40px 40px}
+  .detail .dt-hero .dt-info{max-width:1040px;margin:0 auto}
+.player{left:calc(50% - 300px);right:calc(50% - 300px)}
+}
+
+/* 横屏矮屏（手机横过来 / 小平板）不把封面撑爆 */
+@media (min-width:760px) and (max-height:520px){
+  .player .p-art{max-width:180px}
+  .player .p-page{justify-content:center}
+}
+
+/* ===========================================================
+   V5 播放器 · 平板 / 桌面双栏版
+   ≥820：全屏舞台 + 左封面右歌词（评论），控制条居中横跨
+   =========================================================== */
+@media (min-width:820px){
+  .player{
+    position:fixed;inset:0;left:0;right:0;border-radius:0;border:0;
+    display:flex;flex-direction:column;
+    background:var(--bg);
+  }
+  html[data-theme="dark"] .player{background:#05060b}
+  .player::before{display:none!important}
+  .player .pwash::after{background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,.34) 42%,var(--bg) 96%)}
+  .player .pbg{inset:-30%;filter:blur(90px) saturate(160%);opacity:.34}
+  .player .pblobs i{filter:blur(70px) saturate(170%);opacity:.4}
+
+  .p-top{top:22px;right:32px;left:auto;gap:10px}
+  .p-top .bt-chip{margin-right:0}
+
+  /* 双栏主体 */
+  /* 宽屏不用位移滑入，改淡入，避免 transform 抖动 */
+  #player{transform:none!important;display:none;opacity:1;pointer-events:auto}
+  #player.on{display:flex}
+  #player .p-seg{position:static!important;top:auto;right:auto;left:auto;bottom:auto;
+    align-self:flex-start;margin:0 0 10px;padding:3px;border-radius:12px;background:rgba(255,255,255,.06)}
+  #player .p-pages{
+    width:100%!important;max-width:1080px;margin:0 auto;flex:1;min-height:0;
+    display:grid;grid-template-columns:minmax(260px,360px) minmax(340px,1fr);
+    gap:clamp(28px,4.2vw,64px);align-items:center;
+    padding:24px clamp(24px,4vw,56px) 0;
+    transform:none!important;transition:none!important;
+  }
+  #player .p-page{flex:none!important;width:auto!important;height:auto!important;overflow:visible;min-width:0}
+  #player{--pp2h:min(60vh,540px)}
+  #player .pp2{height:var(--pp2h)!important}
+
+  /* 左：封面 */
+  .pp1{align-items:flex-start;justify-content:center;gap:22px;padding:0}
+  .pp1 .p-art{
+    width:min(340px,100%);max-width:340px;max-height:36vh;aspect-ratio:1;
+    border-radius:22px;box-shadow:0 32px 70px rgba(0,0,0,.6);
+  }
+  .pp1 .p-meta{align-items:flex-start;text-align:left;width:100%}
+  .pp1 .p-title{font-size:22px;line-height:1.3}
+  .pp1 .p-artist{font-size:13.5px}
+  .pp1 .p-badges{justify-content:flex-start}
+
+  /* 右：歌词 / 评论 */
+  #player .pp2{display:flex;flex-direction:column;position:relative}
+  .lyr-head{display:none}
+  .p-seg{align-self:flex-start;margin:0 0 6px;padding:3px;border-radius:12px}
+  .seg-btn{padding:7px 16px;font-size:12.5px}
+  #player .p-body{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:0;
+    background:none!important;border:0!important;box-shadow:none!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  /* 播放器内部恒为深色，歌词面板统一用暗底，不跟浅色主题走 */
+  .p-slide{position:absolute;inset:0;height:100%!important}
+  .lyr{padding:0}
+  /* 宽屏歌词面板恒为暗底，文字强制亮色 */
+  #player .lrc-line .content{color:rgba(255,255,255,.86);font-size:clamp(15px,1.3vw,18px)}
+  #player .lrc-line.near{opacity:.72;filter:none;transform:none}
+  #player .lrc-line.far{opacity:.44;filter:none;transform:none}
+  #player .lrc-line.near .content{color:rgba(255,255,255,.66)}
+  #player .lrc-line.far .content{color:rgba(255,255,255,.46)}
+  #player .lrc-line.on .content{color:#fff;font-size:clamp(18px,1.6vw,23px);text-shadow:0 4px 26px rgba(0,0,0,.6)}
+  #player .lrc-line .content-sub{color:rgba(255,255,255,.5)}
+  #player #lyrBox{height:calc(var(--pp2h) - 51px)!important;overflow:hidden}
+  #player #lyrTrack{padding:12vh 22px}
+  #player .lyr-set-pop{color:#fff}
+  #slideCmt .cmt,#slideCmt .cmt-head{padding-left:20px;padding-right:20px}
+  .cmt-head{padding:16px 20px 6px}
+  .lyr-toolbar-btn{bottom:14px;right:14px;width:32px;height:32px}
+  .lyr-set-pop{bottom:56px;right:14px}
+
+  /* 底部控制条 */
+  .p-dots{display:none}
+  .p-foot{padding:10px 0 calc(20px + env(safe-area-inset-bottom))}
+  .p-dock{max-width:720px;margin:0 auto;padding:0 24px}
+  .p-progress{max-width:none}
+  .p-ctrl{justify-content:center;gap:34px}
+  .p-note{bottom:auto;top:calc(100% - 180px);left:50%;right:auto;transform:translate(-50%,0);max-width:520px;width:calc(100% - 64px)}
+  .p-trial .pt-card{max-width:420px}
+}
+
+@media (min-width:820px) and (max-height:640px){
+  .pp1 .p-art{max-height:30vh;max-width:270px}
+  .pp2{height:min(58vh,420px)}
+  .p-foot{padding-bottom:12px}
+}
+
+/* 超宽：封面再大一点，留白更松 */
+@media (min-width:1440px){
+  #player .p-pages{max-width:1180px;grid-template-columns:minmax(320px,400px) minmax(380px,1fr)}
+  .pp1 .p-art{max-width:400px;max-height:42vh}
+}
+
+/* 竖屏平板：歌词面板加高，占满视觉重心 */
+@media (min-width:820px) and (orientation:portrait){
+  #player{--pp2h:min(66vh,660px)}
+  #player .p-pages{padding-top:0;grid-template-columns:minmax(220px,310px) minmax(0,1fr);gap:clamp(18px,3vw,44px)}
+}
+
+/* 宽屏顶栏：三个按钮并排不挤压 */
+@media (min-width:820px){
+  #player .p-top{position:absolute;top:22px;right:clamp(24px,3vw,40px);left:auto;
+    display:flex;align-items:center;justify-content:flex-end;gap:9px;z-index:60;width:auto;max-width:none;
+    padding:0}
+  #player .p-top .pbtn,#player .p-top .v6-btn{flex:none}
+  #player .bt-chip{max-width:220px}
+  #player .lrc-line .content{max-width:100%;overflow-wrap:anywhere}
+}
+
+/* ===== 宽屏：歌词/评论胶囊并入顶栏，与按钮同排同高 ===== */
+@media (min-width:820px){
+  #player .p-top .p-seg{
+    position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+    margin:0 4px 0 0!important;align-self:center!important;
+    height:34px!important;padding:3px!important;border-radius:17px!important;
+    display:flex!important;align-items:center;gap:2px;
+    background:rgba(18,20,28,.52)!important;border:1px solid rgba(255,255,255,.13)!important;
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  }
+  #player .p-top .p-seg .seg-btn{
+    height:26px!important;line-height:26px!important;padding:0 13px!important;
+    font-size:12.5px!important;border-radius:13px!important;display:flex;align-items:center;gap:5px;
+  }
+  #player .p-top .p-seg .seg-btn svg{width:13px!important;height:13px!important}
+  #player .pp2{padding-top:0}
+}

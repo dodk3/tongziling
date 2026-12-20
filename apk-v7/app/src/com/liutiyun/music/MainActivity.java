@@ -19,6 +19,7 @@ import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -81,7 +82,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.9.2");
+        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.9.3");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
@@ -99,6 +100,16 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleUrl(url);
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return serveBundled(request != null ? request.getUrl() : null);
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                return serveBundled(url == null ? null : Uri.parse(url));
             }
 
             @Override
@@ -144,6 +155,62 @@ public class MainActivity extends Activity {
         pendingCmd = getIntent() != null ? getIntent().getStringExtra("cmd") : null;
         pendingShare = extractShare(getIntent());
         maybeAskNotification();
+    }
+
+    /** 优先使用 APK 内置网页外壳，避免 GitHub Pages 网络慢时启动页一直转圈；未命中的资源仍走网络。 */
+    private WebResourceResponse serveBundled(Uri uri) {
+        if (uri == null || !"https".equals(uri.getScheme())
+                || !"dodk3.github.io".equals(uri.getHost())) return null;
+        String path = uri.getPath();
+        if (path == null || !path.startsWith("/tongziling/")) return null;
+        String rel = path.substring("/tongziling/".length());
+        if (rel.isEmpty() || rel.endsWith("/")) rel += "index.html";
+        if (rel.contains("..")) return null;
+        java.io.InputStream in = null;
+        String assetPath = "www/" + rel;
+        try {
+            in = getAssets().open(assetPath);
+        } catch (Exception missing) {
+            try {
+                if (rel.lastIndexOf('.') >= 0) return null;
+                in = getAssets().open("www/index.html");
+                rel = "index.html";
+            } catch (Exception fatal) {
+                return null;
+            }
+        }
+        java.util.Map<String, String> headers = new java.util.HashMap<>();
+        headers.put("Cache-Control", "no-cache");
+        String mime = bundledMime(rel);
+        String encoding = isBinaryAsset(rel) ? null : "UTF-8";
+        return new WebResourceResponse(mime, encoding, 200, "OK", headers, in);
+    }
+
+    private boolean isBinaryAsset(String name) {
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        return n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg")
+                || n.endsWith(".gif") || n.endsWith(".webp") || n.endsWith(".ico")
+                || n.endsWith(".woff") || n.endsWith(".woff2") || n.endsWith(".ttf")
+                || n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".flac");
+    }
+
+    private String bundledMime(String name) {
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        if (n.endsWith(".html") || n.endsWith(".htm")) return "text/html";
+        if (n.endsWith(".js")) return "application/javascript";
+        if (n.endsWith(".css")) return "text/css";
+        if (n.endsWith(".json")) return "application/json";
+        if (n.endsWith(".webmanifest")) return "application/manifest+json";
+        if (n.endsWith(".svg")) return "image/svg+xml";
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
+        if (n.endsWith(".gif")) return "image/gif";
+        if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".ico")) return "image/x-icon";
+        if (n.endsWith(".woff2")) return "font/woff2";
+        if (n.endsWith(".woff")) return "font/woff";
+        if (n.endsWith(".ttf")) return "font/ttf";
+        return "application/octet-stream";
     }
 
     private void flushCmd() {

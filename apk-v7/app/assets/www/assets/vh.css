@@ -1,0 +1,305 @@
+/* ============================================================
+   VH Skin — 全屏播放器视觉层（对标 VoiceHub / LaoShui）
+   只覆盖视觉：近黑舞台、模糊封面背景、中性玻璃控件、白色细进度、
+   左对齐歌词的透明度+缩放景深。不改动播放逻辑与布局结构。
+   PC/宽屏（≥820）沿用 wide.css 双栏排版，本文件只统一视觉 token。
+   删除本文件引用即可整体回退。作用域限定 #player。
+   ============================================================ */
+
+#player{
+  /* VoiceHub ClassicDark · lyrics-modal 变量（自行取值，非拷贝源码） */
+  --vh-text:#ffffff;
+  --vh-text-2:rgba(255,255,255,.88);
+  --vh-muted:rgba(255,255,255,.62);
+  --vh-faint:rgba(255,255,255,.40);
+  --vh-surface:rgba(255,255,255,.10);
+  --vh-surface-2:rgba(255,255,255,.18);
+  --vh-track:rgba(255,255,255,.22);
+  --vh-radius-cover:13px;
+  background:#0a0a0c;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",
+    "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+
+/* ---------- 背景：模糊封面压暗 + 中性暗角与上下渐隐（无彩色光污染） ---------- */
+#player .pbg{
+  filter:blur(64px) brightness(.42) saturate(1.35);
+  opacity:.9;
+  transform:scale(1.3);
+}
+#player .pblobs i{
+  filter:blur(56px) saturate(1.1) brightness(.4);
+  opacity:.3;
+}
+#player .pwash::after{
+  background:
+    radial-gradient(125% 95% at 50% 42%,
+      rgba(0,0,0,.08) 0%,
+      rgba(0,0,0,.34) 72%,
+      rgba(0,0,0,.58) 100%),
+    linear-gradient(180deg,
+      rgba(0,0,0,.34) 0%,
+      rgba(0,0,0,.05) 24%,
+      rgba(0,0,0,.08) 52%,
+      rgba(0,0,0,.58) 86%,
+      rgba(6,6,8,.92) 100%);
+}
+
+/* ---------- 顶栏：轻玻璃圆钮（克制描边与投影） ---------- */
+#player .p-top .pbtn,
+#player .p-top .v6-btn,
+#player .p-top #btnFx{
+  background:var(--vh-surface);
+  border:1px solid rgba(255,255,255,.08);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);
+  backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 6px 18px rgba(0,0,0,.22);
+  color:var(--vh-text-2);
+}
+
+/* ---------- 封面：小圆角、纯深投影，无亮描边 / 彩色光晕 ---------- */
+#player .p-art{
+  border-radius:var(--vh-radius-cover);
+  border:0;
+  box-shadow:0 24px 48px -14px rgba(0,0,0,.62);
+}
+
+/* ---------- 文案 ---------- */
+#player .p-title{
+  font-weight:700;
+  letter-spacing:-.02em;
+  text-shadow:0 1px 10px rgba(0,0,0,.35);
+}
+#player .p-artist{
+  color:var(--vh-muted);
+  font-weight:500;
+}
+
+/* 标签胶囊（HQ / 歌词源 / 离线）：VoiceHub 式小方块徽标 */
+#player .p-badges .bg{
+  border-radius:7px;
+  background:rgba(255,255,255,.10);
+  border:0;
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+  box-shadow:none;
+  color:var(--vh-text-2);
+  font-weight:600;
+}
+
+/* ---------- 分段开关（歌词 / 评论）：中性玻璃胶囊 ---------- */
+#player .p-seg{
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.07);
+  -webkit-backdrop-filter:blur(20px) saturate(1.4);
+  backdrop-filter:blur(20px) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* ---------- 进度条：细胶囊轨道 + 纯白填充（移动端无拖点） ---------- */
+#player .seek .bar{
+  height:5px;
+  border-radius:999px;
+  background:var(--vh-track);
+  box-shadow:none;
+}
+#player .seek .fill{
+  border-radius:999px;
+  background:var(--vh-text);
+  box-shadow:none;
+}
+#player .seek .knob{
+  width:12px;height:12px;
+  margin:-6px 0 0 -6px;
+  background:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.35);
+  opacity:0;
+  transition:opacity .18s ease;
+}
+@media (hover:hover){
+  #player .seek:hover .knob,
+  #player .seek.dragging .knob{opacity:1}
+}
+#player .times{
+  font-size:12px;
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.02em;
+  color:var(--vh-muted);
+}
+
+/* ---------- 控制键：次级灰白，激活转纯白（不用蓝紫辉光） ---------- */
+#player .ib{color:var(--vh-text-2)}
+#player .ib:hover{background:rgba(255,255,255,.08)}
+#player .ib.on,
+#player .ib.active{
+  color:#fff;
+  text-shadow:0 0 10px rgba(255,255,255,.28);
+}
+
+/* 主播放键：半透白圆钮（VoiceHub 移动端 64px surface），非渐变彩钮 */
+#player .playbtn{
+  width:64px;height:64px;
+  border:0;
+  background:var(--vh-surface);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:
+    0 10px 28px -10px rgba(0,0,0,.55),
+    inset 0 1px 0 rgba(255,255,255,.10);
+  color:#fff;
+}
+#player .playbtn svg{filter:none}
+#player .playbtn:active{
+  transform:scale(.92);
+  background:var(--vh-surface-2);
+}
+
+/* ---------- 歌词（手机/窄屏）：VoiceHub 式恒定字号排版 ----------
+   当前行不再放大字号（避免行高过渡导致滚动定位偏移、多行换行时拥挤重叠），
+   改为与其余行同字号，靠字重/颜色/缩放分层；间距与翻译行距对齐 VoiceHub。
+   仅作用于默认 center 版式；poster / karaoke 与 PC 宽屏排版保持各自规则。 */
+@media (max-width:819px){
+  #player .lyr{
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 15%,#000 85%,transparent 100%);
+    mask-image:linear-gradient(180deg,transparent 0%,#000 15%,#000 85%,transparent 100%);
+  }
+  #player #lyrBox{scrollbar-width:none;-ms-overflow-style:none}
+  #player #lyrBox::-webkit-scrollbar{display:none}
+
+  #player #lyrTrack[data-lyt="center"] .lrc-line{
+    margin:6px 0;
+    padding:9px 20px 9px 24px;
+    transform-origin:left center;
+  }
+  #player #lyrTrack[data-lyt="center"] .lrc-line .content,
+  #player #lyrTrack[data-lyt="center"] .lrc-line.on .content{
+    font-size:var(--lyr-font,21px);
+    line-height:1.45;
+    letter-spacing:0;
+  }
+  #player #lyrTrack[data-lyt="center"] .lrc-line .content{font-weight:600}
+  #player #lyrTrack[data-lyt="center"] .lrc-line.on .content{
+    font-weight:800;
+    text-shadow:0 2px 16px rgba(0,0,0,.5);
+  }
+  #player #lyrTrack[data-lyt="center"] .content-sub{
+    margin-top:8px;
+    font-size:calc(var(--lyr-font,21px) - 5px);
+    line-height:1.45;
+    color:rgba(255,255,255,.60);
+  }
+
+  #player #lyrTrack[data-lyt="center"] .lrc-line.far,
+  #player #lyrTrack[data-lyt="center"] .lrc-line.far.past{
+    opacity:.32;
+    filter:none;
+    transform:scale(.95);
+  }
+  #player #lyrTrack[data-lyt="center"] .lrc-line.near,
+  #player #lyrTrack[data-lyt="center"] .lrc-line.near.past{
+    opacity:.58;
+    filter:none;
+    transform:scale(.975);
+  }
+  #player #lyrTrack[data-lyt="center"] .lrc-line.on{
+    opacity:1;
+    filter:none;
+    transform:scale(1);
+  }
+}
+
+/* 歌词页头部小封面 */
+#player .lyr-head .lh-art{
+  border-radius:10px;
+  box-shadow:0 10px 26px -10px rgba(0,0,0,.6);
+}
+
+/* ---------- 底部弹层（队列 / 音效 / 歌词设置）：中性深玻璃 ---------- */
+#player .sheet .panel{
+  background:linear-gradient(180deg,rgba(30,30,36,.94),rgba(16,16,20,.97));
+  border-top:1px solid rgba(255,255,255,.08);
+  -webkit-backdrop-filter:blur(36px) saturate(1.5);
+  backdrop-filter:blur(36px) saturate(1.5);
+  box-shadow:0 -24px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);
+}
+
+/* ---------- 平板/宽屏（≥820）：沿用 wide.css 双栏排版，仅去局部歌词底板 ---------- */
+@media (min-width:820px){
+  #player .pp1 .p-art{
+    border-radius:14px;
+    box-shadow:0 26px 60px -28px rgba(0,0,0,.66);
+  }
+  /* 歌词直接落在全局背景上，移除仅覆盖右栏的径向暗角/底板，避免矩形分界 */
+  #player #slideLyr.panel-lyr{
+    background:none!important;
+    border:0!important;
+    box-shadow:none!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+}
+
+/* ---------- 手机播放页转场动效（PC 宽屏双栏不启用） ---------- */
+@media (max-width:819px){
+  /* 封面随播放/暂停弹性缩放；作用在内层 img，避免与外层位移/入场 transform 冲突。
+     外层底色透明，缩小后透出播放器背景而不是一圈深色卡片框。 */
+  #player .pp1 .p-art{background:transparent}
+  #player .pp1 .p-art img{
+    transform:scale(.93);
+    transition:transform .6s cubic-bezier(.34,1.45,.64,1),opacity .38s ease;
+  }
+  #player.playing .pp1 .p-art img{transform:scale(1)}
+
+  /* 封面 ↔ 歌词横滑：更接近 iOS 的减速曲线 */
+  #player #pPages{
+    transition:transform .5s cubic-bezier(.32,.72,0,1);
+  }
+
+  /* 进入歌词页：分段开关轻淡入（歌词本体已有 lyr-in 入场） */
+  #player.page1 .pp2 .p-seg{
+    animation:vhSegIn .5s cubic-bezier(.22,.8,.3,1) .06s both;
+  }
+  /* 返回封面：标题信息轻淡入 */
+  #player:not(.page1) .pp1 .p-meta{
+    animation:vhMetaIn .5s cubic-bezier(.22,.8,.3,1) both;
+  }
+  #player #lyrTrack.lyr-in{
+    animation-timing-function:cubic-bezier(.25,.1,.25,1);
+  }
+  @keyframes vhSegIn{
+    from{opacity:0;transform:translateY(-8px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  @keyframes vhMetaIn{
+    from{opacity:0;transform:translateY(10px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+}
+
+/* 尊重减弱动效偏好 */
+@media (prefers-reduced-motion:reduce){
+  #player .lrc-line,
+  #player .lrc-line .content,
+  #player .seek .fill,
+  #player .playbtn,
+  #player .pp1 .p-art img,
+  #player #pPages{transition:none}
+  #player.page1 .pp2 .p-seg,
+  #player:not(.page1) .pp1 .p-meta{animation:none}
+}
+
+/* ---------- v7.8 封面切歌淡入 / 歌词点按反馈 ---------- */
+/* 默认不隐藏，仅切歌瞬间加 .cover-swap，避免旧脚本/异常时封面永久透明 */
+#player .p-art img{transition:opacity .38s ease}
+#player .p-art img.cover-swap{opacity:0}
+#player .lrc-line{border-radius:12px}
+#player .lrc-line.lrc-tap{animation:vhLrcTap .5s ease-out}
+@keyframes vhLrcTap{
+  0%{background:rgba(255,255,255,.14)}
+  100%{background:transparent}
+}
+@media (prefers-reduced-motion:reduce){
+  #player .p-art img{transition:none}
+  #player .lrc-line.lrc-tap{animation:none}
+}
