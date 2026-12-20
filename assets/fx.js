@@ -516,15 +516,16 @@
           var now = Date.now();
           if (!force && now - lastPush < 700) return;
           var playing = !a.paused && !a.ended;
+          var fav = !!(window.LiutiUI && LiutiUI.isFav && LiutiUI.isFav(s));
           var dur = isFinite(a.duration) && a.duration > 0 ? a.duration : (Number(s.dur) || 0);
           var pos = Number(a.currentTime) || 0;
           var key = [s.id || '', s.src || '', s.name || '', s.artist || '', s.album || '',
-            s.cover || '', playing ? '1' : '0', Math.round(pos)].join('|');
+            s.cover || '', playing ? '1' : '0', fav ? '1' : '0', Math.round(pos)].join('|');
           if (!force && key === lastKey) return;
           lastKey = key; lastPush = now;
           var payload = {
             title: s.name || '流体云音乐', artist: s.artist || '', album: s.album || '',
-            cover: s.cover || s.pic || '', playing: playing,
+            cover: s.cover || s.pic || '', playing: playing, fav: fav,
             position: Math.round(pos * 1000), duration: Math.round((dur || 0) * 1000)
           };
           if (N.mediaEx) N.mediaEx(JSON.stringify(payload));
@@ -539,6 +540,7 @@
         App.on('song', function () { setTimeout(function () { push(true); }, 60); });
         App.on('meta', function () { setTimeout(function () { push(true); }, 60); });
         App.on('playing', function () { setTimeout(function () { push(true); }, 30); });
+        App.on('favchange', function () { setTimeout(function () { push(true); }, 30); });
       }
       setInterval(function () { if (a && !a.paused) push(false); }, 1000);
       setTimeout(function () { push(true); }, 1000);

@@ -1009,8 +1009,11 @@
       App.toast('去系统里允许「显示在其他应用上层」，回来就自动出现');
     }
     function toggle() { on ? stop() : start(); }
-    /* 原生悬浮窗“关闭”按钮回调 */
-    try { w.__liutiFloatStop = stop; } catch (e) {}
+    /* 原生悬浮窗“关闭”按钮回调，以及系统媒体卡歌词按钮 */
+    try {
+      w.__liutiFloatStop = stop;
+      w.LiutiFloat = { toggle: toggle, start: start, stop: stop, isOn: isOn };
+    } catch (e) {}
 
     function paintRow() {
       var r = $('#liV6Float'); if (!r) return;

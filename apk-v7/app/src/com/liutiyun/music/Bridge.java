@@ -27,7 +27,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.0.1"; }
+    public String version() { return "8.0.2"; }
 
     @JavascriptInterface
     public boolean isVivo() {
@@ -65,9 +65,10 @@ public class Bridge {
             String album = o.optString("album", "");
             String cover = o.optString("cover", "");
             boolean playing = o.optBoolean("playing", false);
+            boolean fav = o.optBoolean("fav", false);
             long position = o.optLong("position", 0L);
             long duration = o.optLong("duration", 0L);
-            Prefs.metaEx(app, title, artist, album, cover, playing, position, duration);
+            Prefs.metaEx(app, title, artist, album, cover, playing, fav, position, duration);
             PlayService.push(app);
             Widget.updateAll(app);
         } catch (Exception ignored) {}

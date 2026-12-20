@@ -44,6 +44,8 @@ public class Ctl {
         if ("STOP".equals(action)) return "window.App&&App.audio&&(App.audio.pause(),App.setSeek(0))";
         if ("NEXT".equals(action)) return "window.App&&App.next(false)";
         if ("PREV".equals(action)) return "window.App&&App.prev()";
+        if ("FAV".equals(action)) return "window.LiutiUI&&LiutiUI.toggleFav()";
+        if ("LYRIC".equals(action)) return "window.LiutiFloat&&LiutiFloat.toggle()";
         if (action.startsWith("SEEK:")) {
             try {
                 long ms = Long.parseLong(action.substring(5));

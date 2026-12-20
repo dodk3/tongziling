@@ -73,9 +73,13 @@ public class Prefs {
         return sp(c).getLong("position", 0L);
     }
 
-    /** 扩展媒体元数据：封面 / 专辑 / 时长 / 进度，供 Android 统一媒体控制读取。 */
+    public static boolean fav(Context c) {
+        return sp(c).getBoolean("fav", false);
+    }
+
+    /** 扩展媒体元数据：封面 / 专辑 / 时长 / 进度 / 收藏，供 Android 统一媒体控制读取。 */
     public static void metaEx(Context c, String t, String ar, String al, String cv,
-                              boolean pl, long pos, long dur) {
+                              boolean pl, boolean fav, long pos, long dur) {
         if (t == null || t.length() == 0 || "未播放".equals(t)) t = "流体云音乐";
         if (ar == null) ar = "";
         if (al == null) al = "";
@@ -89,6 +93,7 @@ public class Prefs {
                 .putString("album", al.length() > 160 ? al.substring(0, 160) : al)
                 .putString("cover", cv.length() > 1000 ? cv.substring(0, 1000) : cv)
                 .putBoolean("playing", pl)
+                .putBoolean("fav", fav)
                 .putLong("duration", dur)
                 .putLong("position", pos)
                 .apply();

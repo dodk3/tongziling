@@ -153,6 +153,7 @@ public class PlayService extends Service {
         String artist = Prefs.artist(this);
         String album = Prefs.album(this);
         boolean playing = Prefs.playing(this);
+        boolean fav = Prefs.fav(this);
 
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -176,16 +177,20 @@ public class PlayService extends Service {
                 .setShowWhen(false);
         if (coverBmp != null) b.setLargeIcon(coverBmp);
 
+        b.addAction(fav ? R.drawable.ic_fav_on : R.drawable.ic_fav_off,
+                fav ? "取消收藏" : "收藏", cmdPi("FAV", 20));
         b.addAction(android.R.drawable.ic_media_previous, "上一首", cmdPi("PREV", 21));
         b.addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
                 playing ? "暂停" : "播放", cmdPi(playing ? "PAUSE" : "PLAY", 22));
         b.addAction(android.R.drawable.ic_media_next, "下一首", cmdPi("NEXT", 23));
+        b.addAction(R.drawable.ic_lyric, "桌面歌词", cmdPi("LYRIC", 24));
 
         if (session != null) {
             try {
                 Notification.MediaStyle style = new Notification.MediaStyle();
                 style.setMediaSession(session.getSessionToken());
-                style.setShowActionsInCompactView(0, 1, 2);
+                // 紧凑态只保留上一首 / 播放暂停 / 下一首，收藏与歌词在展开态和 OEM 卡片中显示。
+                style.setShowActionsInCompactView(1, 2, 3);
                 b.setStyle(style);
             } catch (Exception ignored) {}
         }
@@ -269,7 +274,7 @@ public class PlayService extends Service {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.1");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.2");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();
