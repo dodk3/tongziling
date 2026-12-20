@@ -11,24 +11,28 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadata;
+import android.media.browse.MediaBrowser;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
+import android.service.media.MediaBrowserService;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 前台播放服务：系统媒体会话 + MediaStyle 通知。
  * 通过标准 Android MediaSession 向锁屏 / 通知栏 / 控制中心 /
  * vivo 原子随身听·原子岛 / OPPO 流体云 / 华为媒体卡片 / 三星 Now Bar 提供同一套控制。
  */
-public class PlayService extends Service {
+public class PlayService extends MediaBrowserService {
 
     private static final String CH_ID = "liuti_play";
     private static final int NID = 73;
@@ -44,7 +48,15 @@ public class PlayService extends Service {
     private int coverLoading = 0;
 
     @Override
-    public IBinder onBind(Intent intent) { return null; }
+    public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
+        // 不提供可浏览曲库，但允许系统媒体浏览器绑定并读取 MediaSession。
+        return new BrowserRoot("liuti_empty_root", null);
+    }
+
+    @Override
+    public void onLoadChildren(String parentId, Result<List<MediaBrowser.MediaItem>> result) {
+        result.sendResult(new ArrayList<MediaBrowser.MediaItem>());
+    }
 
     @Override
     public void onCreate() {
@@ -64,6 +76,7 @@ public class PlayService extends Service {
             try {
                 session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
                         | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+                setSessionToken(session.getSessionToken());
             } catch (Exception ignored) {}
             session.setActive(true);
         } catch (Exception ignored) {}
@@ -165,7 +178,7 @@ public class PlayService extends Service {
         if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CH_ID);
         else b = new Notification.Builder(this);
 
-        b.setSmallIcon(R.mipmap.ic_launcher)
+        b.setSmallIcon(R.drawable.ic_lyric)
                 .setContentTitle(title)
                 .setContentText(artist == null || artist.length() == 0 ? "流体云音乐" : artist)
                 .setSubText(album == null || album.length() == 0 ? null : album)
@@ -274,7 +287,7 @@ public class PlayService extends Service {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.2");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.3");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();
