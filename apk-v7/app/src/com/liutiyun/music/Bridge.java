@@ -35,7 +35,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.9.6"; }
+    public String version() { return "8.10.0"; }
 
     @JavascriptInterface
     public boolean isVivo() { return Oem.isVivo(); }
@@ -140,8 +140,14 @@ public class Bridge {
         JSONObject o = new JSONObject();
         try {
             o.put("native", true);
-            o.put("version", "8.9.6");
+            o.put("version", "8.10.0");
             o.put("brand", Oem.brandLabel());
+            o.put("oem", Oem.profile());
+            o.put("osName", Oem.osName());
+            o.put("osVersion", Oem.osVersion());
+            o.put("osLabel", Oem.osLabel());
+            o.put("entryHint", Oem.entryHint());
+            o.put("harmonyNext", Oem.isHarmonyNext());
             o.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
             o.put("model", Build.MODEL == null ? "" : Build.MODEL);
             o.put("android", Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE);
@@ -185,6 +191,22 @@ public class Bridge {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    /** 打开当前品牌的系统自启动 / 后台启动管理页；全部候选失败时退回应用详情。 */
+    @JavascriptInterface
+    public boolean openAutoStartSettings() {
+        boolean ok = Oem.startFirst(app, Oem.autoStartIntents());
+        if (!ok) openAppDetails();
+        return ok;
+    }
+
+    /** 打开当前品牌的电池 / 耗电管理 / 休眠应用页；全部候选失败时退回系统电池优化弹窗。 */
+    @JavascriptInterface
+    public boolean openPowerSettings() {
+        boolean ok = Oem.startFirst(app, Oem.powerIntents());
+        if (!ok) { openBatterySettings(); return false; }
+        return true;
     }
 
     @JavascriptInterface

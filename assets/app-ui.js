@@ -1616,7 +1616,7 @@
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
       '<div class="li" id="liLink"><div class="lt"><b>系统联动</b><small>' + (window.LiutiNative ? '自检 / 通知卡 / 控制中心磁贴 / 深度联动' : '网页 Media Session 状态 / 歌词行 / 联动说明') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '自检' : '查看') + '</span></div>' +
-      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.9.1 APK：系统媒体卡 / 通知与桌面组件收藏 / 播放稳定性修复') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
+      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.10.0 APK：ColorOS / 三星 One UI / HarmonyOS 安卓兼容版 / OriginOS / HyperOS 多品牌系统联动') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
       '<div class="li" id="liSet"><div class="lt"><b>服务与接口</b><small>后端地址 / 网易云 API / QQ 元数据</small></div><span class="st">设置</span></div>' +
       '<div class="li"><div class="lt"><b>页面版本</b><small>' + esc(buildVer()) + ' · 长按可复制链接强制刷新</small></div><span class="st">' + (App.online() ? '在线' : '离线') + '</span></div>' +
       '</div>');
@@ -1640,7 +1640,7 @@
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
         if (window.LiutiNative) return toast('已经是原生版了');
-        location.href = 'download/liutiyun-v8.9.1-cover.apk';
+        location.href = 'download/liutiyun-v8.10.0.apk';
         return;
       }
       var row = t.closest('.row');
@@ -2565,18 +2565,25 @@
       android: '', sdk: 0, notification: perm === 'granted', notificationPerm: perm,
       battery: true, overlay: false, service: true, session: ms, focus: playing,
       playing: playing, title: cur ? ((cur.name || '') + (cur.artist ? ' - ' + cur.artist : '')) : '',
-      cardMode: 'auto', hideCard: false, liveLine: line, vivoWhitelist: '', vivoListed: false
+      cardMode: 'auto', hideCard: false, liveLine: line, vivoWhitelist: '', vivoListed: false,
+      oem: '', osName: '', osVersion: '', osLabel: '', entryHint: '', harmonyNext: false
     };
   }
 
   function linkDiagText(d) {
     var modeName = d.cardMode === 'show' ? '始终显示' : (d.cardMode === 'hide' ? '始终隐藏' : '跟随品牌（vivo 自动隐藏）');
-    return [
+    var lines = [
       '流体云音乐 · 系统联动诊断',
       '时间：' + new Date().toLocaleString(),
       '客户端：' + (d.native ? ('APK V' + d.version) : '浏览器 / PWA'),
       '品牌机型：' + (d.brand || '-') + ' / ' + (d.model || '-'),
-      d.native ? ('系统：Android ' + (d.android || '-') + ' (SDK ' + (d.sdk || '-') + ')') : ('浏览器：' + (d.model || '-')),
+      d.native ? ('系统：Android ' + (d.android || '-') + ' (SDK ' + (d.sdk || '-') + ')') : ('浏览器：' + (d.model || '-'))
+    ];
+    if (d.native) {
+      lines.push('ROM 识别：' + (d.osLabel || d.osName || '-') + '（' + (d.oem || 'generic') + '）');
+      lines.push('系统媒体入口：' + (d.entryHint || '-'));
+    }
+    lines = lines.concat([
       '通知权限：' + (d.notification ? '已开启' : '未开启'),
       d.native ? ('后台保活：' + (d.battery ? '已忽略电池优化' : '未忽略电池优化')) : '后台方式：页面 / PWA',
       '媒体会话：' + (d.session ? '已激活' : '未激活'),
@@ -2584,9 +2591,16 @@
       '悬浮窗权限：' + (d.overlay ? '已授权' : '未授权'),
       '通知栏音乐卡：' + modeName + (d.hideCard ? '（当前隐藏）' : '（当前显示）'),
       '播放状态：' + (d.playing ? '播放中' : '已暂停') + (d.title ? ' · ' + d.title : ''),
-      '当前歌词行：' + (d.liveLine || (d.native ? '由原生媒体会话读取' : '-')),
-      d.native ? ('vivo 白名单：' + (d.vivoListed ? '已包含' : (d.vivoWhitelist ? '未包含' : '未读取到'))) : 'vivo 白名单：仅 APK 读取'
-    ].join('\n');
+      '当前歌词行：' + (d.liveLine || (d.native ? '由原生媒体会话读取' : '-'))
+    ]);
+    if (d.native) {
+      lines.push(d.oem === 'originos'
+        ? ('vivo 白名单：' + (d.vivoListed ? '已包含' : (d.vivoWhitelist ? '未包含' : '未读取到')))
+        : ('vivo 白名单：不适用（当前为 ' + (d.oem || 'generic') + '）'));
+    } else {
+      lines.push('vivo 白名单：仅 APK 读取');
+    }
+    return lines.join('\n');
   }
 
   function linkCopy(text, okMsg) {
@@ -2631,7 +2645,8 @@
     var d = getLinkDiag();
     window.__liutiLinkDiag = d;
     var native = !!d.native;
-    var vivo = native && /vivo|iqoo/i.test(String((d.brand || '') + ' ' + (d.manufacturer || '')));
+    var vivo = native && (/vivo|iqoo/i.test(String((d.brand || '') + ' ' + (d.manufacturer || ''))) || d.oem === 'originos');
+    var oem = native ? String(d.oem || '') : '';
     var playing = !!d.playing;
     var focusOk = playing ? !!d.focus : true;
     var notifOk = !!d.notification;
@@ -2640,7 +2655,7 @@
     html += '<div class="link-hero' + (native && (!notifOk || !d.battery) ? ' warn' : '') + '"><span class="lh-dot"></span><div>' +
       '<b>' + (native ? '原生系统联动已连接' : '网页 Media Session 已启用') + '</b>' +
       '<small>' + (native
-        ? (OemBrand(d) + ' · 标准 MediaSession + 伴奏歌词行 + 音频焦点' + (d.hideCard ? ' · 已隐藏重复通知卡' : ''))
+        ? (OemBrand(d) + (d.osLabel ? ' · ' + d.osLabel : '') + ' · 标准 MediaSession + 歌词行 + 音频焦点' + (d.hideCard ? ' · 已隐藏重复通知卡' : ''))
         : '锁屏 / 控制中心 / 蓝牙耳机使用浏览器媒体会话，逻辑与 APK 一致：歌名 - 歌手、当前歌词行、进度与播放控制') + '</small></div></div>';
 
     html += '<div class="link-sec"><h4>联动自检</h4></div><div class="link-list">';
@@ -2672,7 +2687,7 @@
     if (native) {
       var modes = [['auto', '跟随品牌', 'vivo 自动隐藏'], ['show', '始终显示', '保留通知栏音乐卡'], ['hide', '始终隐藏', '只留系统媒体会话']];
       html += '<div class="link-sec"><h4>通知栏音乐卡</h4></div><div class="link-item" style="align-items:flex-start"><div class="li-txt"><b>是否显示通知栏音乐卡</b>' +
-        '<small>vivo / iQOO 默认隐藏重复音乐卡，只保留顶部的原子岛 / 系统媒体卡；其他品牌默认显示。切换后立即生效。</small>' +
+        '<small>vivo / iQOO 默认隐藏重复音乐卡，只保留顶部的原子岛 / 系统媒体卡；ColorOS、One UI、HarmonyOS、HyperOS 默认显示通知栏媒体卡。切换后立即生效。</small>' +
         '<div class="link-card-mode">' + modes.map(function (m) {
           return '<button class="' + (d.cardMode === m[0] ? 'on' : '') + '" data-cardmode="' + m[0] + '">' + m[1] + '<small>' + m[2] + '</small></button>';
         }).join('') + '</div></div></div>';
@@ -2683,8 +2698,50 @@
       var wl = String(d.vivoWhitelist || '');
       var wlDesc = d.vivoListed ? '系统音源白名单已包含 com.liutiyun.music' : (wl ? ('当前白名单未包含 com.liutiyun.music（已读取原值：' + esc(wl.length > 70 ? wl.slice(0, 70) + '…' : wl) + '）') : '未读取到白名单；请在官方「音源应用管理」里手动添加流体云音乐');
       html += '<div class="link-sec"><h4>vivo / iQOO 音源管理</h4></div><div class="link-list">' +
-        linkItem('🎧', '原子随身听音源', wlDesc, d.vivoListed ? '已包含' : '待确认', d.vivoListed ? 'ok' : 'warn', 'vivo', '打开音源管理', true) + '</div>' +
+        linkItem('🎧', '原子随身听音源', wlDesc, d.vivoListed ? '已包含' : '待确认', d.vivoListed ? 'ok' : 'warn', 'vivo', '打开音源管理', true) +
+        linkItem('⚡', '自启动管理', '允许流体云音乐后台活动；点按尝试打开 OriginOS 自启动管理页', '去设置', 'web', 'autostart', '打开') +
+        linkItem('🔋', '耗电管理', '关闭耗电异常优化或允许后台高耗电，避免锁屏后中断播放', '去设置', 'web', 'power', '打开') + '</div>' +
         '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「流体云音乐」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。<br><b>爱心/滚动歌词：</b>若点原子卡爱心后 App 内没有“已收藏/取消收藏”提示，说明该私有控件没有把点击回传给普通应用；请改用通知音乐卡或桌面小组件爱心。</div>';
+    }
+
+    /* ColorOS / 一加 / realme */
+    if (oem === 'coloros') {
+      html += '<div class="link-sec"><h4>ColorOS / 一加 / realme 联动</h4></div><div class="link-list">' +
+        linkItem('☁', '流体云媒体胶囊', '控制中心 / 锁屏 / 通知中心自动显示标准媒体卡；状态栏「流体云」音乐胶囊走 OPPO 泛在服务媒体模板，需要 OPPO 白名单或合作接入，普通 APK 不能自行注册', '需厂商接入', 'warn') +
+        linkItem('⚡', '自启动管理', '允许流体云音乐后台活动；点按尝试打开 ColorOS 自启动管理页，入口随版本变化，失败会跳到应用详情', '去设置', 'web', 'autostart', '打开') +
+        linkItem('🔋', '耗电管理', '把流体云音乐设为「允许后台运行」，避免锁屏后被系统清理', '去设置', 'web', 'power', '打开') + '</div>' +
+        '<div class="link-tips"><b>系统入口：</b>播放后下拉控制中心、锁屏或通知中心即可看到「歌名 - 歌手 / 当前歌词」与播放控制。想在 ColorOS 流体云显示音乐胶囊，需要 OPPO 将本应用列入媒体白名单，本 App 不会伪造胶囊。</div>';
+    }
+
+    /* 三星 One UI */
+    if (oem === 'oneui') {
+      html += '<div class="link-sec"><h4>三星 One UI · Now Bar / 媒体播放器</h4></div><div class="link-list">' +
+        linkItem('📱', 'Now Bar / 锁屏媒体播放器', 'One UI 7 起，后台播放的媒体应用由系统显示在 Now Bar、锁屏媒体播放器与通知栏；非媒体实时通知才需要三星白名单', '系统读取', 'ok') +
+        linkItem('🔋', '电池 / 休眠应用', '把流体云音乐移出「休眠应用 / 深度休眠应用」并允许后台活动，避免锁屏后被限制', '去设置', 'web', 'power', '打开') +
+        linkItem('⚙', 'One UI 8 实时通知', 'Android 16 / One UI 8 上第三方应用需先在「开发者选项 → Live notifications for all apps（为所有应用开启实时通知）」放行，系统才会把受支持的实时通知放进 Now Bar', '系统限制', 'warn') + '</div>' +
+        '<div class="link-tips"><b>系统入口：</b>播放后锁屏底部 Now Bar、通知栏媒体卡与媒体播放器会自动显示；若没有出现，到「设置 → 锁定屏幕和 AOD → Now Bar → 实时通知」确认媒体播放器已启用。</div>';
+    }
+
+    /* 华为 HarmonyOS 安卓兼容版 / 荣耀 MagicOS */
+    if (oem === 'harmonyos') {
+      var magic = /magic/i.test(String(d.osLabel || ''));
+      html += '<div class="link-sec"><h4>' + (magic ? '荣耀 MagicOS（安卓兼容）联动' : '华为 HarmonyOS（安卓兼容版）· 播控中心') + '</h4></div><div class="link-list">' +
+        linkItem('🎵', '播控中心 / 锁屏媒体卡', 'HarmonyOS 2–4、EMUI 等安卓兼容版由系统自动读取 MediaSession，锁屏、通知栏与播控中心显示歌名 / 歌手 / 当前歌词 / 进度', '自动显示', 'ok') +
+        linkItem('⚡', '应用启动管理', '关闭「自动管理」，允许自启动、关联启动与后台活动，避免锁屏后被系统清理', '去设置', 'web', 'autostart', '打开') +
+        linkItem('🔋', '受保护应用 / 后台活动', '在电池 → 启动管理中把流体云音乐设为手动管理并允许后台运行', '去设置', 'web', 'power', '打开') + '</div>' +
+        '<div class="link-tips"><b>边界：</b>纯血 HarmonyOS NEXT 不能安装 Android APK，也不走 Android MediaSession，本页不适用；安卓兼容版按标准媒体会话显示，播控卡外观由系统决定。</div>';
+    }
+    if (oem === 'harmony-next') {
+      html += '<div class="link-sec"><h4>HarmonyOS NEXT 安卓兼容环境</h4></div><div class="link-list">' +
+        linkItem('⚠', '兼容环境提示', '检测到 HarmonyOS NEXT 的安卓兼容环境：当前只能走标准 MediaSession，由系统兼容层接管媒体卡；纯血 HarmonyOS NEXT 无法安装本 APK', '兼容模式', 'warn') + '</div>';
+    }
+
+    /* 小米 HyperOS / MIUI */
+    if (oem === 'hyperos') {
+      html += '<div class="link-sec"><h4>小米 HyperOS / MIUI 联动</h4></div><div class="link-list">' +
+        linkItem('🎵', '控制中心媒体卡 / 锁屏', '系统自动读取 MediaSession：控制中心大媒体块、锁屏与通知栏显示封面、歌名、歌词行与进度', '自动显示', 'ok') +
+        linkItem('⚡', '自启动管理', '在安全中心 → 自启动管理中允许流体云音乐后台运行', '去设置', 'web', 'autostart', '打开') +
+        linkItem('🔋', '省电策略', '将流体云音乐的省电策略设为「无限制」，避免后台被清理', '去设置', 'web', 'power', '打开') + '</div>';
     }
 
     /* 高级 · 深度联动 */
@@ -2694,17 +2751,19 @@
       html += '<div class="link-code" id="linkDiagCode">' + esc(linkDiagText(d)) + '</div>' +
         '<div class="link-actions"><button data-link="copydiag">复制诊断</button><button class="primary" data-link="share">系统分享</button></div>';
     }
-    html += '<div class="link-item"><span class="li-ico">📖</span><div class="li-txt"><b>vivo 音源管理步骤</b><small>官方入口与旧版入口说明，避免直接改系统白名单</small></div><button class="link-btn" data-link="vivo"><small>打开音源管理</small></button></div>';
-    html += '<div class="link-item"><span class="li-ico">⌨</span><div class="li-txt"><b>ADB 白名单说明</b><small>仅高级用户可选，非官方方案，系统更新后可能失效</small></div><button class="link-btn" data-link="adb">' + (linkState.adbOpen ? '收起' : '查看') + '</button></div>';
-    if (linkState.adbOpen) {
-      html += '<div class="link-code" id="linkAdbCode">' + esc(adbGuideText()) + '</div>' +
-        '<div class="link-actions"><button data-link="copyadb">复制 ADB 说明</button></div>' +
-        '<div class="link-tips">普通 App 不能自行写系统白名单；先尝试官方「音源应用管理」，不要覆盖原有白名单值。</div>';
+    if (vivo) {
+      html += '<div class="link-item"><span class="li-ico">📖</span><div class="li-txt"><b>vivo 音源管理步骤</b><small>官方入口与旧版入口说明，避免直接改系统白名单</small></div><button class="link-btn" data-link="vivo"><small>打开音源管理</small></button></div>';
+      html += '<div class="link-item"><span class="li-ico">⌨</span><div class="li-txt"><b>ADB 白名单说明</b><small>仅高级用户可选，非官方方案，系统更新后可能失效</small></div><button class="link-btn" data-link="adb">' + (linkState.adbOpen ? '收起' : '查看') + '</button></div>';
+      if (linkState.adbOpen) {
+        html += '<div class="link-code" id="linkAdbCode">' + esc(adbGuideText()) + '</div>' +
+          '<div class="link-actions"><button data-link="copyadb">复制 ADB 说明</button></div>' +
+          '<div class="link-tips">普通 App 不能自行写系统白名单；先尝试官方「音源应用管理」，不要覆盖原有白名单值。</div>';
+      }
     }
     html += '<div class="link-item"><span class="li-ico">↗</span><div class="li-txt"><b>系统分享导入</b><small>在网易云 / QQ 音乐分享歌曲或歌单 → 选择「流体云音乐」；歌单自动导入，网易云单曲直接播放，QQ 单曲按分享文案搜索</small></div><span class="link-badge web">' + (native ? '已支持' : 'APK') + '</span></div>';
     html += '</div>';
 
-    html += '<div class="link-foot">免 Root 兼容模式：可写入标准媒体会话、歌词行与 LRC 扩展。<br>vivo 原子随身听展开后的滚动歌词页属于私有协议，需要厂商音源白名单或 LSPosed，本页不会自动修改系统设置。</div>';
+    html += '<div class="link-foot">免 Root 兼容模式：只写入标准媒体会话、歌词行与 LRC 扩展。<br>原子随身听滚动歌词、ColorOS 媒体流体云胶囊、三星 Now Bar 非媒体实时通知、HarmonyOS 私有卡片均属厂商白名单或合作能力，本 App 不伪造，也不会自动修改系统白名单。</div>';
     box.innerHTML = html;
 
     box.onclick = function (e) {
@@ -2720,6 +2779,18 @@
       var a = t.dataset.link;
       if (a === 'notif') { try { LiutiNative.openNotificationSettings(); } catch (err) {} return; }
       if (a === 'battery') { try { LiutiNative.openBatterySettings(); } catch (err) {} return; }
+      if (a === 'autostart') {
+        var asOk = false;
+        try { asOk = !!(LiutiNative.openAutoStartSettings && LiutiNative.openAutoStartSettings()); } catch (err) {}
+        if (!asOk) toast('未识别到本机自启动页，已打开应用详情');
+        return;
+      }
+      if (a === 'power') {
+        var pwOk = false;
+        try { pwOk = !!(LiutiNative.openPowerSettings && LiutiNative.openPowerSettings()); } catch (err) {}
+        if (!pwOk) toast('未识别到本机省电设置页，已打开电池优化设置');
+        return;
+      }
       if (a === 'overlay') { try { LiutiNative.requestOverlay(); } catch (err) {} return; }
       if (a === 'app') { try { LiutiNative.openAppDetails(); } catch (err) {} return; }
       if (a === 'vivo') { try { LiutiNative.openVivoSourceSettings(); } catch (err) {} return; }
