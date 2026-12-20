@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -46,10 +48,7 @@ public class PlayService extends MediaBrowserService {
     private static volatile PlayService instance;
 
     private static boolean isVivo() {
-        String m = Build.MANUFACTURER;
-        String b = Build.BRAND;
-        String s = ((m == null ? "" : m) + " " + (b == null ? "" : b)).toLowerCase();
-        return s.contains("vivo") || s.contains("iqoo");
+        return Oem.isVivo();
     }
 
     private MediaSession session;
@@ -66,6 +65,8 @@ public class PlayService extends MediaBrowserService {
     private boolean hasAudioFocus = false;
     private boolean resumeOnFocusGain = false;
     private boolean focusPauseIssued = false;
+    private boolean duckedByFocus = false;
+    private BroadcastReceiver noisyReceiver;
 
     @Override
     public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
@@ -84,6 +85,7 @@ public class PlayService extends MediaBrowserService {
         instance = this;
         createChannel();
         initAudioFocus();
+        registerNoisyReceiver();
         try {
             session = new MediaSession(this, "LiutiSession");
             session.setCallback(new MediaSession.Callback() {
@@ -108,6 +110,11 @@ public class PlayService extends MediaBrowserService {
                 session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
                         | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
                 session.setRatingType(Rating.RATING_HEART);
+                Intent open = new Intent(this, MainActivity.class);
+                open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                int pif = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= 23) pif |= PendingIntent.FLAG_IMMUTABLE;
+                session.setSessionActivity(PendingIntent.getActivity(this, 3, open, pif));
                 setSessionToken(session.getSessionToken());
             } catch (Exception ignored) {}
             session.setActive(true);
@@ -125,6 +132,18 @@ public class PlayService extends MediaBrowserService {
         updateSession();
         syncAudioFocus(Prefs.playing(this));
         return START_STICKY;
+    }
+
+    public static boolean isActive() { return instance != null; }
+    public static boolean hasFocusNow() { return instance != null && instance.hasAudioFocus; }
+
+    /** 设置页切换通知卡策略后立即生效。 */
+    public static void reloadFromPrefs() {
+        PlayService s = instance;
+        if (s != null) {
+            s.fallbackVisible = false;
+            s.refresh();
+        }
     }
 
     /** 首次启动用 startForegroundService；已在运行则只刷新卡片，不再重复拉起服务。 */
@@ -160,7 +179,22 @@ public class PlayService extends MediaBrowserService {
         syncAudioFocus(Prefs.playing(this));
     }
 
-    /** 系统音频焦点：播放时抢占，其他音乐 App 播放时让出并暂停，避免两首歌同时响。 */
+    /** 拔出耳机 / 蓝牙断连时系统发出 ACTION_AUDIO_BECOMING_NOISY，自动暂停防止外放。 */
+    private void registerNoisyReceiver() {
+        try {
+            noisyReceiver = new BroadcastReceiver() {
+                @Override public void onReceive(Context context, Intent intent) {
+                    if (intent == null || !AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) return;
+                    if (Prefs.playing(PlayService.this)) Ctl.cmd(PlayService.this, "PAUSE");
+                }
+            };
+            IntentFilter f = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(noisyReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(noisyReceiver, f);
+        } catch (Exception ignored) {}
+    }
+
+    /** 系统音频焦点：播放时抢占，其他音乐 App 播放时让出并暂停；导航播报只压低音量。 */
     private void initAudioFocus() {
         try {
             audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
@@ -168,14 +202,27 @@ public class PlayService extends MediaBrowserService {
                 @Override public void onAudioFocusChange(int change) {
                     if (change == AudioManager.AUDIOFOCUS_GAIN) {
                         hasAudioFocus = true;
+                        if (duckedByFocus) {
+                            duckedByFocus = false;
+                            Ctl.cmd(PlayService.this, "UNDUCK");
+                        }
                         if (resumeOnFocusGain) {
                             resumeOnFocusGain = false;
                             focusPauseIssued = false;
                             Ctl.cmd(PlayService.this, "PLAY");
                         }
-                    } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                            || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                    } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                        // 导航/提示音：不暂停，只把音量压到约 22%，播报结束后恢复。
+                        if (Prefs.playing(PlayService.this)) {
+                            duckedByFocus = true;
+                            Ctl.cmd(PlayService.this, "DUCK");
+                        }
+                    } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                         hasAudioFocus = false;
+                        if (duckedByFocus) {
+                            duckedByFocus = false;
+                            Ctl.cmd(PlayService.this, "UNDUCK");
+                        }
                         if (Prefs.playing(PlayService.this)) {
                             resumeOnFocusGain = true;
                             focusPauseIssued = true;
@@ -185,6 +232,10 @@ public class PlayService extends MediaBrowserService {
                         hasAudioFocus = false;
                         resumeOnFocusGain = false;
                         focusPauseIssued = false;
+                        if (duckedByFocus) {
+                            duckedByFocus = false;
+                            Ctl.cmd(PlayService.this, "UNDUCK");
+                        }
                         if (Prefs.playing(PlayService.this)) Ctl.cmd(PlayService.this, "PAUSE");
                         abandonFocus();
                     }
@@ -201,6 +252,10 @@ public class PlayService extends MediaBrowserService {
                     int r = requestFocus();
                     hasAudioFocus = r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
                     if (hasAudioFocus) resumeOnFocusGain = false;
+                    else {
+                        // 系统拒绝焦点（通话中或其他 App 占用），不让网页继续出声，避免双 App 冲突。
+                        Ctl.cmd(PlayService.this, "PAUSE");
+                    }
                 }
             } else if (!resumeOnFocusGain) {
                 abandonFocus();
@@ -220,7 +275,7 @@ public class PlayService extends MediaBrowserService {
                 focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                         .setAudioAttributes(attrs)
                         .setAcceptsDelayedFocusGain(false)
-                        .setWillPauseWhenDucked(true)
+                        .setWillPauseWhenDucked(false)
                         .setOnAudioFocusChangeListener(focusListener)
                         .build();
             }
@@ -315,7 +370,7 @@ public class PlayService extends MediaBrowserService {
         if (Build.VERSION.SDK_INT >= 23) piFlags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent contentPi = PendingIntent.getActivity(this, 1, open, piFlags);
 
-        boolean vivoHidden = isVivo() && !fallbackVisible && Build.VERSION.SDK_INT >= 26;
+        boolean vivoHidden = !fallbackVisible && Oem.shouldHideCard(Prefs.cardMode(this));
         Notification.Builder b;
         if (vivoHidden) {
             // 只保留前台服务凭证；通知中心不再出现第二张音乐卡。
@@ -525,6 +580,10 @@ public class PlayService extends MediaBrowserService {
     @Override
     public void onDestroy() {
         if (instance == this) instance = null;
+        if (noisyReceiver != null) {
+            try { unregisterReceiver(noisyReceiver); } catch (Exception ignored) {}
+            noisyReceiver = null;
+        }
         abandonFocus();
         if (session != null) {
             try { session.setActive(false); session.release(); } catch (Exception ignored) {}

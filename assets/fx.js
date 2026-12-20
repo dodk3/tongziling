@@ -514,7 +514,7 @@
           var s = App.current();
           if (!s) return;
           var now = Date.now();
-          if (!force && now - lastPush < 700) return;
+          if (!force && now - lastPush < 450) return;
           var playing = !a.paused && !a.ended;
           var fav = !!(window.LiutiUI && LiutiUI.isFav && LiutiUI.isFav(s));
           var dur = isFinite(a.duration) && a.duration > 0 ? a.duration : (Number(s.dur) || 0);
@@ -553,7 +553,7 @@
         App.on('favchange', function () { setTimeout(function () { push(true); }, 30); });
         App.on('lyric', function () { setTimeout(pushLrc, 0); setTimeout(pushLrc, 350); });
       }
-      setInterval(function () { if (a && !a.paused) push(false); }, 1000);
+      setInterval(function () { if (a && !a.paused) push(false); }, 700);
       setTimeout(function () { push(true); }, 1000);
     }
     try {

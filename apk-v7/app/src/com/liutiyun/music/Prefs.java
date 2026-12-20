@@ -77,6 +77,18 @@ public class Prefs {
         return sp(c).getBoolean("fav", false);
     }
 
+    /** 通知栏媒体卡：auto 跟随品牌（vivo 隐藏） / show 始终显示 / hide 始终隐藏。 */
+    public static String cardMode(Context c) {
+        String v = sp(c).getString("cardMode", "auto");
+        if (!"show".equals(v) && !"hide".equals(v)) v = "auto";
+        return v;
+    }
+
+    public static void setCardMode(Context c, String v) {
+        if (!"show".equals(v) && !"hide".equals(v)) v = "auto";
+        sp(c).edit().putString("cardMode", v).apply();
+    }
+
     public static String line(Context c) {
         return sp(c).getString("line", "");
     }

@@ -1,10 +1,18 @@
 package com.liutiyun.music;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.StatusBarManager;
 import android.bluetooth.BluetoothAdapter;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.graphics.drawable.Icon;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 
@@ -27,13 +35,10 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.0.6"; }
+    public String version() { return "8.0.7"; }
 
     @JavascriptInterface
-    public boolean isVivo() {
-        String m = Build.MANUFACTURER;
-        return m != null && m.toLowerCase().contains("vivo");
-    }
+    public boolean isVivo() { return Oem.isVivo(); }
 
     @JavascriptInterface
     public String btName() {
@@ -125,6 +130,179 @@ public class Bridge {
                     Uri.parse("package:" + app.getPackageName()));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             app.startActivity(i);
+        } catch (Exception ignored) {}
+    }
+
+    /* ================= 系统联动：自检 / 设置跳转 / 通知卡策略 ================= */
+
+    @JavascriptInterface
+    public String diag() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("native", true);
+            o.put("version", "8.0.7");
+            o.put("brand", Oem.brandLabel());
+            o.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
+            o.put("model", Build.MODEL == null ? "" : Build.MODEL);
+            o.put("android", Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE);
+            o.put("sdk", Build.VERSION.SDK_INT);
+            NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+            boolean notif = Build.VERSION.SDK_INT < 24 || nm == null || nm.areNotificationsEnabled();
+            o.put("notification", notif);
+            int chImp = -1;
+            if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+                NotificationChannel ch = nm.getNotificationChannel("liuti_play");
+                if (ch != null) chImp = ch.getImportance();
+            }
+            o.put("channelImportance", chImp);
+            boolean battery = true;
+            if (Build.VERSION.SDK_INT >= 23) {
+                PowerManager pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
+                battery = pm != null && pm.isIgnoringBatteryOptimizations(app.getPackageName());
+            }
+            o.put("battery", battery);
+            boolean overlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app);
+            o.put("overlay", overlay);
+            o.put("service", PlayService.isActive());
+            o.put("session", PlayService.isActive());
+            o.put("focus", PlayService.hasFocusNow());
+            o.put("playing", Prefs.playing(app));
+            o.put("title", Prefs.title(app));
+            String mode = Prefs.cardMode(app);
+            o.put("cardMode", mode);
+            o.put("hideCard", Oem.shouldHideCard(mode));
+            String wl = vivoWhitelist();
+            o.put("vivoWhitelist", wl);
+            o.put("vivoListed", wl.contains("com.liutiyun.music"));
+        } catch (Exception ignored) {}
+        return o.toString();
+    }
+
+    private String vivoWhitelist() {
+        try {
+            String v = Settings.System.getString(app.getContentResolver(), "musicwidget_list_pkg_type_key");
+            return v == null ? "" : v;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public String cardMode() { return Prefs.cardMode(app); }
+
+    @JavascriptInterface
+    public void setCardMode(String mode) {
+        Prefs.setCardMode(app, mode);
+        PlayService.reloadFromPrefs();
+    }
+
+    @JavascriptInterface
+    public void openNotificationSettings() {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= 26) {
+                i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                i.putExtra(Settings.EXTRA_APP_PACKAGE, app.getPackageName());
+            } else {
+                i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + app.getPackageName()));
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(i);
+        } catch (Exception e) {
+            openAppDetails();
+        }
+    }
+
+    @JavascriptInterface
+    public void openBatterySettings() {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= 23) {
+                i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + app.getPackageName()));
+            } else {
+                i = new Intent(Settings.ACTION_SETTINGS);
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Settings.ACTION_SETTINGS);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                app.startActivity(i);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    @JavascriptInterface
+    public void openAppDetails() {
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + app.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(i);
+        } catch (Exception ignored) {}
+    }
+
+    @JavascriptInterface
+    public void openVivoSourceSettings() {
+        try {
+            Intent i = app.getPackageManager().getLaunchIntentForPackage("com.vivo.musicwidgetmix");
+            if (i == null) {
+                i = new Intent().setComponent(new ComponentName(
+                        "com.vivo.musicwidgetmix",
+                        "com.vivo.musicwidgetmix.ui.settings.SettingsActivity"));
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Settings.ACTION_SETTINGS);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                app.startActivity(i);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    @JavascriptInterface
+    public boolean addTile() {
+        if (Build.VERSION.SDK_INT < 33) return false;
+        try {
+            StatusBarManager sbm = (StatusBarManager) app.getSystemService(Context.STATUS_BAR_SERVICE);
+            if (sbm == null) return false;
+            sbm.requestAddTileService(
+                    new ComponentName(app, LiutiTileService.class),
+                    "流体云音乐",
+                    Icon.createWithResource(app, R.drawable.ic_lyric),
+                    app.getMainExecutor(),
+                    new java.util.function.Consumer<Integer>() {
+                        @Override public void accept(Integer result) {}
+                    });
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public void copyText(String text) {
+        try {
+            ClipboardManager cm = (ClipboardManager) app.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("流体云音乐", text == null ? "" : text));
+        } catch (Exception ignored) {}
+    }
+
+    @JavascriptInterface
+    public void shareText(String subject, String text) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_SUBJECT, subject == null ? "流体云音乐" : subject);
+            send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+            Intent chooser = Intent.createChooser(send, "分享诊断信息");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(chooser);
         } catch (Exception ignored) {}
     }
 }

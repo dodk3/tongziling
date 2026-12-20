@@ -1597,7 +1597,8 @@
         : (App.cfg('relay') ? '填了地址但连不上（' + esc(App.cfg('relay')) + '）——这个地址不是流体云后端？' : '未连接（账号/社区仅本机，QQ 扫码不可用）')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '已连接' : '未连接') + '</span></div>' +
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
-      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.6 APK：锁屏 / 控制中心媒体卡、桌面双行歌词') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
+      '<div class="li" id="liLink"><div class="lt"><b>系统联动</b><small>' + (window.LiutiNative ? '自检 / 通知卡 / 控制中心磁贴 / 深度联动' : '网页 Media Session 状态 / 歌词行 / 联动说明') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '自检' : '查看') + '</span></div>' +
+      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.7 APK：系统联动自检 / 控制中心磁贴 / 音频焦点 / 桌面双行歌词') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
       '<div class="li" id="liSet"><div class="lt"><b>服务与接口</b><small>后端地址 / 网易云 API / QQ 元数据</small></div><span class="st">设置</span></div>' +
       '<div class="li"><div class="lt"><b>页面版本</b><small>' + esc(buildVer()) + ' · 长按可复制链接强制刷新</small></div><span class="st">' + (App.online() ? '在线' : '离线') + '</span></div>' +
       '</div>');
@@ -1616,11 +1617,12 @@
       if (lg) return openLogin(lg.dataset.login);
       if (t.closest('#openAllFav') || t.closest('#openAllFav2')) return openFavDetail();
       if (t.closest('#liSrv') || t.closest('#liSet')) return openSettings();
+      if (t.closest('#liLink')) return openLinkSheet();
       if (t.closest('#liTheme')) { App.toggleTheme(); return renderMe(); }
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
         if (window.LiutiNative) return toast('已经是原生版了');
-        location.href = 'download/liutiyun-v8.6.apk';
+        location.href = 'download/liutiyun-v8.7.apk';
         return;
       }
       var row = t.closest('.row');
@@ -2523,10 +2525,278 @@
     });
   }
 
+  /* ================= 系统联动自检 / 深度联动 ================= */
+  var linkState = { diagOpen: false, adbOpen: false, vivoOpen: false };
+
+  function getLinkDiag() {
+    if (window.LiutiNative && typeof LiutiNative.diag === 'function') {
+      try {
+        var d = JSON.parse(LiutiNative.diag());
+        d.native = true;
+        return d;
+      } catch (e) {}
+    }
+    var cur = App.current();
+    var ms = ('mediaSession' in navigator);
+    var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+    var line = '';
+    try { if (window.LiutiLyric) line = LiutiLyric.currentLine() || ''; } catch (e) {}
+    var playing = !!(App.audio && !App.audio.paused);
+    return {
+      native: false, brand: '浏览器 / PWA', manufacturer: '', model: (navigator.userAgent || '').slice(0, 90),
+      android: '', sdk: 0, notification: perm === 'granted', notificationPerm: perm,
+      battery: true, overlay: false, service: true, session: ms, focus: playing,
+      playing: playing, title: cur ? ((cur.name || '') + (cur.artist ? ' - ' + cur.artist : '')) : '',
+      cardMode: 'auto', hideCard: false, liveLine: line, vivoWhitelist: '', vivoListed: false
+    };
+  }
+
+  function linkDiagText(d) {
+    var modeName = d.cardMode === 'show' ? '始终显示' : (d.cardMode === 'hide' ? '始终隐藏' : '跟随品牌（vivo 自动隐藏）');
+    return [
+      '流体云音乐 · 系统联动诊断',
+      '时间：' + new Date().toLocaleString(),
+      '客户端：' + (d.native ? ('APK V' + d.version) : '浏览器 / PWA'),
+      '品牌机型：' + (d.brand || '-') + ' / ' + (d.model || '-'),
+      d.native ? ('系统：Android ' + (d.android || '-') + ' (SDK ' + (d.sdk || '-') + ')') : ('浏览器：' + (d.model || '-')),
+      '通知权限：' + (d.notification ? '已开启' : '未开启'),
+      d.native ? ('后台保活：' + (d.battery ? '已忽略电池优化' : '未忽略电池优化')) : '后台方式：页面 / PWA',
+      '媒体会话：' + (d.session ? '已激活' : '未激活'),
+      '音频焦点：' + (d.focus ? '持有中' : '未持有'),
+      '悬浮窗权限：' + (d.overlay ? '已授权' : '未授权'),
+      '通知栏音乐卡：' + modeName + (d.hideCard ? '（当前隐藏）' : '（当前显示）'),
+      '播放状态：' + (d.playing ? '播放中' : '已暂停') + (d.title ? ' · ' + d.title : ''),
+      '当前歌词行：' + (d.liveLine || (d.native ? '由原生媒体会话读取' : '-')),
+      d.native ? ('vivo 白名单：' + (d.vivoListed ? '已包含' : (d.vivoWhitelist ? '未包含' : '未读取到'))) : 'vivo 白名单：仅 APK 读取'
+    ].join('\n');
+  }
+
+  function linkCopy(text, okMsg) {
+    var done = function () { toast(okMsg || '已复制'); };
+    try {
+      if (window.LiutiNative && typeof LiutiNative.copyText === 'function') { LiutiNative.copyText(text); done(); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done).catch(function () { toast('复制失败，请长按选中'); }); return; }
+      var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done();
+    } catch (e) { toast('复制失败，请长按选中'); }
+  }
+
+  function linkShare(text) {
+    try {
+      if (window.LiutiNative && typeof LiutiNative.shareText === 'function') { LiutiNative.shareText('流体云音乐 · 系统联动诊断', text); return; }
+      if (navigator.share) { navigator.share({ title: '流体云音乐 · 系统联动诊断', text: text }).catch(function () {}); return; }
+      linkCopy(text, '当前环境不支持系统分享，已复制诊断信息');
+    } catch (e) { linkCopy(text, '已复制诊断信息'); }
+  }
+
+  function adbGuideText() {
+    return [
+      'adb shell settings get system musicwidget_list_pkg_type_key',
+      '',
+      '# 如果输出里没有 com.liutiyun.music：',
+      '# 1. 先记下上面的原值（不要直接覆盖）',
+      '# 2. 把原值末尾追加 ;com.liutiyun.music 后再写回：',
+      'adb shell settings put system musicwidget_list_pkg_type_key "原值;com.liutiyun.music"',
+      '',
+      '# 这是非官方 ADB 白名单方案，仅适用于部分 OriginOS 版本；',
+      '# 优先使用官方「音源应用管理」，普通 App 无法自行写入该键。'
+    ].join('\n');
+  }
+
+  function linkItem(icon, title, desc, badge, cls, action, btnText, primary) {
+    return '<div class="link-item"><span class="li-ico">' + icon + '</span><div class="li-txt"><b>' + title + '</b><small>' + desc + '</small></div>' +
+      (badge ? '<span class="link-badge ' + (cls || '') + '">' + badge + '</span>' : '') +
+      (action ? '<button class="link-btn' + (primary ? ' primary' : '') + '" data-link="' + action + '">' + btnText + '</button>' : '') + '</div>';
+  }
+
+  function renderLinkSheet() {
+    var box = $('#linkBody'); if (!box) return;
+    var d = getLinkDiag();
+    window.__liutiLinkDiag = d;
+    var native = !!d.native;
+    var vivo = native && /vivo|iqoo/i.test(String((d.brand || '') + ' ' + (d.manufacturer || '')));
+    var playing = !!d.playing;
+    var focusOk = playing ? !!d.focus : true;
+    var notifOk = !!d.notification;
+    var html = '';
+
+    html += '<div class="link-hero' + (native && (!notifOk || !d.battery) ? ' warn' : '') + '"><span class="lh-dot"></span><div>' +
+      '<b>' + (native ? '原生系统联动已连接' : '网页 Media Session 已启用') + '</b>' +
+      '<small>' + (native
+        ? (OemBrand(d) + ' · 标准 MediaSession + 伴奏歌词行 + 音频焦点' + (d.hideCard ? ' · 已隐藏重复通知卡' : ''))
+        : '锁屏 / 控制中心 / 蓝牙耳机使用浏览器媒体会话，逻辑与 APK 一致：歌名 - 歌手、当前歌词行、进度与播放控制') + '</small></div></div>';
+
+    html += '<div class="link-sec"><h4>联动自检</h4></div><div class="link-list">';
+    /* 1 通知权限 */
+    if (native) {
+      html += linkItem('🔔', '通知权限', notifOk ? '允许发送播放通知，系统媒体卡正常刷新' : '通知被关闭，部分 ROM 会限制前台媒体通知', notifOk ? '正常' : '未开启', notifOk ? 'ok' : 'bad', 'notif', '去开启');
+    } else {
+      var perm = d.notificationPerm || 'default';
+      html += linkItem('🔔', '浏览器通知权限', perm === 'granted' ? '已授权；系统媒体控件同时由 Media Session 提供' : '可选：授权后网页通知可提醒正在播放（不影响媒体控制）', perm === 'granted' ? '已授权' : (perm === 'denied' ? '已拒绝' : '未请求'), perm === 'granted' ? 'ok' : 'web', perm === 'granted' || perm === 'denied' ? null : 'reqnotif', '授权');
+    }
+    /* 2 后台保活 / 页面 */
+    if (native) {
+      html += linkItem('🔋', '后台播放保活', d.battery ? '已忽略电池优化，锁屏后不易被系统清理' : '未忽略电池优化，部分 ROM 锁屏后可能限制后台播放', d.battery ? '正常' : '建议开启', d.battery ? 'ok' : 'warn', 'battery', '去设置');
+    } else {
+      html += linkItem('🔋', '后台播放方式', '浏览器 / PWA 由系统管理后台；安装为 PWA 或保持标签页可见更稳定', '网页', 'web');
+    }
+    /* 3 媒体会话 */
+    html += linkItem('🎵', '系统媒体会话', d.session ? (native ? 'MediaBrowserService + MediaSession 已激活，锁屏 / 控制中心 / 原子卡片可读取元数据与歌词行' : 'navigator.mediaSession 已绑定：锁屏 / 控制中心 / 蓝牙耳机可控制') : '媒体会话未激活，先播放一首歌让页面启动播放服务', d.session ? '已激活' : '未激活', d.session ? 'ok' : 'bad');
+    /* 4 音频焦点 */
+    html += linkItem('🎚', '音频焦点 / 防冲突', native ? (focusOk ? '播放时独占音乐焦点；其他音乐 App 播放会自动暂停，导航语音只压低音量，拔出耳机会暂停' : '当前未持有焦点，其他音乐 App 播放时可能同时出声') : '音频焦点由浏览器统一管理，页面不会与系统其他播放器叠加请求焦点', focusOk ? '正常' : '未持有', focusOk ? 'ok' : 'warn');
+    /* 5 悬浮窗 */
+    if (native) html += linkItem('💬', '桌面歌词悬浮窗', d.overlay ? '悬浮窗权限已授权，桌面双行歌词可用' : '未授权悬浮窗，桌面歌词无法显示', d.overlay ? '已授权' : '未授权', d.overlay ? 'ok' : 'warn', d.overlay ? null : 'overlay', '去授权', !d.overlay);
+    /* 6 快捷磁贴 */
+    if (native) html += linkItem('▦', '控制中心快捷磁贴', d.sdk >= 33 ? '点按「一键添加」在系统弹窗确认；没有弹窗时去控制中心编辑 → 添加「流体云音乐」' : '控制中心编辑 → 添加「流体云音乐」磁贴，点按播放 / 暂停', '可添加', 'web', d.sdk >= 33 ? 'addtile' : 'app', d.sdk >= 33 ? '一键添加' : '打开应用设置');
+    else html += linkItem('▦', '系统媒体面板', '浏览器自带的媒体控件会出现在锁屏 / 控制中心；无需单独安装磁贴', '浏览器', 'web');
+    html += '</div>';
+
+    /* 通知栏音乐卡策略 */
+    if (native) {
+      var modes = [['auto', '跟随品牌', 'vivo 自动隐藏'], ['show', '始终显示', '保留通知栏音乐卡'], ['hide', '始终隐藏', '只留系统媒体会话']];
+      html += '<div class="link-sec"><h4>通知栏音乐卡</h4></div><div class="link-item" style="align-items:flex-start"><div class="li-txt"><b>是否显示通知栏音乐卡</b>' +
+        '<small>vivo / iQOO 默认隐藏重复音乐卡，只保留顶部的原子岛 / 系统媒体卡；其他品牌默认显示。切换后立即生效。</small>' +
+        '<div class="link-card-mode">' + modes.map(function (m) {
+          return '<button class="' + (d.cardMode === m[0] ? 'on' : '') + '" data-cardmode="' + m[0] + '">' + m[1] + '<small>' + m[2] + '</small></button>';
+        }).join('') + '</div></div></div>';
+    }
+
+    /* vivo 音源管理 */
+    if (vivo) {
+      var wl = String(d.vivoWhitelist || '');
+      var wlDesc = d.vivoListed ? '系统音源白名单已包含 com.liutiyun.music' : (wl ? ('当前白名单未包含 com.liutiyun.music（已读取原值：' + esc(wl.length > 70 ? wl.slice(0, 70) + '…' : wl) + '）') : '未读取到白名单；请在官方「音源应用管理」里手动添加流体云音乐');
+      html += '<div class="link-sec"><h4>vivo / iQOO 音源管理</h4></div><div class="link-list">' +
+        linkItem('🎧', '原子随身听音源', wlDesc, d.vivoListed ? '已包含' : '待确认', d.vivoListed ? 'ok' : 'warn', 'vivo', '打开音源管理', true) + '</div>' +
+        '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「流体云音乐」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。</div>';
+    }
+
+    /* 高级 · 深度联动 */
+    html += '<div class="link-sec"><h4>高级 · 深度联动（可选）</h4></div><div class="link-list">';
+    html += '<div class="link-item"><span class="li-ico">⌁</span><div class="li-txt"><b>导出媒体会话诊断</b><small>生成当前通知、媒体会话、音频焦点、歌词行与白名单状态，方便排查</small></div><button class="link-btn" data-link="diag">' + (linkState.diagOpen ? '收起' : '生成') + '</button></div>';
+    if (linkState.diagOpen) {
+      html += '<div class="link-code" id="linkDiagCode">' + esc(linkDiagText(d)) + '</div>' +
+        '<div class="link-actions"><button data-link="copydiag">复制诊断</button><button class="primary" data-link="share">系统分享</button></div>';
+    }
+    html += '<div class="link-item"><span class="li-ico">📖</span><div class="li-txt"><b>vivo 音源管理步骤</b><small>官方入口与旧版入口说明，避免直接改系统白名单</small></div><button class="link-btn" data-link="vivo"><small>打开音源管理</small></button></div>';
+    html += '<div class="link-item"><span class="li-ico">⌨</span><div class="li-txt"><b>ADB 白名单说明</b><small>仅高级用户可选，非官方方案，系统更新后可能失效</small></div><button class="link-btn" data-link="adb">' + (linkState.adbOpen ? '收起' : '查看') + '</button></div>';
+    if (linkState.adbOpen) {
+      html += '<div class="link-code" id="linkAdbCode">' + esc(adbGuideText()) + '</div>' +
+        '<div class="link-actions"><button data-link="copyadb">复制 ADB 说明</button></div>' +
+        '<div class="link-tips">普通 App 不能自行写系统白名单；先尝试官方「音源应用管理」，不要覆盖原有白名单值。</div>';
+    }
+    html += '<div class="link-item"><span class="li-ico">↗</span><div class="li-txt"><b>系统分享导入</b><small>在网易云 / QQ 音乐分享歌曲或歌单 → 选择「流体云音乐」；歌单自动导入，网易云单曲直接播放，QQ 单曲按分享文案搜索</small></div><span class="link-badge web">' + (native ? '已支持' : 'APK') + '</span></div>';
+    html += '</div>';
+
+    html += '<div class="link-foot">免 Root 兼容模式：可写入标准媒体会话、歌词行与 LRC 扩展。<br>vivo 原子随身听展开后的滚动歌词页属于私有协议，需要厂商音源白名单或 LSPosed，本页不会自动修改系统设置。</div>';
+    box.innerHTML = html;
+
+    box.onclick = function (e) {
+      var cm = e.target.closest('[data-cardmode]');
+      if (cm) {
+        var mode = cm.dataset.cardmode;
+        try { if (window.LiutiNative && LiutiNative.setCardMode) LiutiNative.setCardMode(mode); } catch (err) {}
+        toast('通知栏音乐卡：' + (mode === 'show' ? '始终显示' : mode === 'hide' ? '始终隐藏' : '跟随品牌'));
+        renderLinkSheet();
+        return;
+      }
+      var t = e.target.closest('[data-link]'); if (!t) return;
+      var a = t.dataset.link;
+      if (a === 'notif') { try { LiutiNative.openNotificationSettings(); } catch (err) {} return; }
+      if (a === 'battery') { try { LiutiNative.openBatterySettings(); } catch (err) {} return; }
+      if (a === 'overlay') { try { LiutiNative.requestOverlay(); } catch (err) {} return; }
+      if (a === 'app') { try { LiutiNative.openAppDetails(); } catch (err) {} return; }
+      if (a === 'vivo') { try { LiutiNative.openVivoSourceSettings(); } catch (err) {} return; }
+      if (a === 'addtile') {
+        var ok = false; try { ok = !!(LiutiNative.addTile && LiutiNative.addTile()); } catch (err) {}
+        toast(ok ? '已请求添加磁贴，请在系统弹窗确认' : '请在控制中心编辑里添加「流体云音乐」');
+        return;
+      }
+      if (a === 'reqnotif') {
+        if ('Notification' in window && Notification.requestPermission) Notification.requestPermission().then(function () { renderLinkSheet(); });
+        return;
+      }
+      if (a === 'diag') { linkState.diagOpen = !linkState.diagOpen; renderLinkSheet(); return; }
+      if (a === 'copydiag') { linkCopy(linkDiagText(getLinkDiag()), '诊断信息已复制'); return; }
+      if (a === 'share') { linkShare(linkDiagText(getLinkDiag())); return; }
+      if (a === 'adb') { linkState.adbOpen = !linkState.adbOpen; renderLinkSheet(); return; }
+      if (a === 'copyadb') { linkCopy(adbGuideText(), 'ADB 说明已复制'); return; }
+    };
+  }
+
+  function OemBrand(d) {
+    var s = String((d.brand || '') + ' ' + (d.manufacturer || '')).toLowerCase();
+    if (s.indexOf('vivo') >= 0 || s.indexOf('iqoo') >= 0) return 'vivo / iQOO';
+    return d.brand || 'Android';
+  }
+
+  function openLinkSheet() {
+    var s = $('#linkSheet'); if (!s) return;
+    renderLinkSheet();
+    s.classList.add('on');
+  }
+
+  /* ================= 系统分享导入 ================= */
+  function resolveNeteaseSong(id) {
+    toast('正在读取分享的单曲…');
+    App.ncm('/song/detail', { ids: String(id) }).then(function (j) {
+      var raw = j && j.songs && j.songs[0];
+      if (!raw) throw new Error('没读到这首网易云单曲');
+      var song = App.mapNcmSong(raw);
+      App.playList([song], 0);
+      toast('已从分享链接播放：' + song.name);
+    }).catch(function (e) { toast((e && e.message) || '分享单曲读取失败'); });
+  }
+
+  function shareSearchFallback(raw) {
+    var q = String(raw || '').replace(/https?:\/\/[^\s]+/ig, ' ').replace(/[#＃].*$/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!q) { toast('分享内容里没有可识别的歌名或链接'); return false; }
+    var kw = $('#kw'); if (kw) kw.value = q;
+    go('search');
+    doSearch(q);
+    toast('已按分享内容搜索：' + (q.length > 18 ? q.slice(0, 18) + '…' : q));
+    return true;
+  }
+
+  window.LiutiShare = {
+    receive: function (text) {
+      var raw = String(text == null ? '' : text).trim();
+      if (!raw) return false;
+      var um = raw.match(/https?:\/\/[^\s]+/i);
+      var url = um ? um[0].replace(/[),.，。）]+$/, '') : '';
+      try {
+        if (url && /(playlist|disstid|toplist)/i.test(url)) {
+          ensureImportSheet();
+          var s = $('#importSheet'); if (s) s.classList.add('on');
+          var inp = $('#impUrl'); if (inp) inp.value = raw;
+          setTimeout(function () { doImport(); }, 200);
+          return true;
+        }
+        if (url && /163cn\.tv|url\.cn|urlshare\.cn/i.test(url)) {
+          ensureImportSheet();
+          var s2 = $('#importSheet'); if (s2) s2.classList.add('on');
+          var inp2 = $('#impUrl'); if (inp2) inp2.value = raw;
+          toast('检测到短链，导入时会提示需要完整链接');
+          return true;
+        }
+        if (url && /163\.com/i.test(url) && /song/i.test(url)) {
+          var nm = url.match(/song\/(\d+)/i) || url.match(/[?&#]id=(\d+)/i);
+          if (nm) { resolveNeteaseSong(nm[1]); return true; }
+        }
+        if (url && /qq\.com/i.test(url) && /songDetail/i.test(url)) {
+          return shareSearchFallback(raw);
+        }
+      } catch (e) {
+        toast((e && e.message) || '分享内容解析失败');
+        return false;
+      }
+      return shareSearchFallback(raw);
+    }
+  };
+
   window.LiutiUI = {
     toggleFav: toggleFav, paintFav: paintFav, favs: favs, isFav: isFav,
     openFav: openFavDetail, openImport: openImportSheet,
-    openImported: openImportedDetail
+    openImported: openImportedDetail, openLink: openLinkSheet
   };
 
   function boot() {
@@ -2579,6 +2849,12 @@
     } catch (e) {}
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      var ls = $('#linkSheet');
+      if (ls && ls.classList.contains('on')) renderLinkSheet();
+    });
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();

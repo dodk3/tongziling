@@ -26,6 +26,8 @@ import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
 
     private static final String START_URL = "https://dodk3.github.io/tongziling/";
@@ -37,6 +39,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private long lastBackTime = 0L;
     private String pendingCmd;
+    private String pendingShare;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
@@ -78,7 +81,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.0.6");
+        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.0.7");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
@@ -102,6 +105,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 progressBar.setVisibility(android.view.View.GONE);
                 flushCmd();
+                flushShare();
             }
         });
 
@@ -138,6 +142,7 @@ public class MainActivity extends Activity {
         }
 
         pendingCmd = getIntent() != null ? getIntent().getStringExtra("cmd") : null;
+        pendingShare = extractShare(getIntent());
         maybeAskNotification();
     }
 
@@ -150,6 +155,35 @@ public class MainActivity extends Activity {
                 if (Ctl.wv != null) Ctl.cmd(MainActivity.this, cmd);
             }
         }, 1500);
+    }
+
+    /** 从网易云 / QQ 音乐等 App 分享文本或链接进来。 */
+    private String extractShare(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
+        String type = intent.getType();
+        if (type == null || !type.startsWith("text/")) return null;
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+        String title = intent.getStringExtra(Intent.EXTRA_TITLE);
+        if (text == null || text.trim().isEmpty()) text = subject;
+        if (text == null || text.trim().isEmpty()) text = title;
+        if (text == null) return null;
+        text = text.trim();
+        return text.length() > 4000 ? text.substring(0, 4000) : text;
+    }
+
+    private void flushShare() {
+        if (pendingShare == null) return;
+        final String text = pendingShare;
+        pendingShare = null;
+        final String js = "(function(){try{if(window.LiutiShare&&typeof LiutiShare.receive==='function')"
+                + "{return LiutiShare.receive(" + JSONObject.quote(text) + ")!==false;}"
+                + "return false;}catch(e){return false;}})()";
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                Ctl.evalJs(js);
+            }
+        }, 1300);
     }
 
     private void maybeAskNotification() {
@@ -178,6 +212,13 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getStringExtra("cmd") != null) {
             pendingCmd = intent.getStringExtra("cmd");
             flushCmd();
+        }
+        if (intent != null) {
+            String share = extractShare(intent);
+            if (share != null) {
+                pendingShare = share;
+                flushShare();
+            }
         }
     }
 

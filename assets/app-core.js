@@ -760,6 +760,26 @@
     if (/^https?:|^data:|^blob:/.test(u)) return u;
     try { return new URL(u, location.href).href; } catch (e) { return u; }
   }
+  var mediaTrackKey = '', mediaLineKey = '';
+
+  function mediaCurrentLine() {
+    try {
+      if (window.LiutiLyric && typeof window.LiutiLyric.currentLine === 'function') {
+        return String(window.LiutiLyric.currentLine() || '').trim();
+      }
+    } catch (e) {}
+    /* 兜底：歌词组件尚未挂载时按当前时间取原始行 */
+    try {
+      if (!lyr || !lyr.length) return '';
+      var t = Number(audio.currentTime) || 0, hit = '';
+      for (var i = 0; i < lyr.length; i++) {
+        if (lyr[i].t <= t + 0.05) hit = lyr[i].s || '';
+        else break;
+      }
+      return String(hit || '').trim();
+    } catch (e) { return ''; }
+  }
+
   function syncMediaPosition() {
     if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
     var s = current(); if (!s) return;
@@ -790,14 +810,24 @@
     syncMediaPosition();
   }
   function setupMedia(s) {
-    if (!('mediaSession' in navigator)) return;
+    if (!('mediaSession' in navigator) || !s) return;
     var ms = navigator.mediaSession;
     try {
       var cover = s.cover || s.pic || '';
       var art = cover ? [{ src: mediaAbs(cover), sizes: '512x512', type: 'image/jpeg' }] : [];
+      var title = String(s.name || '流体云音乐').trim() || '流体云音乐';
+      var ar = String(s.artist || '').trim();
+      var line = mediaCurrentLine();
+      /* 与 APK V8.6 保持同一套字段逻辑：
+         第一行「歌名 - 歌手」，第二行当前歌词行（无歌词回退歌手），专辑保持专辑名。 */
+      var cardTitle = (ar && ar !== '未知歌手') ? (title + ' - ' + ar) : title;
+      var sub = line || (ar && ar !== '未知歌手' ? ar : '流体云音乐');
+      var album = String(s.album || '流体云音乐').trim() || '流体云音乐';
+      mediaTrackKey = String((s.src || '') + ':' + (s.id || s.mid || ''));
+      mediaLineKey = line;
       if (window.MediaMetadata) {
         ms.metadata = new MediaMetadata({
-          title: s.name || '流体云音乐', artist: s.artist || '', album: s.album || '流体云音乐', artwork: art
+          title: cardTitle, artist: sub, album: album, artwork: art
         });
       }
       if (!setupMedia.bound) {
@@ -805,7 +835,7 @@
         var set = function (name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} };
         set('play', function () { if (current()) audio.play().catch(function () {}); });
         set('pause', function () { audio.pause(); });
-        set('stop', function () { audio.pause(); try { audio.currentTime = 0; } catch (e) {} });
+        set('stop', function () { audio.pause(); try { audio.currentTime = 0; } catch (e) {} syncMediaPosition(); syncMediaState(); });
         set('previoustrack', prev);
         set('nexttrack', function () { next(false); });
         set('seekto', function (d) {
@@ -817,8 +847,12 @@
         });
         set('seekbackward', function (d) { mediaSeekTo((audio.currentTime || 0) - ((d && d.seekOffset) || 10)); });
         set('seekforward', function (d) { mediaSeekTo((audio.currentTime || 0) + ((d && d.seekOffset) || 10)); });
-        ['loadedmetadata', 'durationchange', 'seeked', 'ratechange', 'timeupdate'].forEach(function (ev) {
+        ['loadedmetadata', 'durationchange', 'seeked', 'ratechange'].forEach(function (ev) {
           audio.addEventListener(ev, syncMediaPosition);
+        });
+        audio.addEventListener('timeupdate', function () {
+          syncMediaPosition();
+          syncMediaLyric();
         });
         ['play', 'pause', 'ended', 'emptied'].forEach(function (ev) {
           audio.addEventListener(ev, syncMediaState);
@@ -827,6 +861,13 @@
       syncMediaState();
       syncMediaPosition();
     } catch (e) {}
+  }
+  function syncMediaLyric() {
+    if (!('mediaSession' in navigator)) return;
+    var s = current(); if (!s) return;
+    var line = mediaCurrentLine();
+    var key = String((s.src || '') + ':' + (s.id || s.mid || ''));
+    if (key !== mediaTrackKey || line !== mediaLineKey) setupMedia(s);
   }
 
   function pushRecent(s) {

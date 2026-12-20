@@ -22,6 +22,10 @@ public class Ctl {
         }
     }
 
+    public static void evalJs(String js) {
+        if (js != null) dispatch(js, 0);
+    }
+
     public static void cmd(Context c, String action) {
         final String js = jsFor(action);
         if (js == null) return;
@@ -78,6 +82,15 @@ public class Ctl {
                     + "if(window.LiutiFloat&&typeof LiutiFloat.toggle==='function'){"
                     + "LiutiFloat.toggle();return true;}return false;"
                     + "}catch(e){return false;}})()";
+        }
+        if ("DUCK".equals(action)) {
+            return "(function(){try{var a=window.App&&App.audio;if(!a)return false;"
+                    + "if(a._liutiPreDuck==null){a._liutiPreDuck=(window.App&&App.S&&typeof App.S.vol==='number')?App.S.vol:(a.volume||1);}"
+                    + "a.volume=Math.max(0.03,Math.min(1,a._liutiPreDuck*0.22));return true;}catch(e){return false;}})()";
+        }
+        if ("UNDUCK".equals(action)) {
+            return "(function(){try{var a=window.App&&App.audio;if(!a)return false;"
+                    + "if(a._liutiPreDuck!=null){a.volume=a._liutiPreDuck;a._liutiPreDuck=null;}return true;}catch(e){return false;}})()";
         }
         if (action.startsWith("SEEK:")) {
             try {
