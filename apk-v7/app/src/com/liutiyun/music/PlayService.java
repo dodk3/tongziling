@@ -46,6 +46,7 @@ public class PlayService extends MediaBrowserService {
     private String coverUrl = "";
     private Bitmap coverBmp;
     private int coverLoading = 0;
+    private String extrasSig = "";
 
     @Override
     public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
@@ -72,6 +73,12 @@ public class PlayService extends MediaBrowserService {
                 @Override public void onSkipToNext() { Ctl.cmd(PlayService.this, "NEXT"); }
                 @Override public void onSkipToPrevious() { Ctl.cmd(PlayService.this, "PREV"); }
                 @Override public void onSeekTo(long pos) { Ctl.cmd(PlayService.this, "SEEK:" + pos); }
+                @Override public void onCustomAction(String action, Bundle extras) {
+                    if ("cn.wenyu.bodian.media.favorite".equals(action)
+                            || "com.liutiyun.music.FAV".equals(action)) {
+                        Ctl.cmd(PlayService.this, "FAV");
+                    }
+                }
             });
             try {
                 session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
@@ -167,6 +174,14 @@ public class PlayService extends MediaBrowserService {
         String album = Prefs.album(this);
         boolean playing = Prefs.playing(this);
         boolean fav = Prefs.fav(this);
+        String line = Prefs.line(this);
+        String text = artist == null ? "" : artist;
+        if (line != null && line.trim().length() > 0) {
+            String lyricLine = line.trim();
+            if (lyricLine.length() > 72) lyricLine = lyricLine.substring(0, 72);
+            text = text.length() == 0 ? lyricLine : text + " · " + lyricLine;
+        }
+        if (text.length() == 0) text = "流体云音乐";
 
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -180,7 +195,7 @@ public class PlayService extends MediaBrowserService {
 
         b.setSmallIcon(R.drawable.ic_lyric)
                 .setContentTitle(title)
-                .setContentText(artist == null || artist.length() == 0 ? "流体云音乐" : artist)
+                .setContentText(text)
                 .setSubText(album == null || album.length() == 0 ? null : album)
                 .setContentIntent(contentPi)
                 .setCategory(Notification.CATEGORY_TRANSPORT)
@@ -217,6 +232,10 @@ public class PlayService extends MediaBrowserService {
             String artist = Prefs.artist(this);
             String album = Prefs.album(this);
             boolean playing = Prefs.playing(this);
+            boolean fav = Prefs.fav(this);
+            String lyricLine = Prefs.line(this);
+            String subtitle = (lyricLine != null && lyricLine.trim().length() > 0)
+                    ? lyricLine.trim() : artist;
             long dur = Prefs.duration(this);
             long pos = Prefs.position(this);
             if (dur > 0 && pos > dur) pos = dur;
@@ -238,7 +257,7 @@ public class PlayService extends MediaBrowserService {
                     .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                     .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, artist)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, subtitle)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
                     .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
@@ -248,6 +267,27 @@ public class PlayService extends MediaBrowserService {
                 md.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, coverBmp);
             }
             session.setMetadata(md.build());
+
+            String lrc = Prefs.lrc(this);
+            String lrcId = Prefs.lrcId(this);
+            String extrasSig = title + '|' + fav + '|' + lyricLine + '|'
+                    + lrcId + '|' + lrc.length() + '|' + lrc.hashCode();
+            if (!extrasSig.equals(this.extrasSig)) {
+                this.extrasSig = extrasSig;
+                Bundle ex = new Bundle();
+                ex.putString("ofm.song_id", lrcId.length() > 0 ? lrcId : title);
+                ex.putString("ofm.title", title);
+                ex.putBoolean("ofm.favorite", fav);
+                ex.putString("ofm.lrc", lrc);
+                ex.putString("lrc", lrc);
+                ex.putString("lyric", lrc);
+                ex.putString("lyrics", lrc);
+                ex.putString("current_lyric", lyricLine);
+                ex.putString("singleLyricText", lyricLine);
+                ex.putLong("ofm.seq", Prefs.lrcSeq(this));
+                try { session.setExtras(ex); } catch (Exception ignored) {}
+            }
+
             session.setActive(true);
         } catch (Exception ignored) {}
     }
@@ -287,7 +327,7 @@ public class PlayService extends MediaBrowserService {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.3");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.4");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();

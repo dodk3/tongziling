@@ -1253,6 +1253,20 @@
     if (idx < 0) idx = 0;
     return list[idx] ? list[idx].s : '';
   }
+  function formatLrcTime(sec) {
+    var n = Math.max(0, Number(sec) || 0);
+    var m = Math.floor(n / 60);
+    var s = Math.floor(n % 60);
+    var cs = Math.floor((n * 100) % 100);
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + String(cs).padStart(2, '0');
+  }
+  function lyricLrcText() {
+    var list = cleanLyric(App.lyric());
+    if (!list.length) return '';
+    return list.map(function (l) {
+      return '[' + formatLrcTime(l.t) + ']' + String(l.s || '').replace(/[\r\n]+/g, ' ');
+    }).join('\n').slice(0, 40000);
+  }
   function copyText(text) {
     text = String(text || '');
     if (!text) return Promise.reject(new Error('empty'));
@@ -1275,6 +1289,7 @@
   }
   window.LiutiLyric = {
     currentLine: currentLyricLine,
+    lrcText: lyricLrcText,
     copyText: copyText,
     copyCurrent: function () { var t = currentLyricLine(); return t ? copyText(t).then(function () { return t; }) : Promise.reject(new Error('empty')); }
   };
@@ -1582,7 +1597,7 @@
         : (App.cfg('relay') ? '填了地址但连不上（' + esc(App.cfg('relay')) + '）——这个地址不是流体云后端？' : '未连接（账号/社区仅本机，QQ 扫码不可用）')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '已连接' : '未连接') + '</span></div>' +
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
-      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.3 APK：锁屏 / 控制中心媒体卡、桌面双行歌词') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
+      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.4 APK：锁屏 / 控制中心媒体卡、桌面双行歌词') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
       '<div class="li" id="liSet"><div class="lt"><b>服务与接口</b><small>后端地址 / 网易云 API / QQ 元数据</small></div><span class="st">设置</span></div>' +
       '<div class="li"><div class="lt"><b>页面版本</b><small>' + esc(buildVer()) + ' · 长按可复制链接强制刷新</small></div><span class="st">' + (App.online() ? '在线' : '离线') + '</span></div>' +
       '</div>');
@@ -1605,7 +1620,7 @@
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
         if (window.LiutiNative) return toast('已经是原生版了');
-        location.href = 'download/liutiyun-v8.3.apk';
+        location.href = 'download/liutiyun-v8.4.apk';
         return;
       }
       var row = t.closest('.row');

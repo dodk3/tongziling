@@ -77,6 +77,41 @@ public class Prefs {
         return sp(c).getBoolean("fav", false);
     }
 
+    public static String line(Context c) {
+        return sp(c).getString("line", "");
+    }
+
+    public static void setLine(Context c, String line) {
+        if (line == null) line = "";
+        if (line.length() > 500) line = line.substring(0, 500);
+        sp(c).edit().putString("line", line).apply();
+    }
+
+    public static String lrc(Context c) {
+        return sp(c).getString("lrc", "");
+    }
+
+    public static String lrcId(Context c) {
+        return sp(c).getString("lrcId", "");
+    }
+
+    public static long lrcSeq(Context c) {
+        return sp(c).getLong("lrcSeq", 0L);
+    }
+
+    public static void setLrc(Context c, String id, String lrc) {
+        if (id == null) id = "";
+        if (lrc == null) lrc = "";
+        if (id.length() > 300) id = id.substring(0, 300);
+        if (lrc.length() > 40000) lrc = lrc.substring(0, 40000);
+        long seq = sp(c).getLong("lrcSeq", 0L) + 1L;
+        sp(c).edit()
+                .putString("lrcId", id)
+                .putString("lrc", lrc)
+                .putLong("lrcSeq", seq)
+                .apply();
+    }
+
     /** 扩展媒体元数据：封面 / 专辑 / 时长 / 进度 / 收藏，供 Android 统一媒体控制读取。 */
     public static void metaEx(Context c, String t, String ar, String al, String cv,
                               boolean pl, boolean fav, long pos, long dur) {

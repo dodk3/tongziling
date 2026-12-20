@@ -27,7 +27,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.0.3"; }
+    public String version() { return "8.0.4"; }
 
     @JavascriptInterface
     public boolean isVivo() {
@@ -68,9 +68,21 @@ public class Bridge {
             boolean fav = o.optBoolean("fav", false);
             long position = o.optLong("position", 0L);
             long duration = o.optLong("duration", 0L);
+            String oldTitle = Prefs.title(app);
             Prefs.metaEx(app, title, artist, album, cover, playing, fav, position, duration);
+            if (!title.equals(oldTitle)) Prefs.setLine(app, "");
+            if (o.has("line")) Prefs.setLine(app, o.optString("line", ""));
             PlayService.push(app);
             Widget.updateAll(app);
+        } catch (Exception ignored) {}
+    }
+
+    /** 完整 LRC：供支持会话扩展歌词的 ROM / 后续系统适配读取；普通 vivo 私有歌词区不保证识别。 */
+    @JavascriptInterface
+    public void mediaLrc(String id, String lrc) {
+        try {
+            Prefs.setLrc(app, id, lrc);
+            PlayService.push(app);
         } catch (Exception ignored) {}
     }
 

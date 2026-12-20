@@ -519,17 +519,27 @@
           var fav = !!(window.LiutiUI && LiutiUI.isFav && LiutiUI.isFav(s));
           var dur = isFinite(a.duration) && a.duration > 0 ? a.duration : (Number(s.dur) || 0);
           var pos = Number(a.currentTime) || 0;
+          var line = (window.LiutiLyric && LiutiLyric.currentLine) ? String(LiutiLyric.currentLine() || '') : '';
           var key = [s.id || '', s.src || '', s.name || '', s.artist || '', s.album || '',
-            s.cover || '', playing ? '1' : '0', fav ? '1' : '0', Math.round(pos)].join('|');
+            s.cover || '', playing ? '1' : '0', fav ? '1' : '0', Math.round(pos), line].join('|');
           if (!force && key === lastKey) return;
           lastKey = key; lastPush = now;
           var payload = {
             title: s.name || '流体云音乐', artist: s.artist || '', album: s.album || '',
-            cover: s.cover || s.pic || '', playing: playing, fav: fav,
+            cover: s.cover || s.pic || '', playing: playing, fav: fav, line: line,
             position: Math.round(pos * 1000), duration: Math.round((dur || 0) * 1000)
           };
           if (N.mediaEx) N.mediaEx(JSON.stringify(payload));
           else N.media(s.name || '流体云音乐', s.artist || '', playing);
+        } catch (e) {}
+      };
+      var pushLrc = function () {
+        try {
+          if (!N.mediaLrc || !window.LiutiLyric || !LiutiLyric.lrcText || !window.App || !App.current) return;
+          var s = App.current();
+          if (!s) return;
+          var id = String(s.id || s.src || s.name || '');
+          N.mediaLrc(id, String(LiutiLyric.lrcText() || ''));
         } catch (e) {}
       };
       ['play', 'pause', 'ended', 'loadedmetadata', 'durationchange', 'seeked'].forEach(function (ev) {
@@ -537,10 +547,11 @@
       });
       a.addEventListener('timeupdate', function () { if (!a.paused) push(false); });
       if (window.App && App.on) {
-        App.on('song', function () { setTimeout(function () { push(true); }, 60); });
+        App.on('song', function () { setTimeout(function () { push(true); pushLrc(); }, 60); });
         App.on('meta', function () { setTimeout(function () { push(true); }, 60); });
         App.on('playing', function () { setTimeout(function () { push(true); }, 30); });
         App.on('favchange', function () { setTimeout(function () { push(true); }, 30); });
+        App.on('lyric', function () { setTimeout(pushLrc, 0); setTimeout(pushLrc, 350); });
       }
       setInterval(function () { if (a && !a.paused) push(false); }, 1000);
       setTimeout(function () { push(true); }, 1000);
