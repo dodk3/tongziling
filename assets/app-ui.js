@@ -1576,6 +1576,22 @@
     return m && m.content ? m.content : '本地未标记版本';
   }
 
+  function netInfoSafe() { try { return App.netInfo ? App.netInfo() : null; } catch (e) { return null; } }
+  function netModeVal() { var n = netInfoSafe(); return n ? n.mode : 'auto'; }
+  function netModeLabel() {
+    var m = netModeVal();
+    return m === 'save' ? '省流' : (m === 'off' ? '高音质' : '自动');
+  }
+  function netDescText() {
+    var n = netInfoSafe();
+    if (!n) return '弱网自动降码率 / 断网续播 / 下一首预解析';
+    if (n.mode === 'save') return '始终优先 128k · 弱网重试更有耐心，省流量';
+    if (n.mode === 'off') return '始终优先高音质 · 不自动降码率（弱网可能更卡）';
+    if (!n.online) return '当前离线 · 不跳歌，网络恢复后自动续播';
+    if (n.weak) return '检测到弱网（' + n.label + '）· 已优先 128k、放宽重连与断网续播';
+    return '自动：海上 / 高延迟网络时降 128k、缓冲重试、断网续播';
+  }
+
   function renderMe() {
     var me = App.user(), box = $('#meBody');
     var ncmOn = !!S.ncmCk, qqOn = !!S.qqCk;
@@ -1610,6 +1626,7 @@
         : '<div class="empty sm">播放时点顶栏的 ♥ 就会出现在这里</div>') + '</div>');
 
     rows.push('<div class="me-sec"><h4>服务</h4>' +
+      '<div class="li" id="liNet"><div class="lt"><b>移动网络流畅度</b><small>' + netDescText() + '</small></div><span class="st ' + (netModeVal() !== 'off' ? 'on' : '') + '">' + netModeLabel() + '</span></div>' +
       '<div class="li" id="liSrv"><div class="lt"><b>后端</b><small>' + (App.online()
         ? esc(App.relay()) + (App.getBVer() ? ' · relay v' + esc(App.getBVer()) : (App.getBVer() === '' ? ' · 旧版（缺 QQ 扫码接口，更新 relay/server.js）' : ''))
         : (App.cfg('relay') ? '填了地址但连不上（' + esc(App.cfg('relay')) + '）——这个地址不是流体云后端？' : '未连接（账号/社区仅本机，QQ 扫码不可用）')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '已连接' : '未连接') + '</span></div>' +
@@ -1636,6 +1653,17 @@
       if (t.closest('#openAllFav') || t.closest('#openAllFav2')) return openFavDetail();
       if (t.closest('#liSrv') || t.closest('#liSet')) return openSettings();
       if (t.closest('#liLink')) return openLinkSheet();
+      if (t.closest('#liNet')) {
+        var order = ['auto', 'save', 'off'];
+        var cur = netModeVal();
+        var nx = order[(order.indexOf(cur) + 1) % order.length];
+        if (App.setNetMode) App.setNetMode(nx);
+        toast(nx === 'save' ? '省流模式：优先 128k，弱网重试更耐心'
+          : nx === 'off' ? '已关闭自动降码率，始终优先高音质'
+          : '已恢复弱网自动模式');
+        renderMe();
+        return;
+      }
       if (t.closest('#liTheme')) { App.toggleTheme(); return renderMe(); }
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
@@ -2396,6 +2424,7 @@
     var pnNext = $('#pNoteNext');
     if (pnNext) pnNext.onclick = function () { $('#pNote').classList.remove('on'); App.next(false); };
     App.on('meta', function () { paintBadges(''); });
+    App.on('netmsg', function (txt) { if (txt) toast(String(txt)); });
     App.on('error', function (m) {
       var t = String((m && m.message) || m || '');
       if (m && m.netFail) {

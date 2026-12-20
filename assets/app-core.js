@@ -6,7 +6,8 @@
     theme: 'fc3.theme', cfg: 'fc3.cfg', ncm: 'fc3.ncmCk', qq: 'fc3.qqCk',
     recent: 'fc3.recent', comm: 'fc3.comm', vol: 'fc3.vol', loop: 'fc3.loop',
     loopLimit: 'fc3.loopLimit',
-    token: 'fc3.token', user: 'fc3.user', users: 'fc3.localUsers', qqUser: 'fc3.qqUser', miniPos: 'fc3.miniPos'
+    token: 'fc3.token', user: 'fc3.user', users: 'fc3.localUsers', qqUser: 'fc3.qqUser', miniPos: 'fc3.miniPos',
+    netMode: 'fc5.netMode'
   };
   var DEF = {
     netease: 'https://zm.wwoyun.cn',
@@ -154,6 +155,7 @@
     ncmCk: read(LS.ncm, ''), qqCk: read(LS.qq, ''),
     recent: readJSON(LS.recent, []), loop: read(LS.loop, 'seq'), loopLimit: Math.max(0, parseInt(read(LS.loopLimit, '0'), 10) || 0), oneCount: 0, vol: Number(read(LS.vol, '0.7')),
     search: { q: '', src: 'netease', res: { netease: null, qq: null }, err: { netease: '', qq: '' }, loading: { netease: false, qq: false } },
+    netMode: read(LS.netMode, 'auto'), wantPlay: false, hasPlayed: false,
     pl: { id: '', name: '', cover: '', songs: [], done: false, fetching: false, rendered: 0, ids: {}, total: 0 }
   };
 
@@ -416,8 +418,91 @@
     });
   }
 
+  /* ---------------- 海上弱网策略 ----------------
+     海上数据网的特点是高 RTT、低带宽、抖动和短时断流。App 不能增强信号，
+     只做三件事：弱网优先 128k、断流时更有耐心地退避重连、恢复后续播不跳空列表。 */
+  var SeaNet = (function () {
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+    var st = {
+      online: navigator.onLine !== false,
+      eff: conn ? String(conn.effectiveType || '') : '',
+      rtt: conn ? Number(conn.rtt) || 0 : 0,
+      down: conn ? Number(conn.downlink) || 0 : 0,
+      saveData: !!(conn && conn.saveData),
+      stallHits: 0,
+      lastStall: 0,
+      weakPlay: false,
+      weakUntil: 0
+    };
+    function connWeak() {
+      if (st.saveData) return true;
+      if (/2g/.test(st.eff)) return true;
+      if (st.eff === '3g' && (st.rtt >= 500 || (st.down > 0 && st.down < 1.2))) return true;
+      if (st.rtt >= 800) return true;
+      if (st.down > 0 && st.down < 0.8) return true;
+      return false;
+    }
+    /* 真实播放连续卡顿：60s 内 ≥2 次，即使系统 connection 报 4g 也按弱网处理 10 分钟 */
+    function markStall() {
+      var now = Date.now();
+      if (now - st.lastStall > 60000) st.stallHits = 0;
+      st.lastStall = now;
+      st.stallHits++;
+      if (st.stallHits >= 2) { st.weakPlay = true; st.weakUntil = now + 10 * 60 * 1000; }
+    }
+    function recovery() { st.weakPlay = false; st.weakUntil = 0; st.stallHits = 0; }
+    function mode() { return S.netMode === 'save' || S.netMode === 'off' ? S.netMode : 'auto'; }
+    function lowBitrate() {
+      var m = mode();
+      if (m === 'save') return true;
+      if (m === 'off') return false;
+      if (st.weakPlay && Date.now() < st.weakUntil) return true;
+      return connWeak();
+    }
+    function label() {
+      if (!st.online) return '离线 · 等待恢复';
+      if (mode() === 'save') return '省流模式 · 128k';
+      if (lowBitrate()) return '弱网 · 128k 优先';
+      if (st.eff) return st.eff.toUpperCase() + (st.rtt ? ' · ' + st.rtt + 'ms' : '');
+      return '移动网络';
+    }
+    function snapshot() {
+      return { online: st.online, weak: lowBitrate(), connWeak: connWeak(), mode: mode(), label: label(),
+        eff: st.eff, rtt: st.rtt, down: st.down, saveData: st.saveData, stallHits: st.stallHits };
+    }
+    if (conn && conn.addEventListener) {
+      conn.addEventListener('change', function () {
+        st.eff = String(conn.effectiveType || '');
+        st.rtt = Number(conn.rtt) || 0;
+        st.down = Number(conn.downlink) || 0;
+        st.saveData = !!conn.saveData;
+        emit('net', snapshot());
+      });
+    }
+    w.addEventListener('online', function () { st.online = true; emit('net', snapshot()); });
+    w.addEventListener('offline', function () { st.online = false; emit('net', snapshot()); });
+    return { snap: snapshot, markStall: markStall, recovery: recovery, lowBitrate: lowBitrate, label: label };
+  })();
+  function setNetMode(m) {
+    S.netMode = (m === 'save' || m === 'off') ? m : 'auto';
+    write(LS.netMode, S.netMode);
+    if (S.netMode !== 'auto') SeaNet.recovery();
+    emit('net', SeaNet.snap());
+    return S.netMode;
+  }
+
   /* ---------------- 播放地址 ---------------- */
   var urlCache = {};
+  function urlKey(song, br) { return song.src + ':' + song.id + ':' + (br || 'auto'); }
+  function invalidateURL(song) {
+    [0, 128000, 320000].forEach(function (br) { delete urlCache[urlKey(song, br)]; });
+  }
+  function ncmPlayUrl(id, br) {
+    return ncm('/song/url', { id: id, br: br }).then(function (j) {
+      var d = (j.data || [])[0];
+      return (d && d.url) ? { url: https(d.url), br: d.br || br } : null;
+    });
+  }
   /* QQ 歌 → 网易云同名曲兜底（QQ 未登录/VIP 限制时，直接把歌放出来） */
   function ncmMatch(song) {
     var kw = (song.name || '') + ' ' + (song.artist || '').split(' / ')[0];
@@ -517,8 +602,11 @@
     });
   }
 
-  function songURL(song) {
-    var key = song.src + ':' + song.id;
+  function songURL(song, opts) {
+    opts = opts || {};
+    /* 网易云按码率分别缓存；QQ 直连码率由接口决定，统一 auto */
+    var wantBr = song.src === 'ncm' ? (opts.br || (SeaNet.lowBitrate() ? 128000 : 320000)) : 0;
+    var key = urlKey(song, wantBr);
     if (urlCache[key]) return Promise.resolve(urlCache[key]);
     if (song.src === 'qq') {
       var viaBackend = (relay() && LIVE !== false)
@@ -529,7 +617,7 @@
         : Promise.reject(new Error('后端不在线'));
       return viaBackend.catch(function () { return qqDirect(song); }).then(function (r) {
         if (!r || !r.url) throw new Error('这首 QQ 曲目没有可用地址（会员专享或版权限制）');
-        urlCache[key] = r;
+        urlCache[urlKey(song, 0)] = r;
         return r;
       }).catch(function (e) {
         /* 不再用网易云同名曲顶替：QQ 放不了就如实报错 */
@@ -538,21 +626,39 @@
         throw err;
       });
     }
-    return ncm('/song/url', { id: song.id, br: 320000 }).then(function (j) {
-      var d = (j.data || [])[0];
-      if (d && d.url) return { url: https(d.url), br: d.br || 0 };
+    /* 弱网 / 重试时优先 128k；高音质取不到再降级，保证海上也能出声 */
+    return ncmPlayUrl(song.id, wantBr).then(function (r) {
+      if (r) { urlCache[key] = r; return r; }
+      if (wantBr !== 128000) {
+        return ncmPlayUrl(song.id, 128000).then(function (r2) {
+          if (r2) { urlCache[urlKey(song, 128000)] = r2; return r2; }
+          if (!S.ncmCk) throw new Error('这首歌要登录后才能播放（右上角登录网易云）');
+          throw new Error('没有可用播放地址（版权或 VIP 限制）');
+        });
+      }
       if (!S.ncmCk) throw new Error('这首歌要登录后才能播放（右上角登录网易云）');
-      return ncm('/song/url', { id: song.id, br: 128000 }).then(function (j2) {
-        var d2 = (j2.data || [])[0];
-        if (!d2 || !d2.url) throw new Error('没有可用播放地址（版权或 VIP 限制）');
-        return { url: https(d2.url), br: d2.br || 0 };
-      });
+      throw new Error('没有可用播放地址（版权或 VIP 限制）');
     });
   }
 
   /* ---------------- 播放器 ---------------- */
   var audio = document.getElementById('audio');
   var PLAY_TOKEN = 0;
+  /* 弱网提示节流：同类消息 12s 内不重复，全局最短间隔 6s */
+  var netMsgAt = {};
+  var netMsgLast = 0;
+  function netMsg(text, key) {
+    var now = Date.now();
+    if (key) {
+      if (netMsgAt[key] && now - netMsgAt[key] < 12000) return;
+      netMsgAt[key] = now;
+    } else if (now - netMsgLast < 6000) return;
+    netMsgLast = now;
+    emit('netmsg', text);
+  }
+  function bufferedEnd() {
+    try { return audio.buffered.length ? audio.buffered.end(audio.buffered.length - 1) : 0; } catch (e) { return 0; }
+  }
   function current() { return S.queue[S.qi] || null; }
 
   function playList(list, index) {
@@ -576,6 +682,7 @@
     var s = S.queue[i]; if (!s) return;
     S.qi = i; S.trial = false; S.cap = 0; S.trialEnded = false; S.br = 0; S.retryQQ = 0;
     S.netRetry = 0; S.stallRetry = 0; S.oneCount = 0;
+    S.wantPlay = true; S.offlineWait = false; pfKey = '';
     var token = ++PLAY_TOKEN;
     emit('song', s);
     try {
@@ -620,8 +727,9 @@
 
   function toggle() {
     if (!current()) return;
-    if (!audio.src) { playAt(S.qi); return; }
-    if (audio.paused) audio.play().catch(function () {}); else audio.pause();
+    if (!audio.src) { S.wantPlay = true; playAt(S.qi); return; }
+    if (audio.paused) { S.wantPlay = true; audio.play().catch(function () {}); }
+    else { S.wantPlay = false; audio.pause(); }
   }
   function next(auto) {
     if (!S.queue.length) return;
@@ -669,33 +777,62 @@
     var t = audio.currentTime, d = audio.duration || 0;
     if (S.trial && S.cap && !S.trialEnded && t >= S.cap - 0.3) {
       S.trialEnded = true;
+      S.wantPlay = false;
       audio.pause();
       try { audio.currentTime = Math.min(S.cap, d || S.cap); } catch (e) {}
       emit('trialend', { cap: S.cap });
     }
     emit('time', { t: t, d: d });
+    maybePrefetch(t, d);
   });
-  audio.addEventListener('play', function () { S.playing = true; S.failStreak = 0; emit('playing', true); });
+  audio.addEventListener('play', function () { S.playing = true; S.wantPlay = true; S.hasPlayed = true; S.failStreak = 0; emit('playing', true); });
   audio.addEventListener('pause', function () { S.playing = false; emit('playing', false); });
   audio.addEventListener('playing', function () { emit('loading', false); });
   audio.addEventListener('canplay', function () { emit('loading', false); });
-  var bufferWaitTimer = 0;
+  var bufferWaitTimer = 0, stallMarkTimer = 0;
   audio.addEventListener('waiting', function () {
     clearTimeout(bufferWaitTimer);
     // 轻微卡顿不立刻弹 loading，避免缓冲指示反复闪烁；超过 700ms 才显示。
     bufferWaitTimer = setTimeout(function () {
       if (!audio.paused && audio.readyState < 3) emit('loading', true);
     }, 700);
+    // 持续 4s 仍拿不到数据：记一次真实弱网卡顿，连续发生会自动切省流码率。
+    clearTimeout(stallMarkTimer);
+    stallMarkTimer = setTimeout(function () {
+      if (audio.paused || audio.readyState >= 3) return;
+      SeaNet.markStall();
+      if (SeaNet.lowBitrate()) netMsg('海上网络抖动，正在缓冲，必要时自动切到省流音质', 'weak');
+    }, 4000);
   });
   ['playing', 'canplay', 'canplaythrough'].forEach(function (ev) {
-    audio.addEventListener(ev, function () { clearTimeout(bufferWaitTimer); });
+    audio.addEventListener(ev, function () { clearTimeout(bufferWaitTimer); clearTimeout(stallMarkTimer); });
   });
   audio.addEventListener('ended', function () { next(true); });
-  /* 重新取流并从原进度续播（vkey 过期 / 断流都走这里） */
-  function freshReload(s, token, seekTo) {
-    delete urlCache[s.src + ':' + s.id];
+
+  /* 最后 90s 预解析下一首播放地址（只取 URL，不下载音频），减少海上切歌等待；
+     签名地址有时效，不能提前太久，随机 / 单曲循环不预测顺序。 */
+  var pfKey = '', pfAt = 0;
+  function maybePrefetch(t, d) {
+    if (!d || !isFinite(d) || d < 40) return;
+    if (S.loop === 'one' || S.loop === 'rand') return;
+    if (d - t > 90) return;
+    var now = Date.now();
+    if (now - pfAt < 5000) return;
+    pfAt = now;
+    var nx = S.queue[S.qi + 1];
+    if (!nx) return;
+    var k = nx.src + ':' + nx.id;
+    if (k === pfKey) return;
+    pfKey = k;
+    try { songURL(nx).catch(function () {}); } catch (e) {}
+  }
+
+  /* 重新取流并从原进度续播（vkey 过期 / 断流都走这里）；attempt≥1 时降 128k 兜底 */
+  function freshReload(s, token, seekTo, attempt) {
+    invalidateURL(s);
     emit('loading', true);
-    return songURL(s).then(function (r) {
+    var forceLow = (attempt || 0) >= 1 || (SeaNet.mode() !== 'off' && SeaNet.lowBitrate());
+    return songURL(s, forceLow ? { br: 128000 } : undefined).then(function (r) {
       if (token !== PLAY_TOKEN) return;
       S.trial = !!r.trial; S.cap = r.cap || 0; S.br = r.br || 0; S.note = r.note || '';
       var resume = seekTo && seekTo > 3 ? seekTo : 0;
@@ -723,8 +860,9 @@
   function giveUpSkip(s) {
     emit('loading', false);
     S.failStreak = (S.failStreak || 0) + 1;
-    /* 连续 3 首都失败：多半是网络断了，停止跳歌，避免列表被瞬间跳空 */
-    if (S.failStreak >= 3) {
+    /* 连续多首失败：多半是网络断了，停止跳歌，避免列表被瞬间跳空；弱网下容忍更多次 */
+    var failLimit = SeaNet.lowBitrate() ? 5 : 3;
+    if (S.failStreak >= failLimit) {
       emit('error', { netFail: true, fatal: true, message: '网络连接不稳定，已停止自动切歌，点播放器重试' });
       return;
     }
@@ -736,43 +874,82 @@
     }, 1200);
   }
 
-  /* 音频元素报错（403/断流/解码）：换新地址最多重试 2 次，再失败轻提示并跳过 */
+  /* 音频元素报错（403/断流/解码）：指数退避换新地址，弱网下最多 4 次，再失败轻提示并跳过 */
   audio.addEventListener('error', function () {
     if (!audio.src || audio._tok !== PLAY_TOKEN) return;
     var code = audio.error ? audio.error.code : 0;
     if (code === 1) return; /* MEDIA_ERR_ABORTED：切歌主动中断 */
     var s = current();
     if (!s) return;
+    /* 系统明确离线：不消耗重试次数、不跳歌，等 online 后回原进度续播 */
+    if (navigator.onLine === false) {
+      S.offlineWait = true;
+      emit('loading', true);
+      netMsg('网络已断开，恢复后自动续播', 'offline');
+      return;
+    }
     S.netRetry = (S.netRetry || 0) + 1;
-    if (S.netRetry <= 2) {
+    var maxRetry = SeaNet.lowBitrate() ? 4 : 2;
+    if (S.netRetry <= maxRetry) {
       var token = PLAY_TOKEN;
       var seekTo = audio.currentTime || 0;
-      freshReload(s, token, seekTo).catch(function (e) {
+      var attempt = S.netRetry;
+      var delay = Math.min(5000, 700 * Math.pow(1.8, attempt - 1)) + Math.random() * 400;
+      if (attempt >= 2) netMsg('弱网重连中（第 ' + attempt + ' 次）…', 'retry');
+      setTimeout(function () {
         if (token !== PLAY_TOKEN) return;
-        /* 取流阶段就被拒（会员/版权）：按原错误文案走，不自动跳 */
-        emit('loading', false);
-        emit('error', (e && e.needQQ) ? e : ((e && e.message) || '播放失败'));
-      });
+        freshReload(s, token, seekTo, attempt).catch(function (e) {
+          if (token !== PLAY_TOKEN) return;
+          /* 取流阶段就被拒（会员/版权）：按原错误文案走，不自动跳 */
+          emit('loading', false);
+          emit('error', (e && e.needQQ) ? e : ((e && e.message) || '播放失败'));
+        });
+      }, delay);
       return;
     }
     giveUpSkip(s);
   });
 
-  /* 播放中卡住（stalled 且缓冲不足）：每首歌最多自愈一次，从原进度重连 */
+  /* 海上短时断网：离线期间不跳歌，恢复后从原进度重新取流 */
+  w.addEventListener('offline', function () {
+    if (S.playing || S.wantPlay) {
+      S.offlineWait = true;
+      netMsg('网络已断开，恢复后自动续播', 'offline');
+    }
+  });
+  w.addEventListener('online', function () {
+    if (!S.offlineWait || S.wantPlay === false) { S.offlineWait = false; return; }
+    S.offlineWait = false;
+    SeaNet.recovery();
+    var s = current();
+    if (s && PLAY_TOKEN === audio._tok) {
+      netMsg('网络恢复，继续播放', 'back');
+      clearTimeout(stallTimer);
+      freshReload(s, PLAY_TOKEN, audio.currentTime || 0, 0).catch(function () {});
+    }
+  });
+
+  /* 播放中卡住（stalled 且缓冲不增长）：弱网等待更久并允许两轮自愈，从原进度重连 */
   var stallTimer = 0;
   audio.addEventListener('stalled', function () {
     var s = current();
     if (!s || audio.paused || S.trialEnded) return;
-    if (S.stallRetry || S.netRetry > 0) return;
+    var maxRound = SeaNet.lowBitrate() ? 2 : 1;
+    if (S.stallRetry >= maxRound || S.netRetry > 0) return;
     clearTimeout(stallTimer);
+    var bufAtStart = bufferedEnd();
+    var wait = SeaNet.lowBitrate() ? 6000 : 3000;
     stallTimer = setTimeout(function () {
-      if (audio.paused || audio.readyState >= 3 || S.stallRetry) return;
-      if (PLAY_TOKEN !== audio._tok) return;
-      S.stallRetry = 1;
+      if (audio.paused || PLAY_TOKEN !== audio._tok) return;
+      /* 缓冲还在推进说明只是高延迟，不打断连接，交给浏览器继续缓冲 */
+      if (audio.readyState >= 3 || bufferedEnd() - bufAtStart > 0.8) return;
+      if (S.stallRetry >= maxRound) return;
+      S.stallRetry++;
+      SeaNet.markStall();
       var token = PLAY_TOKEN;
       var seekTo = audio.currentTime || 0;
-      freshReload(s, token, seekTo).catch(function () {});
-    }, 2500);
+      freshReload(s, token, seekTo, S.stallRetry).catch(function () {});
+    }, wait);
   });
 
   /* 系统媒体控制：锁屏 / 通知栏 / 控制中心 / 蓝牙耳机 / 车机 / OEM 原子随身听 */
@@ -855,7 +1032,7 @@
         setupMedia.bound = true;
         var set = function (name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} };
         set('play', function () { if (current()) audio.play().catch(function () {}); });
-        set('pause', function () { audio.pause(); });
+        set('pause', function () { S.wantPlay = false; audio.pause(); });
         set('stop', function () { audio.pause(); try { audio.currentTime = 0; } catch (e) {} syncMediaPosition(); syncMediaState(); });
         set('previoustrack', prev);
         set('nexttrack', function () { next(false); });
@@ -1181,6 +1358,7 @@
     playlistDetail: playlistDetail, playlistTracks: playlistTracks, account: account,
     playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: '流体云音乐', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },
     current: current, setSeek: setSeek, setVol: setVol, setLoop: setLoop, setLoopLimit: setLoopLimit, audio: audio,
+    netInfo: function () { return SeaNet.snap(); }, setNetMode: setNetMode,
     lyric: function () { return lyr; }, loadComments: loadComments,
     backendVer: backendVer, probeRelay: probeRelay, getBVer: function () { return BV; }, ncmQR: ncmQR, ncmQRCheck: ncmQRCheck, saveNcmCookie: saveNcmCookie, saveQQCookie: saveQQCookie, qqProfile: qqProfile, qqAccount: qqAccount, qqLogout: qqLogout, ncmLogout: ncmLogout, ncmProfile: ncmProfile,
     qqQR: qqQR, qqQRCheck: qqQRCheck,
