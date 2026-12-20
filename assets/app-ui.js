@@ -1615,9 +1615,8 @@
         : (App.cfg('relay') ? '填了地址但连不上（' + esc(App.cfg('relay')) + '）——这个地址不是流体云后端？' : '未连接（账号/社区仅本机，QQ 扫码不可用）')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '已连接' : '未连接') + '</span></div>' +
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
-      (window.LiutiNative ? '<div class="li" id="liFloat"><div class="lt"><b>桌面悬浮歌词</b><small>' + (window.LiutiFloat && LiutiFloat.isOn() ? '已开启 · 悬浮在其他应用上方显示当前歌词' : '免 Root：悬浮在其他应用上方显示当前歌词') + '</small></div><span class="st ' + (window.LiutiFloat && LiutiFloat.isOn() ? 'on' : '') + '">' + (window.LiutiFloat && LiutiFloat.isOn() ? '已开' : '开启') + '</span></div>' : '') +
       '<div class="li" id="liLink"><div class="lt"><b>系统联动</b><small>' + (window.LiutiNative ? '自检 / 通知卡 / 控制中心磁贴 / 深度联动' : '网页 Media Session 状态 / 歌词行 / 联动说明') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '自检' : '查看') + '</span></div>' +
-      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.9.6 APK：内置离线页面，修复打开一直加载 / 一键桌面悬浮歌词 / 收藏联动') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
+      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.9.1 APK：系统媒体卡 / 通知与桌面组件收藏 / 播放稳定性修复') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
       '<div class="li" id="liSet"><div class="lt"><b>服务与接口</b><small>后端地址 / 网易云 API / QQ 元数据</small></div><span class="st">设置</span></div>' +
       '<div class="li"><div class="lt"><b>页面版本</b><small>' + esc(buildVer()) + ' · 长按可复制链接强制刷新</small></div><span class="st">' + (App.online() ? '在线' : '离线') + '</span></div>' +
       '</div>');
@@ -1637,16 +1636,11 @@
       if (t.closest('#openAllFav') || t.closest('#openAllFav2')) return openFavDetail();
       if (t.closest('#liSrv') || t.closest('#liSet')) return openSettings();
       if (t.closest('#liLink')) return openLinkSheet();
-      if (t.closest('#liFloat')) {
-        if (window.LiutiFloat && LiutiFloat.toggle) LiutiFloat.toggle();
-        renderMe();
-        return;
-      }
       if (t.closest('#liTheme')) { App.toggleTheme(); return renderMe(); }
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
         if (window.LiutiNative) return toast('已经是原生版了');
-        location.href = 'download/liutiyun-v8.9.6.apk';
+        location.href = 'download/liutiyun-v8.9.1.apk';
         return;
       }
       var row = t.closest('.row');
@@ -2690,14 +2684,11 @@
       var wlDesc = d.vivoListed ? '系统音源白名单已包含 com.liutiyun.music' : (wl ? ('当前白名单未包含 com.liutiyun.music（已读取原值：' + esc(wl.length > 70 ? wl.slice(0, 70) + '…' : wl) + '）') : '未读取到白名单；请在官方「音源应用管理」里手动添加流体云音乐');
       html += '<div class="link-sec"><h4>vivo / iQOO 音源管理</h4></div><div class="link-list">' +
         linkItem('🎧', '原子随身听音源', wlDesc, d.vivoListed ? '已包含' : '待确认', d.vivoListed ? 'ok' : 'warn', 'vivo', '打开音源管理', true) + '</div>' +
-        '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「流体云音乐」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。<br><b>爱心/滚动歌词：</b>若点原子卡爱心后 App 内没有“已收藏/取消收藏”提示，说明该私有控件没有把点击回传给普通应用；请改用通知音乐卡或桌面小组件爱心，歌词可用下方「桌面悬浮歌词」。</div>';
+        '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「流体云音乐」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。<br><b>爱心/滚动歌词：</b>若点原子卡爱心后 App 内没有“已收藏/取消收藏”提示，说明该私有控件没有把点击回传给普通应用；请改用通知音乐卡或桌面小组件爱心。</div>';
     }
 
     /* 高级 · 深度联动 */
     html += '<div class="link-sec"><h4>高级 · 深度联动（可选）</h4></div><div class="link-list">';
-    if (native) {
-      html += linkItem('词', '桌面悬浮歌词', '原子岛 / 原子随身听不提供歌词时，用系统悬浮窗显示当前歌词行；首次需允许悬浮窗权限', d.overlay ? '已授权' : '需授权', d.overlay ? 'ok' : 'warn', 'floatlyric', d.overlay ? '开启' : '授权并开启');
-    }
     html += '<div class="link-item"><span class="li-ico">⌁</span><div class="li-txt"><b>导出媒体会话诊断</b><small>生成当前通知、媒体会话、音频焦点、歌词行与白名单状态，方便排查</small></div><button class="link-btn" data-link="diag">' + (linkState.diagOpen ? '收起' : '生成') + '</button></div>';
     if (linkState.diagOpen) {
       html += '<div class="link-code" id="linkDiagCode">' + esc(linkDiagText(d)) + '</div>' +
@@ -2735,21 +2726,6 @@
       if (a === 'addtile') {
         var ok = false; try { ok = !!(LiutiNative.addTile && LiutiNative.addTile()); } catch (err) {}
         toast(ok ? '已请求添加磁贴，请在系统弹窗确认' : '请在控制中心编辑里添加「流体云音乐」');
-        return;
-      }
-      if (a === 'floatlyric') {
-        try {
-          if (!d.overlay) {
-            LiutiNative.requestOverlay();
-            toast('请先允许悬浮窗权限，回来再点一次');
-          } else if (window.LiutiFloat && LiutiFloat.start) {
-            LiutiFloat.start();
-            toast('桌面歌词已开启');
-          } else {
-            LiutiNative.lyricFloat(true);
-            toast('桌面歌词已开启');
-          }
-        } catch (err) { toast('当前版本不支持桌面歌词'); }
         return;
       }
       if (a === 'reqnotif') {

@@ -1043,7 +1043,9 @@
 
     function init() {
       if (!ok) return;
-      if (on) { setTimeout(start, 900); }
+      /* 回退到 V8.9.1 交互：不自动恢复桌面悬浮歌词，避免授权受限机型反复弹层 */
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      on = false;
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) setTimeout(resumePermission, 300);
       });
