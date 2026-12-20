@@ -12,6 +12,7 @@
   var lastFrame = 0;
   var boundAudio = false;
   var layoutStale = false; // 评论面板遮住歌词区时 AMLL 会按 0 宽度裁掉行，切回歌词页需重建布局
+  var lastPlaying = null;
 
   function toMs(v) {
     var n = Number(v);
@@ -141,8 +142,14 @@
     opts = opts || {};
 
     var box = document.getElementById('lyrBox');
+    var slideLyr = document.getElementById('slideLyr');
+    // 评论页/隐藏页不反复驱动 AMLL：隐藏时 offsetWidth=0，重复 setLyricLines/resume 会造成切回时闪屏。
+    if (!box || box.offsetWidth === 0 || (slideLyr && slideLyr.hidden)) {
+      layoutStale = true;
+      return;
+    }
     var p = document.getElementById('player');
-    if (box) box.classList.add('amll-on');
+    box.classList.add('amll-on');
     if (p) p.classList.add('amll-fluid');
     host.classList.add('on');
 
@@ -158,8 +165,12 @@
     }
 
     bindAudio();
-    if (App.audio && App.audio.paused) player.pause();
-    else player.resume();
+    var playing = !!(App.audio && !App.audio.paused);
+    if (playing !== lastPlaying) {
+      if (playing) player.resume();
+      else player.pause();
+      lastPlaying = playing;
+    }
   }
 
   function clear() {
@@ -171,6 +182,7 @@
     signature = '';
     mapped = [];
     layoutStale = false;
+    lastPlaying = null;
   }
 
   window.AMLLBridge = {

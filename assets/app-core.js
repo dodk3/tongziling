@@ -600,8 +600,12 @@
       audio.src = r.url;
       audio.volume = S.vol;
       var p = audio.play();
-      if (p && p.catch) p.catch(function () { emit('needtap'); });
-      emit('loading', false);
+      if (p && p.then) {
+        p.then(function () { if (token === PLAY_TOKEN) emit('loading', false); })
+         .catch(function () { if (token === PLAY_TOKEN) emit('loading', false); emit('needtap'); });
+      } else {
+        emit('loading', false);
+      }
       emit('meta');
       pushRecent(s);
       setupMedia(s);
@@ -673,6 +677,19 @@
   });
   audio.addEventListener('play', function () { S.playing = true; S.failStreak = 0; emit('playing', true); });
   audio.addEventListener('pause', function () { S.playing = false; emit('playing', false); });
+  audio.addEventListener('playing', function () { emit('loading', false); });
+  audio.addEventListener('canplay', function () { emit('loading', false); });
+  var bufferWaitTimer = 0;
+  audio.addEventListener('waiting', function () {
+    clearTimeout(bufferWaitTimer);
+    // 轻微卡顿不立刻弹 loading，避免缓冲指示反复闪烁；超过 700ms 才显示。
+    bufferWaitTimer = setTimeout(function () {
+      if (!audio.paused && audio.readyState < 3) emit('loading', true);
+    }, 700);
+  });
+  ['playing', 'canplay', 'canplaythrough'].forEach(function (ev) {
+    audio.addEventListener(ev, function () { clearTimeout(bufferWaitTimer); });
+  });
   audio.addEventListener('ended', function () { next(true); });
   /* 重新取流并从原进度续播（vkey 过期 / 断流都走这里） */
   function freshReload(s, token, seekTo) {
@@ -692,8 +709,12 @@
       audio._tok = token;
       audio.src = r.url + (r.url.indexOf('?') > -1 ? '&' : '?') + '_r=' + Date.now();
       var p = audio.play();
-      if (p && p.catch) p.catch(function () { emit('needtap'); });
-      emit('loading', false);
+      if (p && p.then) {
+        p.then(function () { if (token === PLAY_TOKEN) emit('loading', false); })
+         .catch(function () { if (token === PLAY_TOKEN) emit('loading', false); emit('needtap'); });
+      } else {
+        emit('loading', false);
+      }
       emit('meta');
     });
   }

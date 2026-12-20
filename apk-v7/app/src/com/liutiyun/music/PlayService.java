@@ -24,6 +24,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.service.media.MediaBrowserService;
 
 import java.io.ByteArrayOutputStream;
@@ -57,7 +58,6 @@ public class PlayService extends MediaBrowserService {
     private String coverUrl = "";
     private Bitmap coverBmp;
     private int coverLoading = 0;
-    private String extrasSig = "";
     private boolean fallbackVisible = false;
     private AudioManager audioManager;
     private AudioManager.OnAudioFocusChangeListener focusListener;
@@ -67,6 +67,14 @@ public class PlayService extends MediaBrowserService {
     private boolean focusPauseIssued = false;
     private boolean duckedByFocus = false;
     private BroadcastReceiver noisyReceiver;
+    private final Runnable updateRunnable = new Runnable() {
+        @Override public void run() { updateAll(); }
+    };
+    private String notifSig = "";
+    private String sessionMetaSig = "";
+    private int lastPlayState = -1;
+    private long lastPlaybackStatePush = 0L;
+    private long lastPushedPosition = -1L;
 
     @Override
     public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
@@ -127,10 +135,7 @@ public class PlayService extends MediaBrowserService {
         String action = intent != null ? intent.getAction() : null;
         if (action != null && !action.isEmpty()) Ctl.cmd(this, action);
 
-        Notification n = buildNotification();
-        pushForeground(n);
-        updateSession();
-        syncAudioFocus(Prefs.playing(this));
+        updateAll();
         return START_STICKY;
     }
 
@@ -142,7 +147,10 @@ public class PlayService extends MediaBrowserService {
         PlayService s = instance;
         if (s != null) {
             s.fallbackVisible = false;
-            s.refresh();
+            s.notifSig = "";
+            s.sessionMetaSig = "";
+            s.main.removeCallbacks(s.updateRunnable);
+            s.updateAll();
         }
     }
 
@@ -165,18 +173,67 @@ public class PlayService extends MediaBrowserService {
     }
 
     private void refresh() {
-        main.post(new Runnable() {
-            @Override public void run() { updateAll(); }
-        });
+        main.removeCallbacks(updateRunnable);
+        main.postDelayed(updateRunnable, 90);
     }
 
     private void updateAll() {
         String url = Prefs.cover(PlayService.this);
         ensureCover(url);
-        Notification n = buildNotification();
-        pushForeground(n);
+        updateNotification();
         updateSession();
         syncAudioFocus(Prefs.playing(this));
+    }
+
+    /** 通知内容不含进度；同一首歌每秒的位置同步不重复 notify，避免系统媒体卡闪烁。 */
+    private void updateNotification() {
+        try {
+            boolean hidden = !fallbackVisible && Oem.shouldHideCard(Prefs.cardMode(this));
+            String sig;
+            if (hidden) {
+                // vivo 静默前台通道不展示歌词/收藏/封面，歌词刷新时无需反复 notify。
+                sig = Prefs.cardMode(this) + "|hidden|" + fallbackVisible + '|' + Prefs.playing(this);
+            } else {
+                String coverState = coverBmp != null ? ("bmp:" + coverUrl)
+                        : (coverLoading == 1 ? "loading:" + coverUrl : "none:" + coverUrl);
+                sig = Prefs.cardMode(this) + '|' + hidden + '|' + fallbackVisible + '|'
+                        + Prefs.title(this) + '|' + Prefs.artist(this) + '|' + Prefs.album(this) + '|'
+                        + Prefs.playing(this) + '|' + Prefs.fav(this) + '|' + Prefs.line(this) + '|'
+                        + coverState;
+            }
+            if (started && sig.equals(notifSig)) return;
+            notifSig = sig;
+            Notification n = buildNotification();
+            if (!started) startForegroundOnce(n);
+            else {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.notify(NID, n);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void startForegroundOnce(Notification n) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            } else {
+                startForeground(NID, n);
+            }
+            started = true;
+        } catch (Exception e) {
+            try {
+                // 极少数 ROM 不接受静默前台通道时，回退到可见低优先级通知。
+                fallbackVisible = true;
+                notifSig = "";
+                Notification n2 = buildNotification();
+                if (Build.VERSION.SDK_INT >= 29) {
+                    startForeground(NID, n2, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                } else {
+                    startForeground(NID, n2);
+                }
+                started = true;
+            } catch (Exception ignored) {}
+        }
     }
 
     /** 拔出耳机 / 蓝牙断连时系统发出 ACTION_AUDIO_BECOMING_NOISY，自动暂停防止外放。 */
@@ -303,32 +360,6 @@ public class PlayService extends MediaBrowserService {
         } catch (Exception ignored) {}
     }
 
-    private void pushForeground(Notification n) {
-        try {
-            if (!started) {
-                if (Build.VERSION.SDK_INT >= 29) {
-                    startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-                } else {
-                    startForeground(NID, n);
-                }
-                started = true;
-            } else {
-                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                if (nm != null) nm.notify(NID, n);
-            }
-        } catch (Exception e) {
-            if (!started) {
-                try {
-                    // 极少数 ROM 不接受静默前台通道时，回退到可见低优先级通知。
-                    fallbackVisible = true;
-                    Notification n2 = buildNotification();
-                    startForeground(NID, n2);
-                    started = true;
-                } catch (Exception ignored) {}
-            }
-        }
-    }
-
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -431,62 +462,78 @@ public class PlayService extends MediaBrowserService {
             boolean playing = Prefs.playing(this);
             boolean fav = Prefs.fav(this);
             String lyricLine = Prefs.line(this);
-            String sub = (lyricLine != null && lyricLine.trim().length() > 0)
-                    ? lyricLine.trim() : artist;
+            String cleanLine = lyricLine == null ? "" : lyricLine.trim();
+            String sub = cleanLine.length() > 0 ? cleanLine : artist;
             String cardTitle = (artist != null && artist.trim().length() > 0)
                     ? title + " - " + artist : title;
             String lrcAll = Prefs.lrc(this);
+            String lrc = lrcAll == null ? "" : lrcAll;
+            String lrcId = Prefs.lrcId(this);
             long dur = Prefs.duration(this);
             long pos = Prefs.position(this);
             if (dur > 0 && pos > dur) pos = dur;
             if (pos < 0) pos = 0;
 
-            PlaybackState.Builder st = new PlaybackState.Builder()
-                    .setActions(PlaybackState.ACTION_PLAY
-                            | PlaybackState.ACTION_PAUSE
-                            | PlaybackState.ACTION_PLAY_PAUSE
-                            | PlaybackState.ACTION_STOP
-                            | PlaybackState.ACTION_SKIP_TO_NEXT
-                            | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                            | PlaybackState.ACTION_SEEK_TO
-                            | PlaybackState.ACTION_SET_RATING)
-                    .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                            pos, playing ? 1f : 0f);
-            session.setPlaybackState(st.build());
+            int state = playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
+            long now = SystemClock.elapsedRealtime();
+            boolean stateChanged = state != lastPlayState;
+            boolean seekJump = lastPushedPosition >= 0 && Math.abs(pos - lastPushedPosition) > 300;
+            boolean stateTickDue = now - lastPlaybackStatePush >= 900;
+            boolean shouldPushState = stateChanged || seekJump || stateTickDue
+                    || lastPlaybackStatePush == 0L;
 
-            MediaMetadata.Builder md = new MediaMetadata.Builder()
-                    // 对齐网易云样式：第一行「歌名 - 歌手」，第二行显示当前歌词，没有歌词时回退歌手。
-                    .putString(MediaMetadata.METADATA_KEY_TITLE, cardTitle)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, cardTitle)
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST, sub)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, sub)
-                    .putString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST, artist)
-                    .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION,
-                            lyricLine != null && lyricLine.trim().length() > 0 ? lyricLine.trim() : album)
-                    .putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
-            if (sub != null && sub.length() > 0) {
-                try { md.putString("android.media.metadata.LYRIC", sub); } catch (Exception ignored) {}
-            }
-            if (lrcAll != null && lrcAll.length() > 0) {
-                try { md.putString("android.media.metadata.LRC", lrcAll); } catch (Exception ignored) {}
-            }
-            try {
-                md.putRating(MediaMetadata.METADATA_KEY_USER_RATING, Rating.newHeartRating(fav));
-            } catch (Exception ignored) {}
-            if (coverBmp != null) {
-                md.putBitmap(MediaMetadata.METADATA_KEY_ART, coverBmp);
-                md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, coverBmp);
-                md.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, coverBmp);
-            }
-            session.setMetadata(md.build());
+            String coverState = coverBmp != null ? ("bmp:" + coverUrl)
+                    : (coverLoading == 1 ? "loading:" + coverUrl : "none:" + coverUrl);
+            String metaSig = cardTitle + '|' + sub + '|' + artist + '|' + album + '|' + dur + '|'
+                    + fav + '|' + cleanLine + '|' + lrcId + '|' + lrc.length() + '|' + lrc.hashCode()
+                    + '|' + Prefs.lrcSeq(this) + '|' + coverState;
+            boolean metaChanged = !metaSig.equals(sessionMetaSig);
 
-            String lrc = Prefs.lrc(this);
-            String lrcId = Prefs.lrcId(this);
-            String extrasSig = title + '|' + fav + '|' + lyricLine + '|'
-                    + lrcId + '|' + lrc.length() + '|' + lrc.hashCode();
-            if (!extrasSig.equals(this.extrasSig)) {
-                this.extrasSig = extrasSig;
+            if (shouldPushState || metaChanged) {
+                PlaybackState.Builder st = new PlaybackState.Builder()
+                        .setActions(PlaybackState.ACTION_PLAY
+                                | PlaybackState.ACTION_PAUSE
+                                | PlaybackState.ACTION_PLAY_PAUSE
+                                | PlaybackState.ACTION_STOP
+                                | PlaybackState.ACTION_SKIP_TO_NEXT
+                                | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                                | PlaybackState.ACTION_SEEK_TO
+                                | PlaybackState.ACTION_SET_RATING)
+                        .setState(state, pos, playing ? 1f : 0f, SystemClock.elapsedRealtime());
+                session.setPlaybackState(st.build());
+                lastPlayState = state;
+                lastPlaybackStatePush = now;
+                lastPushedPosition = pos;
+            }
+
+            if (metaChanged) {
+                MediaMetadata.Builder md = new MediaMetadata.Builder()
+                        // 对齐网易云样式：第一行「歌名 - 歌手」，第二行显示当前歌词，没有歌词时回退歌手。
+                        .putString(MediaMetadata.METADATA_KEY_TITLE, cardTitle)
+                        .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, cardTitle)
+                        .putString(MediaMetadata.METADATA_KEY_ARTIST, sub)
+                        .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, sub)
+                        .putString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST, artist)
+                        .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
+                        .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION,
+                                cleanLine.length() > 0 ? cleanLine : album)
+                        .putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
+                if (sub != null && sub.length() > 0) {
+                    try { md.putString("android.media.metadata.LYRIC", sub); } catch (Exception ignored) {}
+                }
+                if (lrc.length() > 0) {
+                    try { md.putString("android.media.metadata.LRC", lrc); } catch (Exception ignored) {}
+                }
+                try {
+                    md.putRating(MediaMetadata.METADATA_KEY_USER_RATING, Rating.newHeartRating(fav));
+                } catch (Exception ignored) {}
+                if (coverBmp != null) {
+                    md.putBitmap(MediaMetadata.METADATA_KEY_ART, coverBmp);
+                    md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, coverBmp);
+                    md.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, coverBmp);
+                }
+                session.setMetadata(md.build());
+
                 Bundle ex = new Bundle();
                 ex.putString("ofm.song_id", lrcId.length() > 0 ? lrcId : title);
                 ex.putString("ofm.title", cardTitle);
@@ -495,13 +542,15 @@ public class PlayService extends MediaBrowserService {
                 ex.putString("lrc", lrc);
                 ex.putString("lyric", lrc);
                 ex.putString("lyrics", lrc);
-                ex.putString("current_lyric", lyricLine);
-                ex.putString("singleLyricText", lyricLine);
+                ex.putString("current_lyric", cleanLine);
+                ex.putString("singleLyricText", cleanLine);
                 ex.putLong("ofm.seq", Prefs.lrcSeq(this));
                 try { session.setExtras(ex); } catch (Exception ignored) {}
+
+                sessionMetaSig = metaSig;
             }
 
-            session.setActive(true);
+            if (metaChanged || shouldPushState) session.setActive(true);
         } catch (Exception ignored) {}
     }
 
@@ -540,7 +589,7 @@ public class PlayService extends MediaBrowserService {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.6");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.8");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();
