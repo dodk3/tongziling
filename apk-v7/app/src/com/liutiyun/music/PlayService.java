@@ -379,7 +379,7 @@ public class PlayService extends MediaBrowserService {
             if (nm == null) return;
             NotificationChannel ch = new NotificationChannel(
                     CH_ID, "播放控制", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("流体云音乐播放状态与控制");
+            ch.setDescription("Fluid Cloud播放状态与控制");
             ch.setShowBadge(false);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
@@ -406,7 +406,7 @@ public class PlayService extends MediaBrowserService {
             if (lyricLine.length() > 72) lyricLine = lyricLine.substring(0, 72);
             text = text.length() == 0 ? lyricLine : text + " · " + lyricLine;
         }
-        if (text.length() == 0) text = "流体云音乐";
+        if (text.length() == 0) text = "Fluid Cloud";
 
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -420,7 +420,7 @@ public class PlayService extends MediaBrowserService {
             // 只保留前台服务凭证；通知中心不再出现第二张音乐卡。
             b = new Notification.Builder(this, BG_CH_ID);
             b.setSmallIcon(R.drawable.ic_lyric)
-                    .setContentTitle("流体云音乐")
+                    .setContentTitle("Fluid Cloud")
                     .setContentText(playing ? "后台播放中" : "已暂停")
                     .setContentIntent(contentPi)
                     .setCategory(Notification.CATEGORY_SERVICE)
@@ -608,7 +608,7 @@ public class PlayService extends MediaBrowserService {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.10.0");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.11.0");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();

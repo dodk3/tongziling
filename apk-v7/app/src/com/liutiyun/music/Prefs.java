@@ -12,7 +12,7 @@ public class Prefs {
     }
 
     public static String title(Context c) {
-        return sp(c).getString("title", "流体云音乐");
+        return sp(c).getString("title", "Fluid Cloud");
     }
 
     public static String artist(Context c) {
@@ -24,7 +24,7 @@ public class Prefs {
     }
 
     public static void meta(Context c, String t, String ar, boolean pl) {
-        if (t == null || t.length() == 0 || "未播放".equals(t)) t = "流体云音乐";
+        if (t == null || t.length() == 0 || "未播放".equals(t)) t = "Fluid Cloud";
         if (ar == null) ar = "";
         sp(c).edit()
                 .putString("title", t.length() > 120 ? t.substring(0, 120) : t)
@@ -127,7 +127,7 @@ public class Prefs {
     /** 扩展媒体元数据：封面 / 专辑 / 时长 / 进度 / 收藏，供 Android 统一媒体控制读取。 */
     public static void metaEx(Context c, String t, String ar, String al, String cv,
                               boolean pl, boolean fav, long pos, long dur) {
-        if (t == null || t.length() == 0 || "未播放".equals(t)) t = "流体云音乐";
+        if (t == null || t.length() == 0 || "未播放".equals(t)) t = "Fluid Cloud";
         if (ar == null) ar = "";
         if (al == null) al = "";
         if (cv == null) cv = "";

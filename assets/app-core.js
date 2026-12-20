@@ -1,4 +1,4 @@
-/* 流体云音乐 V3.2 · 核心层（账号 / 数据 / 播放 / 登录 / 社区） */
+/* Fluid Cloud V3.2 · 核心层（账号 / 数据 / 播放 / 登录 / 社区） */
 (function (w) {
   'use strict';
 
@@ -1013,14 +1013,14 @@
     try {
       var cover = s.cover || s.pic || '';
       var art = cover ? [{ src: mediaAbs(cover), sizes: '512x512', type: 'image/jpeg' }] : [];
-      var title = String(s.name || '流体云音乐').trim() || '流体云音乐';
+      var title = String(s.name || 'Fluid Cloud').trim() || 'Fluid Cloud';
       var ar = String(s.artist || '').trim();
       var line = mediaCurrentLine();
       /* 与 APK V8.6 保持同一套字段逻辑：
          第一行「歌名 - 歌手」，第二行当前歌词行（无歌词回退歌手），专辑保持专辑名。 */
       var cardTitle = (ar && ar !== '未知歌手') ? (title + ' - ' + ar) : title;
-      var sub = line || (ar && ar !== '未知歌手' ? ar : '流体云音乐');
-      var album = String(s.album || '流体云音乐').trim() || '流体云音乐';
+      var sub = line || (ar && ar !== '未知歌手' ? ar : 'Fluid Cloud');
+      var album = String(s.album || 'Fluid Cloud').trim() || 'Fluid Cloud';
       mediaTrackKey = String((s.src || '') + ':' + (s.id || s.mid || ''));
       mediaLineKey = line;
       if (window.MediaMetadata) {
@@ -1204,7 +1204,9 @@
       S.account = { nickname: pf.nickname, avatar: https(pf.avatarUrl || ''), uid: pf.userId };
       return ncm('/user/playlist', { uid: pf.userId, limit: 60 }).then(function (k) {
         return (k.playlist || []).filter(function (p) { return p && p.id; }).map(function (p) {
-          return { id: p.id, name: p.name, cover: https(p.coverImgUrl || ''), count: p.trackCount || 0 };
+          var own = !p.subscribed && (!p.creator || String(p.creator.userId) === String(pf.userId));
+          return { id: p.id, name: p.name, cover: https(p.coverImgUrl || ''), count: p.trackCount || 0,
+            special: p.specialType === 5, own: own };
         });
       });
     });
@@ -1221,6 +1223,34 @@
     });
   }
   function account() { return S.account || null; }
+
+  /* 把当前网易云歌曲加入自己的网易云歌单（仅网易云曲目；QQ 歌曲不做） */
+  function ncmImportSong(song, pl) {
+    if (!S.ncmCk) return Promise.reject(new Error('请先登录网易云音乐'));
+    song = song || current() || {};
+    if (song.src !== 'netease') return Promise.reject(new Error('仅支持网易云歌曲（QQ 歌曲这次不做）'));
+    var sid = String(song.id || '');
+    if (!/^\d+$/.test(sid)) return Promise.reject(new Error('这首歌缺少网易云歌曲 ID'));
+    pl = pl || {};
+    var pid = String(pl.id || '');
+    if (!/^\d+$/.test(pid)) return Promise.reject(new Error('请选择要导入的网易云歌单'));
+    var req = pl.special
+      ? ncm('/like', { id: sid, like: true, timestamp: Date.now() })
+      : ncm('/playlist/tracks', { op: 'add', pid: pid, tracks: sid, timestamp: Date.now() });
+    return req.then(function (j) {
+      j = j || {};
+      var b = j.body || {};
+      var code = (j.code != null && j.code !== 200) ? j.code : (b.code != null ? b.code : (j.status != null && j.status !== 200 ? j.status : 200));
+      var msg = String(j.message || j.msg || b.message || b.msg || '');
+      if (code === 200) return { ok: true, already: false, playlist: pl.name || '' };
+      if (code === 502 || /重复|已存在|已收藏|已经添加/.test(msg)) return { ok: true, already: true, playlist: pl.name || '' };
+      if (code === 301 || code === 302 || /需要登录|未登录|登录/.test(msg)) throw new Error('网易云登录已失效，请重新扫码登录');
+      if (code === 400 || code === 403 || /无权限|越权|不能添加|不支持/.test(msg)) {
+        throw new Error('导入失败：' + (msg || '该歌单暂不支持添加歌曲'));
+      }
+      throw new Error('导入失败：' + (msg || ('网易云返回 ' + code)));
+    });
+  }
 
   /* ---------------- 音乐账号 ---------------- */
   function ncmQR() {
@@ -1355,8 +1385,8 @@
     ncm: ncm, mapNcmSong: mapNcmSong, findArtistId: findArtistId, findAlbumId: findAlbumId,
     artistInfo: artistInfo, artistAlbums: artistAlbums, albumInfo: albumInfo, qqSearch: qqSearch, qqRepair: qqRepair, qqDebug: qqDebug, qqPlaylists: qqPlaylists, qqPlaylistSongs: qqPlaylistSongs, qqUin: qqUin, songURL: songURL,
     topPlaylists: topPlaylists, newSongs: newSongs, myPlaylists: myPlaylists,
-    playlistDetail: playlistDetail, playlistTracks: playlistTracks, account: account,
-    playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: '流体云音乐', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },
+    playlistDetail: playlistDetail, playlistTracks: playlistTracks, account: account, ncmImportSong: ncmImportSong,
+    playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: 'Fluid Cloud', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },
     current: current, setSeek: setSeek, setVol: setVol, setLoop: setLoop, setLoopLimit: setLoopLimit, audio: audio,
     netInfo: function () { return SeaNet.snap(); }, setNetMode: setNetMode,
     lyric: function () { return lyr; }, loadComments: loadComments,

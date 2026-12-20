@@ -19,7 +19,7 @@
             android:id="@+id/wTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="流体云音乐"
+            android:text="Fluid Cloud"
             android:textColor="#F2F4F8"
             android:textSize="15sp"
             android:textStyle="bold"

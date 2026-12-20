@@ -35,7 +35,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.10.0"; }
+    public String version() { return "8.11.0"; }
 
     @JavascriptInterface
     public boolean isVivo() { return Oem.isVivo(); }
@@ -65,7 +65,7 @@ public class Bridge {
     public void mediaEx(final String json) {
         try {
             JSONObject o = new JSONObject(json);
-            String title = o.optString("title", "流体云音乐");
+            String title = o.optString("title", "Fluid Cloud");
             String artist = o.optString("artist", "");
             String album = o.optString("album", "");
             String cover = o.optString("cover", "");
@@ -140,7 +140,7 @@ public class Bridge {
         JSONObject o = new JSONObject();
         try {
             o.put("native", true);
-            o.put("version", "8.10.0");
+            o.put("version", "8.11.0");
             o.put("brand", Oem.brandLabel());
             o.put("oem", Oem.profile());
             o.put("osName", Oem.osName());
@@ -295,7 +295,7 @@ public class Bridge {
             if (sbm == null) return false;
             sbm.requestAddTileService(
                     new ComponentName(app, LiutiTileService.class),
-                    "流体云音乐",
+                    "Fluid Cloud",
                     Icon.createWithResource(app, R.drawable.ic_lyric),
                     app.getMainExecutor(),
                     new java.util.function.Consumer<Integer>() {
@@ -311,7 +311,7 @@ public class Bridge {
     public void copyText(String text) {
         try {
             ClipboardManager cm = (ClipboardManager) app.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("流体云音乐", text == null ? "" : text));
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Fluid Cloud", text == null ? "" : text));
         } catch (Exception ignored) {}
     }
 
@@ -320,7 +320,7 @@ public class Bridge {
         try {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
-            send.putExtra(Intent.EXTRA_SUBJECT, subject == null ? "流体云音乐" : subject);
+            send.putExtra(Intent.EXTRA_SUBJECT, subject == null ? "Fluid Cloud" : subject);
             send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
             Intent chooser = Intent.createChooser(send, "分享诊断信息");
             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

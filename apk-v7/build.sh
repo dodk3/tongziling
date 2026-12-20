@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 流体云 V8 壳：纯命令行构建（无 Gradle），工具链复用 12 月工程的 JDK17 / build-tools 34。
+# Fluid Cloud V8 壳：纯命令行构建（无 Gradle），工具链复用 12 月工程的 JDK17 / build-tools 34。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -12,7 +12,7 @@ SDK="${ANDROID_SDK:-$OLD_TOOL/sdk}"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 
-APP=liutiyun-v8.10.0
+APP=liutiyun-v8.11.0
 rm -rf out && mkdir -p out/gen out/classes out/dex
 
 echo "== aapt2 compile res =="

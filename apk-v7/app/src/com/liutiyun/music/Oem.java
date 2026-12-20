@@ -284,7 +284,7 @@ public class Oem {
 
     public static boolean isHarmonyNext() { return HARMONY_NEXT.equals(profile()); }
 
-    /** 系统里会显示流体云音乐媒体卡的位置，用于自检页说明。 */
+    /** 系统里会显示Fluid Cloud媒体卡的位置，用于自检页说明。 */
     public static String entryHint() {
         String p = profile();
         if (ORIGINOS.equals(p)) return "原子岛 / 原子随身听 / 锁屏 / 控制中心";

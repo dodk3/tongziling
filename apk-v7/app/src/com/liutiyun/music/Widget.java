@@ -46,7 +46,7 @@ public class Widget extends AppWidgetProvider {
         for (int id : ids) {
             RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget);
             rv.setTextViewText(R.id.wTitle, title);
-            rv.setTextViewText(R.id.wArtist, artist == null || artist.length() == 0 ? "流体云音乐" : artist);
+            rv.setTextViewText(R.id.wArtist, artist == null || artist.length() == 0 ? "Fluid Cloud" : artist);
             rv.setImageViewResource(R.id.wPlay,
                     playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
             rv.setImageViewResource(R.id.wFav,

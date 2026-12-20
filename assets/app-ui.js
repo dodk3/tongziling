@@ -1,4 +1,4 @@
-/* 流体云音乐 V3.2 · 界面层 */
+/* Fluid Cloud V3.2 · 界面层 */
 (function () {
   'use strict';
   var App = window.App, S = App.S, LS = App.LS;
@@ -1629,11 +1629,11 @@
       '<div class="li" id="liNet"><div class="lt"><b>移动网络流畅度</b><small>' + netDescText() + '</small></div><span class="st ' + (netModeVal() !== 'off' ? 'on' : '') + '">' + netModeLabel() + '</span></div>' +
       '<div class="li" id="liSrv"><div class="lt"><b>后端</b><small>' + (App.online()
         ? esc(App.relay()) + (App.getBVer() ? ' · relay v' + esc(App.getBVer()) : (App.getBVer() === '' ? ' · 旧版（缺 QQ 扫码接口，更新 relay/server.js）' : ''))
-        : (App.cfg('relay') ? '填了地址但连不上（' + esc(App.cfg('relay')) + '）——这个地址不是流体云后端？' : '未连接（账号/社区仅本机，QQ 扫码不可用）')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '已连接' : '未连接') + '</span></div>' +
+        : (App.cfg('relay') ? '填了地址但连不上（' + esc(App.cfg('relay')) + '）——这个地址不是Fluid Cloud 后端？' : '未连接（账号/社区仅本机，QQ 扫码不可用）')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '已连接' : '未连接') + '</span></div>' +
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
       '<div class="li" id="liLink"><div class="lt"><b>系统联动</b><small>' + (window.LiutiNative ? '自检 / 通知卡 / 控制中心磁贴 / 深度联动' : '网页 Media Session 状态 / 歌词行 / 联动说明') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '自检' : '查看') + '</span></div>' +
-      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.10.0 APK：ColorOS / 三星 One UI / HarmonyOS 安卓兼容版 / OriginOS / HyperOS 多品牌系统联动') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
+      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.11.0 APK：ColorOS / 三星 One UI / HarmonyOS 安卓兼容版 / OriginOS / HyperOS 多品牌系统联动') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
       '<div class="li" id="liSet"><div class="lt"><b>服务与接口</b><small>后端地址 / 网易云 API / QQ 元数据</small></div><span class="st">设置</span></div>' +
       '<div class="li"><div class="lt"><b>页面版本</b><small>' + esc(buildVer()) + ' · 长按可复制链接强制刷新</small></div><span class="st">' + (App.online() ? '在线' : '离线') + '</span></div>' +
       '</div>');
@@ -1668,7 +1668,7 @@
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
         if (window.LiutiNative) return toast('已经是原生版了');
-        location.href = 'download/liutiyun-v8.10.0.apk';
+        location.href = 'download/liutiyun-v8.11.0.apk';
         return;
       }
       var row = t.closest('.row');
@@ -1818,6 +1818,123 @@
     });
   }
 
+  /* ================= 导入到网易云歌单 ================= */
+  var ncmImpAfterLogin = false, ncmImpBusy = false, ncmImpCur = null, ncmImpList = [];
+
+  function ensureNcmImpBtn() {
+    var badges = $('#pBadges'); if (!badges) return;
+    var cur = App.current();
+    var b = $('#ncmImpBtn');
+    if (!b) {
+      b = document.createElement('button');
+      b.className = 'v6-dl ncm-imp';
+      b.id = 'ncmImpBtn';
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4a7.5 7.5 0 0 0-6.9 4.56A6 6 0 0 0 6 20h13a5 5 0 0 0 .35-9.96zM13 13v4h-2v-4H8l4-4 4 4h-3z"/></svg>导入网易云';
+      b.onclick = function (e) { e.stopPropagation(); openNcmImport(); };
+      badges.appendChild(b);
+    }
+    b.style.display = (cur && cur.src === 'netease') ? '' : 'none';
+  }
+
+  function ncmImpSheet() {
+    var s = $('#ncmImpSheet'); if (s) return s;
+    s = document.createElement('div');
+    s.className = 'sheet'; s.id = 'ncmImpSheet';
+    s.innerHTML = '<div class="mask" data-close></div><div class="panel ncmimp-panel">' +
+      '<div class="ph"><div><b>导入到网易云歌单</b><small>选择你自己网易云账号里的歌单</small></div><button class="x" data-close>✕</button></div>' +
+      '<div class="ncmimp-song" id="ncmImpSong"></div>' +
+      '<div class="ncmimp-body" id="ncmImpBody"></div>' +
+      '<div class="ncmimp-note" id="ncmImpNote"></div></div>';
+    document.getElementById('app').appendChild(s);
+    s.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]')) { s.classList.remove('on'); return; }
+      if (e.target.closest('#ncmImpLogin')) {
+        ncmImpAfterLogin = true;
+        s.classList.remove('on');
+        openLogin('netease');
+        return;
+      }
+      if (e.target.closest('#ncmImpRetry')) { loadNcmImpList(); return; }
+      var row = e.target.closest('.ncmimp-row[data-pl]');
+      if (!row) return;
+      var p = ncmImpList.filter(function (x) { return String(x.id) === String(row.dataset.pl); })[0];
+      if (p) doNcmImport(p);
+    });
+    return s;
+  }
+
+  function ncmImpSongCard(song) {
+    return '<img class="ncmimp-curcover" src="' + esc(song.cover || '') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+      '<div class="ncmimp-curinfo"><small>当前歌曲</small><b>' + esc(song.name || '未命名') + '</b><em>' + esc(song.artist || '未知歌手') + '</em></div>';
+  }
+
+  function showNcmImpLogin(msg) {
+    var body = $('#ncmImpBody'); if (!body) return;
+    body.innerHTML = '<div class="ncmimp-empty">' + esc(msg || '还没有登录网易云音乐') +
+      '，登录后才能把歌加入你自己的网易云歌单。<br><button class="btn-primary ncmimp-loginbtn" id="ncmImpLogin">扫码登录网易云</button></div>';
+  }
+
+  function loadNcmImpList() {
+    var body = $('#ncmImpBody'); if (!body) return;
+    var note = $('#ncmImpNote'); if (note) note.textContent = '';
+    body.innerHTML = '<div class="ncmimp-empty">正在读取你的网易云歌单…</div>';
+    App.myPlaylists().then(function (list) {
+      var own = (list || []).filter(function (p) { return p && p.own; });
+      own.sort(function (a, b) { return (b.special ? 1 : 0) - (a.special ? 1 : 0); });
+      ncmImpList = own;
+      if (!own.length) {
+        body.innerHTML = '<div class="ncmimp-empty">没读到你自建的歌单。先在网易云音乐里建一个歌单，再回来导入。</div>';
+        return;
+      }
+      body.innerHTML = own.map(function (p) {
+        return '<div class="ncmimp-row" data-pl="' + esc(String(p.id)) + '">' +
+          (p.cover ? '<img class="ncmimp-cover" src="' + esc(p.cover) + '" alt="" loading="lazy">' : '<span class="ncmimp-cover ph"></span>') +
+          '<div class="ncmimp-info"><b>' + esc(p.name || '未命名歌单') + '</b><small>' + (p.special ? '红心歌单 · ' : '') + (p.count || 0) + ' 首</small></div>' +
+          '<span class="ncmimp-go">加入</span></div>';
+      }).join('');
+      if (note) note.textContent = '只能加入你自己创建的网易云歌单；点一下歌单即可把当前歌曲加入。QQ 音乐歌单这次不做。';
+    }).catch(function (e) {
+      var m = (e && e.message) || '读取歌单失败';
+      if (/登录|未登录|失效/.test(m)) showNcmImpLogin(m);
+      else body.innerHTML = '<div class="ncmimp-empty">' + esc(m) + '<br><button class="btn-ghost ncmimp-loginbtn" id="ncmImpRetry">重试</button></div>';
+    });
+  }
+
+  function doNcmImport(p) {
+    if (ncmImpBusy) return;
+    var song = ncmImpCur; if (!song) { toast('当前没有播放网易云歌曲'); return; }
+    ncmImpBusy = true;
+    toast('正在加入「' + p.name + '」…');
+    App.ncmImportSong(song, p).then(function (r) {
+      ncmImpBusy = false;
+      toast(r && r.already ? ('这首歌已在「' + p.name + '」里') : ('已加入「' + p.name + '」 ✓'));
+      var row = document.querySelector('.ncmimp-row[data-pl="' + String(p.id).replace(/"/g, '') + '"]');
+      if (row) {
+        var go = row.querySelector('.ncmimp-go');
+        if (go) { go.textContent = r && r.already ? '已在歌单 ✓' : '已加入 ✓'; go.classList.add('done'); }
+        row.classList.add('done');
+      }
+    }).catch(function (e) {
+      ncmImpBusy = false;
+      var m = (e && e.message) || '导入失败';
+      toast(m);
+      if (/登录/.test(m)) showNcmImpLogin(m);
+    });
+  }
+
+  function openNcmImport() {
+    var cur = App.current();
+    if (!cur || cur.src !== 'netease') { toast('仅支持网易云歌曲（QQ 暂不支持）'); return; }
+    ncmImpCur = cur;
+    var s = ncmImpSheet();
+    var songBox = $('#ncmImpSong');
+    if (songBox) songBox.innerHTML = ncmImpSongCard(cur);
+    var note = $('#ncmImpNote'); if (note) note.textContent = '';
+    s.classList.add('on');
+    if (!S.ncmCk) showNcmImpLogin('还没有登录网易云音乐');
+    else loadNcmImpList();
+  }
+
   /* ================= 音乐账号弹层 ================= */
   var qrTimer = null;
   function openLogin(prov) {
@@ -1935,6 +2052,7 @@
               st.textContent = '登录成功 ✓';
               toast('网易云已登录');
               App.ncmProfile().then(function () { renderMe(); paintHeader(); renderNcmAccount(); });
+              if (ncmImpAfterLogin) { ncmImpAfterLogin = false; setTimeout(openNcmImport, 450); }
             }
           }).catch(function () {});
         }, 2500);
@@ -1948,7 +2066,7 @@
     body.innerHTML = '<div class="empty">正在向后端要 QQ 二维码…</div>';
     if (!App.online()) {
       body.innerHTML = App.cfg('relay')
-        ? '<div class="empty">填的后端连不上：<br><b style="word-break:break-all">' + esc(App.cfg('relay')) + '</b><br>它不是流体云后端（/api/ping 也不通），二维码只能由后端生成。<br>后端地址长这样：<b>http://电脑IP:8088</b></div>'
+        ? '<div class="empty">填的后端连不上：<br><b style="word-break:break-all">' + esc(App.cfg('relay')) + '</b><br>它不是Fluid Cloud 后端（/api/ping 也不通），二维码只能由后端生成。<br>后端地址长这样：<b>http://电脑IP:8088</b></div>'
         : '<div class="empty">QQ 扫码需要后端。<br>到「我的 → 服务与接口」填后端地址（例如 http://192.168.1.20:8088），后端跑起来后这里就有二维码。</div>';
       note.innerHTML = '后端已内置 QQ 二维码接口：<b>node relay/server.js</b> → /api/qq/qr';
       return;
@@ -1989,7 +2107,7 @@
       var is404 = /404/.test(msg);
       body.innerHTML = '<div class="empty">' + (is404 ? '这个后端还不会生成 QQ 二维码（接口 404）' : esc(msg)) + '</div>' +
         (is404
-          ? '<div class="tiny dim" style="margin-top:10px;line-height:1.75">两种可能：这个地址<b>根本不是流体云后端</b>（比如填成了网易云 API），或者后端是<b>旧版</b>没有 <b>/api/qq/qr</b>。<br>先点下面按钮，它会告诉你属于哪一种。</div>' +
+          ? '<div class="tiny dim" style="margin-top:10px;line-height:1.75">两种可能：这个地址<b>根本不是Fluid Cloud 后端</b>（比如填成了网易云 API），或者后端是<b>旧版</b>没有 <b>/api/qq/qr</b>。<br>先点下面按钮，它会告诉你属于哪一种。</div>' +
             '<button class="btn-ghost" id="qqVerBtn" style="margin-top:10px;padding:9px 18px;font-size:12.5px">检测后端版本</button>'
           : '<button class="btn-ghost" id="qqVerBtn" style="margin-top:10px;padding:9px 18px;font-size:12.5px">重新试一次</button>');
       var vb = body.querySelector('#qqVerBtn');
@@ -1998,7 +2116,7 @@
         vb.textContent = '检测中…';
         App.probeRelay().then(function (r) {
           if (r.kind === 'none') { vb.textContent = '还没填后端地址（我的 → 服务与接口）'; return; }
-          if (r.kind === 'not-relay') { vb.textContent = '这个地址不是流体云后端：/api/ping 也不通，像网易云 API 的地址'; return; }
+          if (r.kind === 'not-relay') { vb.textContent = '这个地址不是Fluid Cloud 后端：/api/ping 也不通，像网易云 API 的地址'; return; }
           vb.textContent = r.ver
             ? ('后端 v' + r.ver + ' · 接口齐了，点「QQ 音乐」标签重试')
             : '后端能通，但没有 /api/ver：还是旧版 relay';
@@ -2248,7 +2366,7 @@
       s.addEventListener('click', function (e) {
         if (e.target.closest('[data-close]')) {
           s.classList.remove('on');
-          if (s.id === 'loginSheet') stopQR();
+          if (s.id === 'loginSheet') { stopQR(); ncmImpAfterLogin = false; }
         }
       });
     });
@@ -2602,7 +2720,7 @@
   function linkDiagText(d) {
     var modeName = d.cardMode === 'show' ? '始终显示' : (d.cardMode === 'hide' ? '始终隐藏' : '跟随品牌（vivo 自动隐藏）');
     var lines = [
-      '流体云音乐 · 系统联动诊断',
+      'Fluid Cloud · 系统联动诊断',
       '时间：' + new Date().toLocaleString(),
       '客户端：' + (d.native ? ('APK V' + d.version) : '浏览器 / PWA'),
       '品牌机型：' + (d.brand || '-') + ' / ' + (d.model || '-'),
@@ -2644,8 +2762,8 @@
 
   function linkShare(text) {
     try {
-      if (window.LiutiNative && typeof LiutiNative.shareText === 'function') { LiutiNative.shareText('流体云音乐 · 系统联动诊断', text); return; }
-      if (navigator.share) { navigator.share({ title: '流体云音乐 · 系统联动诊断', text: text }).catch(function () {}); return; }
+      if (window.LiutiNative && typeof LiutiNative.shareText === 'function') { LiutiNative.shareText('Fluid Cloud · 系统联动诊断', text); return; }
+      if (navigator.share) { navigator.share({ title: 'Fluid Cloud · 系统联动诊断', text: text }).catch(function () {}); return; }
       linkCopy(text, '当前环境不支持系统分享，已复制诊断信息');
     } catch (e) { linkCopy(text, '已复制诊断信息'); }
   }
@@ -2655,7 +2773,7 @@
       '# 1. 查看当前白名单（输出是 JSON 数组，先完整复制）',
       'adb shell settings get system musicwidget_list_pkg_type_key',
       '',
-      '# 2. 保留原数组内容，并把流体云包名追加为 JSON 字符串。例如原值只有本地音乐时：',
+      '# 2. 保留原数组内容，并把Fluid Cloud 包名追加为 JSON 字符串。例如原值只有本地音乐时：',
       "adb shell settings put system musicwidget_list_pkg_type_key '[\"com.android.bbkmusic.local\",\"com.liutiyun.music\"]'",
       '',
       '# 多个包名之间使用英文逗号，不要使用分号，也不要丢掉原有包名。',
@@ -2708,7 +2826,7 @@
     /* 5 悬浮窗 */
     if (native) html += linkItem('💬', '桌面歌词悬浮窗', d.overlay ? '悬浮窗权限已授权，桌面双行歌词可用' : '未授权悬浮窗，桌面歌词无法显示', d.overlay ? '已授权' : '未授权', d.overlay ? 'ok' : 'warn', d.overlay ? null : 'overlay', '去授权', !d.overlay);
     /* 6 快捷磁贴 */
-    if (native) html += linkItem('▦', '控制中心快捷磁贴', d.sdk >= 33 ? '点按「一键添加」在系统弹窗确认；没有弹窗时去控制中心编辑 → 添加「流体云音乐」' : '控制中心编辑 → 添加「流体云音乐」磁贴，点按播放 / 暂停', '可添加', 'web', d.sdk >= 33 ? 'addtile' : 'app', d.sdk >= 33 ? '一键添加' : '打开应用设置');
+    if (native) html += linkItem('▦', '控制中心快捷磁贴', d.sdk >= 33 ? '点按「一键添加」在系统弹窗确认；没有弹窗时去控制中心编辑 → 添加「Fluid Cloud」' : '控制中心编辑 → 添加「Fluid Cloud」磁贴，点按播放 / 暂停', '可添加', 'web', d.sdk >= 33 ? 'addtile' : 'app', d.sdk >= 33 ? '一键添加' : '打开应用设置');
     else html += linkItem('▦', '系统媒体面板', '浏览器自带的媒体控件会出现在锁屏 / 控制中心；无需单独安装磁贴', '浏览器', 'web');
     html += '</div>';
 
@@ -2725,20 +2843,20 @@
     /* vivo 音源管理 */
     if (vivo) {
       var wl = String(d.vivoWhitelist || '');
-      var wlDesc = d.vivoListed ? '系统音源白名单已包含 com.liutiyun.music' : (wl ? ('当前白名单未包含 com.liutiyun.music（已读取原值：' + esc(wl.length > 70 ? wl.slice(0, 70) + '…' : wl) + '）') : '未读取到白名单；请在官方「音源应用管理」里手动添加流体云音乐');
+      var wlDesc = d.vivoListed ? '系统音源白名单已包含 com.liutiyun.music' : (wl ? ('当前白名单未包含 com.liutiyun.music（已读取原值：' + esc(wl.length > 70 ? wl.slice(0, 70) + '…' : wl) + '）') : '未读取到白名单；请在官方「音源应用管理」里手动添加Fluid Cloud');
       html += '<div class="link-sec"><h4>vivo / iQOO 音源管理</h4></div><div class="link-list">' +
         linkItem('🎧', '原子随身听音源', wlDesc, d.vivoListed ? '已包含' : '待确认', d.vivoListed ? 'ok' : 'warn', 'vivo', '打开音源管理', true) +
-        linkItem('⚡', '自启动管理', '允许流体云音乐后台活动；点按尝试打开 OriginOS 自启动管理页', '去设置', 'web', 'autostart', '打开') +
+        linkItem('⚡', '自启动管理', '允许Fluid Cloud后台活动；点按尝试打开 OriginOS 自启动管理页', '去设置', 'web', 'autostart', '打开') +
         linkItem('🔋', '耗电管理', '关闭耗电异常优化或允许后台高耗电，避免锁屏后中断播放', '去设置', 'web', 'power', '打开') + '</div>' +
-        '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「流体云音乐」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。<br><b>爱心/滚动歌词：</b>若点原子卡爱心后 App 内没有“已收藏/取消收藏”提示，说明该私有控件没有把点击回传给普通应用；请改用通知音乐卡或桌面小组件爱心。</div>';
+        '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「Fluid Cloud」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。<br><b>爱心/滚动歌词：</b>若点原子卡爱心后 App 内没有“已收藏/取消收藏”提示，说明该私有控件没有把点击回传给普通应用；请改用通知音乐卡或桌面小组件爱心。</div>';
     }
 
     /* ColorOS / 一加 / realme */
     if (oem === 'coloros') {
       html += '<div class="link-sec"><h4>ColorOS / 一加 / realme 联动</h4></div><div class="link-list">' +
         linkItem('☁', '流体云媒体胶囊', '控制中心 / 锁屏 / 通知中心自动显示标准媒体卡；状态栏「流体云」音乐胶囊走 OPPO 泛在服务媒体模板，需要 OPPO 白名单或合作接入，普通 APK 不能自行注册', '需厂商接入', 'warn') +
-        linkItem('⚡', '自启动管理', '允许流体云音乐后台活动；点按尝试打开 ColorOS 自启动管理页，入口随版本变化，失败会跳到应用详情', '去设置', 'web', 'autostart', '打开') +
-        linkItem('🔋', '耗电管理', '把流体云音乐设为「允许后台运行」，避免锁屏后被系统清理', '去设置', 'web', 'power', '打开') + '</div>' +
+        linkItem('⚡', '自启动管理', '允许Fluid Cloud后台活动；点按尝试打开 ColorOS 自启动管理页，入口随版本变化，失败会跳到应用详情', '去设置', 'web', 'autostart', '打开') +
+        linkItem('🔋', '耗电管理', '把Fluid Cloud设为「允许后台运行」，避免锁屏后被系统清理', '去设置', 'web', 'power', '打开') + '</div>' +
         '<div class="link-tips"><b>系统入口：</b>播放后下拉控制中心、锁屏或通知中心即可看到「歌名 - 歌手 / 当前歌词」与播放控制。想在 ColorOS 流体云显示音乐胶囊，需要 OPPO 将本应用列入媒体白名单，本 App 不会伪造胶囊。</div>';
     }
 
@@ -2746,7 +2864,7 @@
     if (oem === 'oneui') {
       html += '<div class="link-sec"><h4>三星 One UI · Now Bar / 媒体播放器</h4></div><div class="link-list">' +
         linkItem('📱', 'Now Bar / 锁屏媒体播放器', 'One UI 7 起，后台播放的媒体应用由系统显示在 Now Bar、锁屏媒体播放器与通知栏；非媒体实时通知才需要三星白名单', '系统读取', 'ok') +
-        linkItem('🔋', '电池 / 休眠应用', '把流体云音乐移出「休眠应用 / 深度休眠应用」并允许后台活动，避免锁屏后被限制', '去设置', 'web', 'power', '打开') +
+        linkItem('🔋', '电池 / 休眠应用', '把Fluid Cloud移出「休眠应用 / 深度休眠应用」并允许后台活动，避免锁屏后被限制', '去设置', 'web', 'power', '打开') +
         linkItem('⚙', 'One UI 8 实时通知', 'Android 16 / One UI 8 上第三方应用需先在「开发者选项 → Live notifications for all apps（为所有应用开启实时通知）」放行，系统才会把受支持的实时通知放进 Now Bar', '系统限制', 'warn') + '</div>' +
         '<div class="link-tips"><b>系统入口：</b>播放后锁屏底部 Now Bar、通知栏媒体卡与媒体播放器会自动显示；若没有出现，到「设置 → 锁定屏幕和 AOD → Now Bar → 实时通知」确认媒体播放器已启用。</div>';
     }
@@ -2757,7 +2875,7 @@
       html += '<div class="link-sec"><h4>' + (magic ? '荣耀 MagicOS（安卓兼容）联动' : '华为 HarmonyOS（安卓兼容版）· 播控中心') + '</h4></div><div class="link-list">' +
         linkItem('🎵', '播控中心 / 锁屏媒体卡', 'HarmonyOS 2–4、EMUI 等安卓兼容版由系统自动读取 MediaSession，锁屏、通知栏与播控中心显示歌名 / 歌手 / 当前歌词 / 进度', '自动显示', 'ok') +
         linkItem('⚡', '应用启动管理', '关闭「自动管理」，允许自启动、关联启动与后台活动，避免锁屏后被系统清理', '去设置', 'web', 'autostart', '打开') +
-        linkItem('🔋', '受保护应用 / 后台活动', '在电池 → 启动管理中把流体云音乐设为手动管理并允许后台运行', '去设置', 'web', 'power', '打开') + '</div>' +
+        linkItem('🔋', '受保护应用 / 后台活动', '在电池 → 启动管理中把Fluid Cloud设为手动管理并允许后台运行', '去设置', 'web', 'power', '打开') + '</div>' +
         '<div class="link-tips"><b>边界：</b>纯血 HarmonyOS NEXT 不能安装 Android APK，也不走 Android MediaSession，本页不适用；安卓兼容版按标准媒体会话显示，播控卡外观由系统决定。</div>';
     }
     if (oem === 'harmony-next') {
@@ -2769,8 +2887,8 @@
     if (oem === 'hyperos') {
       html += '<div class="link-sec"><h4>小米 HyperOS / MIUI 联动</h4></div><div class="link-list">' +
         linkItem('🎵', '控制中心媒体卡 / 锁屏', '系统自动读取 MediaSession：控制中心大媒体块、锁屏与通知栏显示封面、歌名、歌词行与进度', '自动显示', 'ok') +
-        linkItem('⚡', '自启动管理', '在安全中心 → 自启动管理中允许流体云音乐后台运行', '去设置', 'web', 'autostart', '打开') +
-        linkItem('🔋', '省电策略', '将流体云音乐的省电策略设为「无限制」，避免后台被清理', '去设置', 'web', 'power', '打开') + '</div>';
+        linkItem('⚡', '自启动管理', '在安全中心 → 自启动管理中允许Fluid Cloud后台运行', '去设置', 'web', 'autostart', '打开') +
+        linkItem('🔋', '省电策略', '将Fluid Cloud的省电策略设为「无限制」，避免后台被清理', '去设置', 'web', 'power', '打开') + '</div>';
     }
 
     /* 高级 · 深度联动 */
@@ -2789,7 +2907,7 @@
           '<div class="link-tips">普通 App 不能自行写系统白名单；先尝试官方「音源应用管理」，不要覆盖原有白名单值。</div>';
       }
     }
-    html += '<div class="link-item"><span class="li-ico">↗</span><div class="li-txt"><b>系统分享导入</b><small>在网易云 / QQ 音乐分享歌曲或歌单 → 选择「流体云音乐」；歌单自动导入，网易云单曲直接播放，QQ 单曲按分享文案搜索</small></div><span class="link-badge web">' + (native ? '已支持' : 'APK') + '</span></div>';
+    html += '<div class="link-item"><span class="li-ico">↗</span><div class="li-txt"><b>系统分享导入</b><small>在网易云 / QQ 音乐分享歌曲或歌单 → 选择「Fluid Cloud」；歌单自动导入，网易云单曲直接播放，QQ 单曲按分享文案搜索</small></div><span class="link-badge web">' + (native ? '已支持' : 'APK') + '</span></div>';
     html += '</div>';
 
     html += '<div class="link-foot">免 Root 兼容模式：只写入标准媒体会话、歌词行与 LRC 扩展。<br>原子随身听滚动歌词、ColorOS 媒体流体云胶囊、三星 Now Bar 非媒体实时通知、HarmonyOS 私有卡片均属厂商白名单或合作能力，本 App 不伪造，也不会自动修改系统白名单。</div>';
@@ -2825,7 +2943,7 @@
       if (a === 'vivo') { try { LiutiNative.openVivoSourceSettings(); } catch (err) {} return; }
       if (a === 'addtile') {
         var ok = false; try { ok = !!(LiutiNative.addTile && LiutiNative.addTile()); } catch (err) {}
-        toast(ok ? '已请求添加磁贴，请在系统弹窗确认' : '请在控制中心编辑里添加「流体云音乐」');
+        toast(ok ? '已请求添加磁贴，请在系统弹窗确认' : '请在控制中心编辑里添加「Fluid Cloud」');
         return;
       }
       if (a === 'reqnotif') {
@@ -2913,7 +3031,7 @@
   window.LiutiUI = {
     toggleFav: toggleFav, setFav: setFav, paintFav: paintFav, favs: favs, isFav: isFav,
     openFav: openFavDetail, openImport: openImportSheet,
-    openImported: openImportedDetail, openLink: openLinkSheet
+    openImported: openImportedDetail, openLink: openLinkSheet, openNcmImport: openNcmImport
   };
 
   function boot() {
@@ -2952,10 +3070,17 @@
         paintServerTip(); paintHeader();
         if (S.view === 'me') renderMe();
         if (S.view === 'comm') renderComm();
-        if (r.kind === 'not-relay') toast('后端地址不通，不是流体云后端');
+        if (r.kind === 'not-relay') toast('后端地址不通，不是Fluid Cloud 后端');
       });
     }
     App.backendVer().then(function (v) { if (v !== null && S.view === 'me') renderMe(); });
+    var badgeBox = $('#pBadges');
+    if (badgeBox) {
+      new MutationObserver(function () { ensureNcmImpBtn(); }).observe(badgeBox, { childList: true });
+      App.on('song', function () { setTimeout(ensureNcmImpBtn, 0); });
+      App.on('meta', function () { setTimeout(ensureNcmImpBtn, 0); });
+      setTimeout(ensureNcmImpBtn, 400);
+    }
     if (S.qqCk) App.qqProfile().then(function () { if (S.view === 'me') renderMe(); });
     if (S.ncmCk) App.ncmProfile().then(function () { if (S.view === 'me') renderMe(); });
 

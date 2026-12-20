@@ -102,9 +102,9 @@
       if (!s || !w.MediaMetadata) return;
       try {
         ms.metadata = new MediaMetadata({
-          title: s.name || '流体云音乐',
+          title: s.name || 'Fluid Cloud',
           artist: s.artist || '',
-          album: s.album || '流体云音乐',
+          album: s.album || 'Fluid Cloud',
           artwork: s.cover || s.pic ? [{ src: abs(s.cover || s.pic), sizes: '512x512', type: 'image/jpeg' }] : []
         });
       } catch (e) {}
@@ -377,7 +377,7 @@
         c.textAlign = 'left';
         c.fillStyle = 'rgba(255,255,255,.55)';
         c.font = '600 28px system-ui';
-        c.fillText('流体云音乐', 96, H - 116);
+        c.fillText('Fluid Cloud', 96, H - 116);
         c.fillStyle = 'rgba(255,255,255,.3)';
         c.font = '400 24px system-ui';
         c.fillText('dodk3.github.io/tongziling  ·  @桐梓林雨季', 96, H - 76);
@@ -403,14 +403,14 @@
       img.src = url;
       wrap2.classList.add('on');
       wrap2.querySelector('#v7ShSave').onclick = function () {
-        var a = el('a'); a.href = url; a.download = '流体云歌单-' + Date.now() + '.png'; a.click();
+        var a = el('a'); a.href = url; a.download = 'Fluid-Cloud-歌单-' + Date.now() + '.png'; a.click();
         toast('已保存到下载');
       };
       wrap2.querySelector('#v7ShShare').onclick = function () {
         cv.toBlob(function (blob) {
           var f = new File([blob], 'liuti-playlist.png', { type: 'image/png' });
           if (navigator.canShare && navigator.canShare({ files: [f] })) {
-            navigator.share({ files: [f], title: '流体云音乐', text: '分享一个歌单' }).catch(function () {});
+            navigator.share({ files: [f], title: 'Fluid Cloud', text: '分享一个歌单' }).catch(function () {});
           } else toast('这台设备不支持直接分享，点保存图片吧');
         });
       };

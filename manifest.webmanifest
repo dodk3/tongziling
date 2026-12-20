@@ -1,6 +1,6 @@
 {
-  "name": "流体云音乐",
-  "short_name": "流体云",
+  "name": "Fluid Cloud",
+  "short_name": "Fluid Cloud",
   "description": "桐梓林雨季的私人音乐站",
   "lang": "zh-CN",
   "start_url": "./",
@@ -9,10 +9,28 @@
   "orientation": "portrait-primary",
   "background_color": "#06070b",
   "theme_color": "#06070b",
-  "categories": ["music", "entertainment"],
+  "categories": [
+    "music",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

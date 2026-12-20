@@ -107,7 +107,7 @@ public class FloatLyric {
         tvCur.setMaxWidth(maxW);
         tvCur.setSingleLine(true);
         tvCur.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tvCur.setText("流体云音乐");
+        tvCur.setText("Fluid Cloud");
         box.addView(tvCur);
 
         tvNext = new TextView(c);
@@ -263,7 +263,7 @@ public class FloatLyric {
             @Override public void run() {
                 if (root == null) return;
                 String cur = (line == null || line.length() == 0)
-                        ? (info == null ? "流体云音乐" : info) : line;
+                        ? (info == null ? "Fluid Cloud" : info) : line;
                 tvCur.setText(cur);
                 if (next != null && next.length() > 0) {
                     tvNext.setVisibility(View.VISIBLE);

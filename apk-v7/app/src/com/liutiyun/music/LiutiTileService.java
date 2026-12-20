@@ -22,7 +22,7 @@ public class LiutiTileService extends TileService {
     public void onClick() {
         super.onClick();
         String title = Prefs.title(this);
-        if (title == null || title.isEmpty() || "流体云音乐".equals(title)) {
+        if (title == null || title.isEmpty() || "Fluid Cloud".equals(title)) {
             try {
                 Intent i = new Intent(this, MainActivity.class);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

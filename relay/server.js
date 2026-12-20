@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 流体云音乐 · 后端服务（零依赖 Node，>=18）
+ * Fluid Cloud · 后端服务（零依赖 Node，>=18）
  * ------------------------------------------------------------
  *  1. 账号系统：注册 / 登录 / 会话（scrypt 加盐，token 鉴权）
  *  2. 社区：全用户共享的帖子流、发歌、点赞、删除
@@ -500,7 +500,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log('\n  流体云音乐 · 后端已启动 (v3.2)\n');
+  console.log('\n  Fluid Cloud · 后端已启动 (v3.2)\n');
   console.log('  本机：   http://localhost:' + PORT);
   const nets = os.networkInterfaces();
   Object.keys(nets).forEach((name) => {

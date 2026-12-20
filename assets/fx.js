@@ -525,12 +525,12 @@
           if (!force && key === lastKey) return;
           lastKey = key; lastPush = now;
           var payload = {
-            title: s.name || '流体云音乐', artist: s.artist || '', album: s.album || '',
+            title: s.name || 'Fluid Cloud', artist: s.artist || '', album: s.album || '',
             cover: s.cover || s.pic || '', playing: playing, fav: fav, line: line,
             position: Math.round(pos * 1000), duration: Math.round((dur || 0) * 1000)
           };
           if (N.mediaEx) N.mediaEx(JSON.stringify(payload));
-          else N.media(s.name || '流体云音乐', s.artist || '', playing);
+          else N.media(s.name || 'Fluid Cloud', s.artist || '', playing);
         } catch (e) {}
       };
       var pushLrc = function () {

@@ -606,7 +606,7 @@
         /* 顶栏 */
         c.fillStyle = 'rgba(255,255,255,.4)';
         c.font = '500 24px "PingFang SC",sans-serif';
-        c.fillText('流体云音乐', 96, 120);
+        c.fillText('Fluid Cloud', 96, 120);
         c.textAlign = 'right';
         c.fillText(new Date().toLocaleDateString('zh-CN'), W - 96, 120);
         /* 底栏 */
@@ -714,7 +714,7 @@
         + '<div class="rep-k">LISTENING REPORT</div>'
         + '<div class="rep-big">这一年<br>你听了 <em>' + minutesTxt + '</em></div>'
         + '<div class="rep-sub">' + (totalH >= 1 ? '合 ' + totalH + ' 小时' : '还在起步') + ' · 覆盖 ' + days + ' 天<br>播放 ' + songs.reduce(function (s, x) { return s + x.n; }, 0) + ' 次</div>'
-        + '<div class="rep-foot"><span>流体云音乐</span><span>' + now.getFullYear() + '</span></div></section>');
+        + '<div class="rep-foot"><span>Fluid Cloud</span><span>' + now.getFullYear() + '</span></div></section>');
 
       cards.push('<section class="rep-card" style="--rep-c:#8c99ff">'
         + '<div class="rep-k">TOP ARTISTS</div>'
@@ -747,7 +747,7 @@
       cards.push('<section class="rep-card" style="--rep-c:#b18cff">'
         + '<div class="rep-k">SEE YOU NEXT YEAR</div>'
         + '<div class="rep-big">' + (isYear ? '十二月了<br>今年就到这吧' : '下一次<br>继续一起听') + '</div>'
-        + '<div class="rep-sub">数据只存在这台设备上，不上传<br>流体云音乐 · 桐梓林雨季</div>'
+        + '<div class="rep-sub">数据只存在这台设备上，不上传<br>Fluid Cloud · 桐梓林雨季</div>'
         + '<div class="rep-act"><button id="v6RepCard">生成分享卡</button></div>'
         + '<div class="rep-foot"><span>液体一样流动的一年</span><span></span></div></section>');
 
@@ -784,7 +784,7 @@
         c.fillText(x.n + ' 次', 1000, 560 + i * 84); c.textAlign = 'left';
       });
       c.fillStyle = 'rgba(255,255,255,.3)'; c.font = '400 24px "PingFang SC",sans-serif';
-      c.fillText('流体云音乐 · @桐梓林雨季', 80, 1520);
+      c.fillText('Fluid Cloud · @桐梓林雨季', 80, 1520);
       cv.toBlob(function (b) {
         Share.blob = b;
         var url = URL.createObjectURL(b);
@@ -960,7 +960,7 @@
       try { globalLine = (window.LiutiLyric && LiutiLyric.currentLine) ? String(LiutiLyric.currentLine() || '').trim() : ''; } catch (err) {}
       var t = legacyLine || globalLine;
       var s = App.current && App.current();
-      var info = s ? ((s.name || '') + (s.artist ? ' · ' + s.artist : '')) : '流体云音乐';
+      var info = s ? ((s.name || '') + (s.artist ? ' · ' + s.artist : '')) : 'Fluid Cloud';
       var a = App.audio;
       var playing = a ? (!a.paused && !a.ended) : false;
       return {
