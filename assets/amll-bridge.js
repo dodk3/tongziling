@@ -11,6 +11,7 @@
   var rafId = 0;
   var lastFrame = 0;
   var boundAudio = false;
+  var layoutStale = false; // 评论面板遮住歌词区时 AMLL 会按 0 宽度裁掉行，切回歌词页需重建布局
 
   function toMs(v) {
     var n = Number(v);
@@ -71,6 +72,8 @@
   function frame(now) {
     rafId = requestAnimationFrame(frame);
     if (!player || !window.App || !App.audio) return;
+    var box = document.getElementById('lyrBox');
+    if ((box && box.hidden) || !host || host.offsetWidth === 0) layoutStale = true;
     var audio = App.audio;
     var delta = lastFrame ? Math.min(50, now - lastFrame) : 0;
     lastFrame = now;
@@ -130,12 +133,14 @@
     host.classList.add('on');
 
     var sig = lineSignature(list, opts);
-    if (sig !== signature) {
+    if (sig !== signature || layoutStale) {
       mapped = mapLines(list, opts);
       var initial = Math.round((Number(timeSec) || 0) * 1000);
       player.setLyricLines(mapped, initial);
       player.setCurrentTime(initial, true);
+      player.update(0);
       signature = sig;
+      layoutStale = false;
     }
 
     bindAudio();
@@ -151,6 +156,7 @@
     if (host) host.classList.remove('on');
     signature = '';
     mapped = [];
+    layoutStale = false;
   }
 
   window.AMLLBridge = {

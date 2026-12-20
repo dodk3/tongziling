@@ -1019,7 +1019,8 @@
     track.style.transform = 'translate3d(0,' + (-lyrCur).toFixed(2) + 'px,0)';
   }
 
-  var LYRIC_CREDIT = /^(作词|作曲|编曲|制作人|制作|出品|监制|混音|母带|录音|吉他|贝斯|鼓|和声|弦乐|统筹|企划|发行|演唱|原唱|词|曲|OP|SP|Producer|Composer|Lyricist|Arranger|Mixing|Mastering)\s*[:：]/i;
+  /* 末尾制作名单：只匹配“关键词 + 冒号”的整行，且支持“混音/母带”“音乐统筹”“人声编辑”等复合署名。 */
+  var LYRIC_CREDIT = /^(作词|填词|作曲|谱曲|词曲|编曲|制作人|音乐制作人|音乐制作|制作|监制|总监制|音乐监制|出品人|出品|发行公司|发行|版权|厂牌|企划|音乐企划|统筹|音乐统筹|策划|总策划|营销|营销推广|宣发|人声编辑|编辑|混音师|混音工程师|混音|母带工程师|母带处理|母带|录音棚|录音室|录音工程师|录音师|录音|木吉他|电吉他|吉他|贝斯|鼓组|架子鼓|鼓|键盘|钢琴|弦乐编写|弦乐|和声编写|和声演唱|和声|配唱制作人|配唱|人声指导|人声录音|人声|封面设计|视觉设计|设计|美术|插画师|插画|摄影|导演|Midi\s*program|Program|Co-?Producer|Producer|Composer|Lyricist|Arranger|Mixing\s*Engineer|Mixing|Mastering\s*Engineer|Mastering|Recording|Vocals|Vocal|Cover\s*Design|Designer|Artwork|OP|SP|词|曲)\s*(?:\/[^:：\n]{0,16})?\s*[:：]/i;
   function isPlaceholderLyric(text) {
     var n = String(text || '').normalize('NFKC').toLowerCase()
       .replace(/[\s\.,!?;:，。！？；：、~～…\-—_()（）\[\]【】"'’“”|/\\]+/g, '');
