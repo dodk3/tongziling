@@ -302,22 +302,9 @@ public class PlayService extends MediaBrowserService {
     }
 
     private void syncAudioFocus(boolean playing) {
-        try {
-            if (audioManager == null || focusListener == null) return;
-            if (playing) {
-                if (!hasAudioFocus) {
-                    int r = requestFocus();
-                    hasAudioFocus = r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-                    if (hasAudioFocus) resumeOnFocusGain = false;
-                    else {
-                        // 系统拒绝焦点（通话中或其他 App 占用），不让网页继续出声，避免双 App 冲突。
-                        Ctl.cmd(PlayService.this, "PAUSE");
-                    }
-                }
-            } else if (!resumeOnFocusGain) {
-                abandonFocus();
-            }
-        } catch (Exception ignored) {}
+        // 播放内核是 WebView/Chromium，它会自行申请和释放 AudioFocus。
+        // 原生 MediaSession 再申请一份会形成同 UID 双焦点客户端，部分 ROM 上会出现
+        // “刚播放就被焦点丢失回调暂停 / 进度不走”的问题。这里不再抢焦点，也不主动 PAUSE。
     }
 
     @SuppressWarnings("deprecation")
@@ -589,7 +576,7 @@ public class PlayService extends MediaBrowserService {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.8");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.9");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();

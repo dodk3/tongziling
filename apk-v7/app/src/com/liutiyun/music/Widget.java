@@ -12,6 +12,7 @@ import android.widget.RemoteViews;
 public class Widget extends AppWidgetProvider {
 
     private static final String PKG = "com.liutiyun.music";
+    private static String lastSig = "";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
@@ -22,14 +23,24 @@ public class Widget extends AppWidgetProvider {
         try {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(context, Widget.class));
-            if (ids != null && ids.length > 0) render(context, mgr, ids);
+            if (ids == null || ids.length == 0) return;
+            String title = Prefs.title(context);
+            String artist = Prefs.artist(context);
+            boolean playing = Prefs.playing(context);
+            String sig = ids.length + "|" + title + "|" + artist + "|" + playing;
+            // 播放进度约每秒同步一次，但桌面组件只展示标题/歌手/播放态；内容不变时不跨进程刷新。
+            if (sig.equals(lastSig)) return;
+            lastSig = sig;
+            render(context, mgr, ids, title, artist, playing);
         } catch (Exception ignored) {}
     }
 
     private static void render(Context c, AppWidgetManager mgr, int[] ids) {
-        String title = Prefs.title(c);
-        String artist = Prefs.artist(c);
-        boolean playing = Prefs.playing(c);
+        render(c, mgr, ids, Prefs.title(c), Prefs.artist(c), Prefs.playing(c));
+    }
+
+    private static void render(Context c, AppWidgetManager mgr, int[] ids,
+                               String title, String artist, boolean playing) {
 
         for (int id : ids) {
             RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget);

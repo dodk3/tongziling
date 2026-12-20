@@ -521,7 +521,7 @@
           var pos = Number(a.currentTime) || 0;
           var line = (window.LiutiLyric && LiutiLyric.currentLine) ? String(LiutiLyric.currentLine() || '') : '';
           var key = [s.id || '', s.src || '', s.name || '', s.artist || '', s.album || '',
-            s.cover || '', playing ? '1' : '0', fav ? '1' : '0', Math.round(pos), line].join('|');
+            s.cover || '', playing ? '1' : '0', fav ? '1' : '0', Math.round(pos / 2000), line].join('|');
           if (!force && key === lastKey) return;
           lastKey = key; lastPush = now;
           var payload = {
@@ -553,7 +553,7 @@
         App.on('favchange', function () { setTimeout(function () { push(true); }, 30); });
         App.on('lyric', function () { setTimeout(pushLrc, 0); setTimeout(pushLrc, 350); });
       }
-      setInterval(function () { if (a && !a.paused) push(false); }, 700);
+      setInterval(function () { if (a && !a.paused) push(false); }, 2000);
       setTimeout(function () { push(true); }, 1000);
     }
     try {

@@ -87,7 +87,11 @@
     rafId = requestAnimationFrame(frame);
     if (!player || !window.App || !App.audio) return;
     var box = document.getElementById('lyrBox');
-    if ((box && box.hidden) || !host || host.offsetWidth === 0) layoutStale = true;
+    if ((box && box.hidden) || !host || host.offsetWidth === 0 || document.hidden) {
+      layoutStale = true;
+      lastFrame = 0;
+      return;
+    }
     var audio = App.audio;
     var delta = lastFrame ? Math.min(50, now - lastFrame) : 0;
     lastFrame = now;
