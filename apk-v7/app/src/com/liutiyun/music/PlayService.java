@@ -269,7 +269,7 @@ public class PlayService extends Service {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.1");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();

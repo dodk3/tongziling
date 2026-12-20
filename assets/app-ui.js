@@ -1605,7 +1605,7 @@
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
         if (window.LiutiNative) return toast('已经是原生版了');
-        location.href = 'download/liutiyun-v8.apk';
+        location.href = 'download/liutiyun-v8.1.apk';
         return;
       }
       var row = t.closest('.row');

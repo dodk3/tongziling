@@ -12,7 +12,7 @@ SDK="${ANDROID_SDK:-$OLD_TOOL/sdk}"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 
-APP=liutiyun-v8
+APP=liutiyun-v8.1
 rm -rf out && mkdir -p out/gen out/classes out/dex
 
 echo "== aapt2 compile res =="
@@ -34,7 +34,7 @@ javac -nowarn -source 8 -target 8 -encoding UTF-8 \
   $(find app/src out/gen -name '*.java')
 
 echo "== d8 =="
-"$BT/d8" --release --min-api 23 --lib "$PLATFORM" \
+"$BT/d8" --release --min-api 21 --lib "$PLATFORM" \
   --output out/dex \
   $(find out/classes -name '*.class')
 
@@ -57,7 +57,7 @@ echo "== sign =="
 "$BT/apksigner" sign \
   --ks liutiyun-v7.jks --ks-pass pass:liutiyun2026 --key-pass pass:liutiyun2026 \
   --ks-key-alias liutiyun \
-  --min-sdk-version 23 \
+  --min-sdk-version 21 \
   --out "$APP.apk" "out/$APP-aligned.apk"
 
 "$BT/apksigner" verify --print-certs "$APP.apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
