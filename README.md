@@ -3,7 +3,7 @@
 一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和分层入场动效。
 
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f?style=for-the-badge)](https://dodk3.github.io/tongziling/)
-[![版本](https://img.shields.io/badge/version-11.4.4-6d7cff?style=for-the-badge)]()
+[![版本](https://img.shields.io/badge/version-11.4.5-6d7cff?style=for-the-badge)]()
 [![PWA](https://img.shields.io/badge/PWA-可安装-7c5cff?style=for-the-badge)]()
 
 > 项目仅用于前端交互、音频可视化和 Web 技术学习。仓库不存储、不上传任何受版权保护的音频文件；音乐接口与播放内容均来自第三方服务，版权归原平台和权利人所有。

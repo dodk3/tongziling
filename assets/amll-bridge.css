@@ -74,8 +74,10 @@
    只使用 transform/opacity，避免每帧重绘和 WebGL 兼容问题。
    ============================================================ */
 #player.amll-fluid #pBg {
+  inset: -12% !important;
+  background-position: 50% 65% !important;
   opacity: 1 !important;
-  filter: blur(84px) saturate(1.04) brightness(.76) !important;
+  filter: blur(36px) saturate(1.26) brightness(.80) contrast(1.09) !important;
 }
 #player.amll-fluid #pBg::after {
   background: transparent !important;
@@ -91,13 +93,13 @@
 }
 @keyframes amllFluidDrift {
   0% {
-    transform: scale(1.18) translate3d(-2.4%, -1.7%, 0) rotate(-.45deg);
+    transform: scale(1.18) translate3d(-1.2%, -1%, 0) rotate(-11.5deg);
   }
   50% {
-    transform: scale(1.27) translate3d(1.4%, 1.1%, 0) rotate(.18deg);
+    transform: scale(1.23) translate3d(.5%, .4%, 0) rotate(-11deg);
   }
   100% {
-    transform: scale(1.35) translate3d(2.5%, 1.8%, 0) rotate(.5deg);
+    transform: scale(1.28) translate3d(1.4%, 1.1%, 0) rotate(-10.5deg);
   }
 }
 
@@ -110,31 +112,57 @@
 }
 #player.amll-fluid .pwash::after {
   background:
-    radial-gradient(122% 92% at 59% 37%,
-      rgba(255, 255, 255, .11) 0%,
-      rgba(255, 255, 255, .025) 42%,
-      transparent 68%),
+    radial-gradient(52% 56% at 53% 42%,
+      rgba(255, 251, 240, .13) 0%,
+      rgba(255, 251, 240, .03) 44%,
+      transparent 70%),
+    linear-gradient(90deg,
+      rgba(30, 30, 27, .42) 0%,
+      rgba(30, 30, 27, .46) 10%,
+      rgba(30, 30, 27, .30) 20%,
+      rgba(30, 30, 27, .12) 32%,
+      transparent 45%,
+      transparent 66%,
+      rgba(30, 30, 27, .30) 82%,
+      rgba(22, 22, 20, .47) 94%,
+      rgba(15, 15, 14, .58) 100%),
     linear-gradient(180deg,
-      rgba(246, 243, 233, .08) 0%,
-      rgba(246, 243, 233, .025) 42%,
-      rgba(30, 27, 22, .12) 76%,
-      rgba(0, 0, 0, .32) 100%) !important;
+      rgba(34, 34, 30, .22) 0%,
+      rgba(34, 34, 30, .09) 14%,
+      transparent 36%,
+      transparent 66%,
+      rgba(28, 28, 25, .13) 84%,
+      rgba(12, 12, 10, .34) 100%) !important;
 }
 
 @media (max-width: 819px) {
   #player.amll-fluid #pBg {
-    filter: blur(58px) saturate(1.03) brightness(.72) !important;
+    background-position: 50% 60% !important;
+    filter: blur(30px) saturate(1.22) brightness(.80) contrast(1.06) !important;
   }
   #player.amll-fluid .pblobs i {
-    filter: blur(52px) saturate(1.04) brightness(1.05);
+    filter: blur(50px) saturate(1.04) brightness(.98);
   }
   #player.amll-fluid .pwash::after {
     background:
+      radial-gradient(56% 48% at 52% 38%,
+        rgba(255, 251, 240, .12) 0%,
+        transparent 68%),
+      linear-gradient(90deg,
+        rgba(30, 30, 27, .38) 0%,
+        rgba(30, 30, 27, .40) 14%,
+        rgba(30, 30, 27, .20) 32%,
+        transparent 50%,
+        transparent 68%,
+        rgba(30, 30, 27, .30) 86%,
+        rgba(18, 18, 16, .46) 100%),
       linear-gradient(180deg,
-        rgba(246, 243, 233, .10) 0%,
-        rgba(246, 243, 233, .035) 40%,
-        rgba(0, 0, 0, .16) 72%,
-        rgba(0, 0, 0, .42) 100%) !important;
+        rgba(34, 34, 30, .18) 0%,
+        rgba(34, 34, 30, .06) 18%,
+        transparent 42%,
+        transparent 62%,
+        rgba(28, 28, 25, .16) 82%,
+        rgba(12, 12, 10, .38) 100%) !important;
   }
 }
 
