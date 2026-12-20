@@ -2609,15 +2609,14 @@
 
   function adbGuideText() {
     return [
+      '# 1. 查看当前白名单（输出是 JSON 数组，先完整复制）',
       'adb shell settings get system musicwidget_list_pkg_type_key',
       '',
-      '# 如果输出里没有 com.liutiyun.music：',
-      '# 1. 先记下上面的原值（不要直接覆盖）',
-      '# 2. 把原值末尾追加 ;com.liutiyun.music 后再写回：',
-      'adb shell settings put system musicwidget_list_pkg_type_key "原值;com.liutiyun.music"',
+      '# 2. 保留原数组内容，并把流体云包名追加为 JSON 字符串。例如原值只有本地音乐时：',
+      "adb shell settings put system musicwidget_list_pkg_type_key '[\"com.android.bbkmusic.local\",\"com.liutiyun.music\"]'",
       '',
-      '# 这是非官方 ADB 白名单方案，仅适用于部分 OriginOS 版本；',
-      '# 优先使用官方「音源应用管理」，普通 App 无法自行写入该键。'
+      '# 多个包名之间使用英文逗号，不要使用分号，也不要丢掉原有包名。',
+      '# 这是非官方 ADB 白名单方案，仅适用于部分 OriginOS 版本；优先使用官方「音源应用管理」。'
     ].join('\n');
   }
 
@@ -2685,11 +2684,14 @@
       var wlDesc = d.vivoListed ? '系统音源白名单已包含 com.liutiyun.music' : (wl ? ('当前白名单未包含 com.liutiyun.music（已读取原值：' + esc(wl.length > 70 ? wl.slice(0, 70) + '…' : wl) + '）') : '未读取到白名单；请在官方「音源应用管理」里手动添加流体云音乐');
       html += '<div class="link-sec"><h4>vivo / iQOO 音源管理</h4></div><div class="link-list">' +
         linkItem('🎧', '原子随身听音源', wlDesc, d.vivoListed ? '已包含' : '待确认', d.vivoListed ? 'ok' : 'warn', 'vivo', '打开音源管理', true) + '</div>' +
-        '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「流体云音乐」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。</div>';
+        '<div class="link-tips"><b>官方步骤：</b>控制中心长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 添加「流体云音乐」。旧版 OriginOS：原子随身听设置 → 添加音源，并开启「锁屏显示原子随身听」。<br><b>爱心/滚动歌词：</b>若点原子卡爱心后 App 内没有“已收藏/取消收藏”提示，说明该私有控件没有把点击回传给普通应用；请改用通知音乐卡或桌面小组件爱心，歌词可用下方「桌面悬浮歌词」。</div>';
     }
 
     /* 高级 · 深度联动 */
     html += '<div class="link-sec"><h4>高级 · 深度联动（可选）</h4></div><div class="link-list">';
+    if (native) {
+      html += linkItem('词', '桌面悬浮歌词', '原子岛 / 原子随身听不提供歌词时，用系统悬浮窗显示当前歌词行；首次需允许悬浮窗权限', d.overlay ? '已授权' : '需授权', d.overlay ? 'ok' : 'warn', 'floatlyric', d.overlay ? '开启' : '授权并开启');
+    }
     html += '<div class="link-item"><span class="li-ico">⌁</span><div class="li-txt"><b>导出媒体会话诊断</b><small>生成当前通知、媒体会话、音频焦点、歌词行与白名单状态，方便排查</small></div><button class="link-btn" data-link="diag">' + (linkState.diagOpen ? '收起' : '生成') + '</button></div>';
     if (linkState.diagOpen) {
       html += '<div class="link-code" id="linkDiagCode">' + esc(linkDiagText(d)) + '</div>' +
@@ -2727,6 +2729,21 @@
       if (a === 'addtile') {
         var ok = false; try { ok = !!(LiutiNative.addTile && LiutiNative.addTile()); } catch (err) {}
         toast(ok ? '已请求添加磁贴，请在系统弹窗确认' : '请在控制中心编辑里添加「流体云音乐」');
+        return;
+      }
+      if (a === 'floatlyric') {
+        try {
+          if (!d.overlay) {
+            LiutiNative.requestOverlay();
+            toast('请先允许悬浮窗权限，回来再点一次');
+          } else if (window.LiutiFloat && LiutiFloat.start) {
+            LiutiFloat.start();
+            toast('桌面歌词已开启');
+          } else {
+            LiutiNative.lyricFloat(true);
+            toast('桌面歌词已开启');
+          }
+        } catch (err) { toast('当前版本不支持桌面歌词'); }
         return;
       }
       if (a === 'reqnotif') {

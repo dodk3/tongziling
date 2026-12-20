@@ -955,7 +955,11 @@
     function cur() {
       var e = document.querySelector('#lyrTrack .lrc-line.on .content-text')
         || document.querySelector('#lyrTrack .lrc-line.on .content');
-      var t = e ? (e.textContent || '').trim() : '';
+      var e = nx.querySelector('.content-text') || nx.querySelector('.content');
+      var legacyLine = e ? (e.textContent || '').trim() : '';
+      var globalLine = '';
+      try { globalLine = (window.LiutiLyric && LiutiLyric.currentLine) ? String(LiutiLyric.currentLine() || '').trim() : ''; } catch (err) {}
+      var t = legacyLine || globalLine;
       var s = App.current && App.current();
       var info = s ? ((s.name || '') + (s.artist ? ' · ' + s.artist : '')) : '流体云音乐';
       var a = App.audio;
