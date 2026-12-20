@@ -501,23 +501,47 @@
     loadBt();
   }
 
-  /* ---------- 原生壳（APK）：把播放状态推给系统，锁屏/原子岛就有卡片 ---------- */
+  /* ---------- 原生壳（APK）：完整媒体元数据推给系统，锁屏/通知栏/各 OEM 媒体卡共用 ---------- */
   function hookNative() {
     var N = window.LiutiNative;
     if (!N) return;
     var a = A();
     if (a) {
-      var push = function () {
+      var lastPush = 0, lastKey = '';
+      var push = function (force) {
         try {
-          var t = (document.getElementById('pTitle') || {}).textContent || '';
-          var ar = (document.getElementById('pArtist') || {}).textContent || '';
-          if (t === '未播放') t = '流体云音乐';
-          N.media(t, ar, !a.paused && !a.ended);
+          if (!window.App || !App.current) return;
+          var s = App.current();
+          if (!s) return;
+          var now = Date.now();
+          if (!force && now - lastPush < 700) return;
+          var playing = !a.paused && !a.ended;
+          var dur = isFinite(a.duration) && a.duration > 0 ? a.duration : (Number(s.dur) || 0);
+          var pos = Number(a.currentTime) || 0;
+          var key = [s.id || '', s.src || '', s.name || '', s.artist || '', s.album || '',
+            s.cover || '', playing ? '1' : '0', Math.round(pos)].join('|');
+          if (!force && key === lastKey) return;
+          lastKey = key; lastPush = now;
+          var payload = {
+            title: s.name || '流体云音乐', artist: s.artist || '', album: s.album || '',
+            cover: s.cover || s.pic || '', playing: playing,
+            position: Math.round(pos * 1000), duration: Math.round((dur || 0) * 1000)
+          };
+          if (N.mediaEx) N.mediaEx(JSON.stringify(payload));
+          else N.media(s.name || '流体云音乐', s.artist || '', playing);
         } catch (e) {}
       };
-      ['play', 'pause', 'loadedmetadata', 'ended'].forEach(function (ev) { a.addEventListener(ev, push); });
-      setInterval(function () { if (a && !a.paused) push(); }, 8000);
-      setTimeout(push, 1200);
+      ['play', 'pause', 'ended', 'loadedmetadata', 'durationchange', 'seeked'].forEach(function (ev) {
+        a.addEventListener(ev, function () { push(true); });
+      });
+      a.addEventListener('timeupdate', function () { if (!a.paused) push(false); });
+      if (window.App && App.on) {
+        App.on('song', function () { setTimeout(function () { push(true); }, 60); });
+        App.on('meta', function () { setTimeout(function () { push(true); }, 60); });
+        App.on('playing', function () { setTimeout(function () { push(true); }, 30); });
+      }
+      setInterval(function () { if (a && !a.paused) push(false); }, 1000);
+      setTimeout(function () { push(true); }, 1000);
     }
     try {
       if (N.isVivo && N.isVivo()) document.documentElement.setAttribute('data-vendor', 'vivo');

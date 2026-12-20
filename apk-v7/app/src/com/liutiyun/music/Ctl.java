@@ -20,10 +20,7 @@ public class Ctl {
     }
 
     public static void cmd(Context c, String action) {
-        String js = null;
-        if ("TOGGLE".equals(action)) js = "window.App&&App.toggle()";
-        else if ("NEXT".equals(action)) js = "window.App&&App.next()";
-        else if ("PREV".equals(action)) js = "window.App&&App.prev()";
+        String js = jsFor(action);
         if (js == null) return;
 
         if (wv != null) {
@@ -40,9 +37,20 @@ public class Ctl {
     }
 
     public static String jsFor(String action) {
+        if (action == null) return null;
         if ("TOGGLE".equals(action)) return "window.App&&App.toggle()";
-        if ("NEXT".equals(action)) return "window.App&&App.next()";
+        if ("PLAY".equals(action)) return "window.App&&App.audio&&App.audio.play()";
+        if ("PAUSE".equals(action)) return "window.App&&App.audio&&App.audio.pause()";
+        if ("STOP".equals(action)) return "window.App&&App.audio&&(App.audio.pause(),App.setSeek(0))";
+        if ("NEXT".equals(action)) return "window.App&&App.next(false)";
         if ("PREV".equals(action)) return "window.App&&App.prev()";
+        if (action.startsWith("SEEK:")) {
+            try {
+                long ms = Long.parseLong(action.substring(5));
+                if (ms < 0) ms = 0;
+                return "window.App&&App.setSeek(" + (ms / 1000.0) + ")";
+            } catch (Exception ignored) { return null; }
+        }
         return null;
     }
 }

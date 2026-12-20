@@ -652,7 +652,7 @@
     emit('looplimit', n);
     emit('loopcount', { count: 0, limit: n });
   }
-  function setSeek(t) { try { audio.currentTime = t; } catch (e) {} }
+  function setSeek(t) { try { audio.currentTime = t; } catch (e) {} try { syncMediaPosition(); } catch (e) {} }
   function setVol(v) { S.vol = Math.max(0, Math.min(1, v)); audio.volume = S.vol; write(LS.vol, String(S.vol)); emit('vol', S.vol); }
 
   /* 试听片段本身可能不足 60 秒：按真实时长收紧 cap，避免"没播完就跳下一首" */
@@ -754,17 +754,78 @@
     }, 2500);
   });
 
-  function setupMedia(s) {
+  /* 系统媒体控制：锁屏 / 通知栏 / 控制中心 / 蓝牙耳机 / 车机 / OEM 原子随身听 */
+  function mediaAbs(u) {
+    if (!u) return '';
+    if (/^https?:|^data:|^blob:/.test(u)) return u;
+    try { return new URL(u, location.href).href; } catch (e) { return u; }
+  }
+  function syncMediaPosition() {
+    if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+    var s = current(); if (!s) return;
+    var d = audio.duration;
+    if (!isFinite(d) || d <= 0) return;
+    var t = Number(audio.currentTime) || 0;
+    t = Math.max(0, Math.min(t, d));
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: d,
+        playbackRate: (isFinite(audio.playbackRate) && audio.playbackRate > 0) ? audio.playbackRate : 1,
+        position: t
+      });
+    } catch (e) {}
+  }
+  function syncMediaState() {
     if (!('mediaSession' in navigator)) return;
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: s.name, artist: s.artist, album: s.album || '流体云音乐',
-        artwork: s.cover ? [{ src: s.cover, sizes: '512x512', type: 'image/jpeg' }] : []
-      });
-      navigator.mediaSession.setActionHandler('play', toggle);
-      navigator.mediaSession.setActionHandler('pause', toggle);
-      navigator.mediaSession.setActionHandler('previoustrack', prev);
-      navigator.mediaSession.setActionHandler('nexttrack', function () { next(false); });
+      navigator.mediaSession.playbackState = current() ? ((!audio.paused && !audio.ended) ? 'playing' : 'paused') : 'none';
+    } catch (e) {}
+  }
+  function mediaSeekTo(t) {
+    var d = audio.duration;
+    if (!isFinite(d) || d <= 0) return;
+    t = Number(t);
+    if (!isFinite(t)) return;
+    try { audio.currentTime = Math.max(0, Math.min(t, d)); } catch (e) {}
+    syncMediaPosition();
+  }
+  function setupMedia(s) {
+    if (!('mediaSession' in navigator)) return;
+    var ms = navigator.mediaSession;
+    try {
+      var cover = s.cover || s.pic || '';
+      var art = cover ? [{ src: mediaAbs(cover), sizes: '512x512', type: 'image/jpeg' }] : [];
+      if (window.MediaMetadata) {
+        ms.metadata = new MediaMetadata({
+          title: s.name || '流体云音乐', artist: s.artist || '', album: s.album || '流体云音乐', artwork: art
+        });
+      }
+      if (!setupMedia.bound) {
+        setupMedia.bound = true;
+        var set = function (name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} };
+        set('play', function () { if (current()) audio.play().catch(function () {}); });
+        set('pause', function () { audio.pause(); });
+        set('stop', function () { audio.pause(); try { audio.currentTime = 0; } catch (e) {} });
+        set('previoustrack', prev);
+        set('nexttrack', function () { next(false); });
+        set('seekto', function (d) {
+          if (!d) return;
+          if (d.fastSeek && typeof audio.fastSeek === 'function' && d.seekTime != null) {
+            try { audio.fastSeek(d.seekTime); syncMediaPosition(); return; } catch (e) {}
+          }
+          if (d.seekTime != null) mediaSeekTo(d.seekTime);
+        });
+        set('seekbackward', function (d) { mediaSeekTo((audio.currentTime || 0) - ((d && d.seekOffset) || 10)); });
+        set('seekforward', function (d) { mediaSeekTo((audio.currentTime || 0) + ((d && d.seekOffset) || 10)); });
+        ['loadedmetadata', 'durationchange', 'seeked', 'ratechange', 'timeupdate'].forEach(function (ev) {
+          audio.addEventListener(ev, syncMediaPosition);
+        });
+        ['play', 'pause', 'ended', 'emptied'].forEach(function (ev) {
+          audio.addEventListener(ev, syncMediaState);
+        });
+      }
+      syncMediaState();
+      syncMediaPosition();
     } catch (e) {}
   }
 
@@ -1038,7 +1099,7 @@
     artistInfo: artistInfo, artistAlbums: artistAlbums, albumInfo: albumInfo, qqSearch: qqSearch, qqRepair: qqRepair, qqDebug: qqDebug, qqPlaylists: qqPlaylists, qqPlaylistSongs: qqPlaylistSongs, qqUin: qqUin, songURL: songURL,
     topPlaylists: topPlaylists, newSongs: newSongs, myPlaylists: myPlaylists,
     playlistDetail: playlistDetail, playlistTracks: playlistTracks, account: account,
-    playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev,
+    playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: '流体云音乐', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },
     current: current, setSeek: setSeek, setVol: setVol, setLoop: setLoop, setLoopLimit: setLoopLimit, audio: audio,
     lyric: function () { return lyr; }, loadComments: loadComments,
     backendVer: backendVer, probeRelay: probeRelay, getBVer: function () { return BV; }, ncmQR: ncmQR, ncmQRCheck: ncmQRCheck, saveNcmCookie: saveNcmCookie, saveQQCookie: saveQQCookie, qqProfile: qqProfile, qqAccount: qqAccount, qqLogout: qqLogout, ncmLogout: ncmLogout, ncmProfile: ncmProfile,

@@ -50,7 +50,20 @@
         });
         lineEnd = Math.max(start + 800, lastWordEnd);
       } else {
-        lineEnd = nextStart > start ? nextStart : start + 5200;
+        if (nextStart > start) {
+          var span = nextStart - start;
+          if (span >= 9500) {
+            /* 无逐字歌词：按字数估一个合理句尾，给长间奏留出 >=7s 的空白，AMLL 才会画呼吸点 */
+            var chars = String(l.s || '').length;
+            var est = Math.max(1800, Math.min(7800, chars * 360));
+            lineEnd = Math.min(nextStart - 7200, start + est);
+            if (lineEnd < start + 900) lineEnd = Math.max(start + 900, nextStart - 7200);
+          } else {
+            lineEnd = nextStart;
+          }
+        } else {
+          lineEnd = start + 5200;
+        }
         words.push({ startTime: start, endTime: lineEnd, word: String(l.s || '♪') });
       }
 
@@ -110,6 +123,7 @@
     host.appendChild(player.getElement());
 
     player.addEventListener('line-click', function (event) {
+      if (Date.now() - (window.__lyrLongPressAt || 0) < 700) return;
       var index = event && event.lineIndex;
       var line = mapped[index];
       if (line && window.App && typeof App.setSeek === 'function') {

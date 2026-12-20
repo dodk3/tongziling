@@ -27,7 +27,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "7.3.0"; }
+    public String version() { return "8.0.0"; }
 
     @JavascriptInterface
     public boolean isVivo() {
@@ -53,6 +53,24 @@ public class Bridge {
         Prefs.meta(app, title, artist, playing);
         PlayService.start(app);
         Widget.updateAll(app);
+    }
+
+    /** 完整媒体信息：{title,artist,album,cover,playing,position,duration}，锁屏/控制中心/各 OEM 媒体卡片共用。 */
+    @JavascriptInterface
+    public void mediaEx(final String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            String title = o.optString("title", "流体云音乐");
+            String artist = o.optString("artist", "");
+            String album = o.optString("album", "");
+            String cover = o.optString("cover", "");
+            boolean playing = o.optBoolean("playing", false);
+            long position = o.optLong("position", 0L);
+            long duration = o.optLong("duration", 0L);
+            Prefs.metaEx(app, title, artist, album, cover, playing, position, duration);
+            PlayService.push(app);
+            Widget.updateAll(app);
+        } catch (Exception ignored) {}
     }
 
     /** 旧版三参歌词接口，保持兼容。 */

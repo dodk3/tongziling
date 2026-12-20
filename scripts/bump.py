@@ -51,10 +51,10 @@ def main():
     INDEX.write_text(html, encoding="utf-8")
 
     sw = SW.read_text(encoding="utf-8")
-    sw2, n = re.subn(r"liuti-v\d+-\d+", "liuti-v7-%d" % new_v, sw, count=1)
+    sw2, n = re.subn(r"liuti-v\d+-\d+", "liuti-v11-%d" % new_v, sw, count=1)
     if n:
         SW.write_text(sw2, encoding="utf-8")
-        print("sw cache -> liuti-v7-%d" % new_v)
+        print("sw cache -> liuti-v11-%d" % new_v)
     else:
         print("警告：未匹配到 SW CACHE 名，未改 sw.js")
 

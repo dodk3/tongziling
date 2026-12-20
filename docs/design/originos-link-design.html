@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流体云音乐 · OriginOS 联动设计</title>
+<style>
+*{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+:root{
+  --ink:#f4f6fb; --dim:rgba(236,240,250,.58); --faint:rgba(236,240,250,.34);
+  --line:rgba(255,255,255,.09); --accent:#9aa8ff; --gold:#e8c98a; --mint:#8de3cf;
+}
+html,body{margin:0;background:#06070c;color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+.board{position:relative;width:2300px;height:1200px;overflow:hidden;padding:52px 56px 42px;
+  background:
+    radial-gradient(1000px 560px at 10% -8%, rgba(104,98,190,.27), transparent 70%),
+    radial-gradient(1000px 640px at 90% -2%, rgba(80,132,172,.2), transparent 72%),
+    radial-gradient(1000px 720px at 52% 112%, rgba(186,145,86,.12), transparent 70%),
+    #070910;}
+.board:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.42;
+  background-image:radial-gradient(rgba(255,255,255,.11) .7px, transparent .8px);background-size:30px 30px}
+.hd{position:relative;display:flex;align-items:flex-end;gap:24px;margin-bottom:30px}
+.hd .kicker{font-size:15px;letter-spacing:.24em;color:var(--accent);font-weight:700}
+.hd h1{font-size:40px;line-height:1.08;margin:10px 0 0;font-weight:700;letter-spacing:-.01em}
+.hd p{margin:0 0 4px auto;color:var(--dim);font-size:15.5px;max-width:770px;line-height:1.6;text-align:right;white-space:nowrap}
+.cols{position:relative;display:flex;gap:26px;align-items:flex-start}
+.col{flex:1;min-width:0}
+.cap{display:flex;align-items:center;gap:10px;margin-bottom:15px;height:32px}
+.cap b{font-size:19px;font-weight:650;white-space:nowrap}
+.cap span{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:4px 9px;white-space:nowrap;background:rgba(255,255,255,.025)}
+.phone{position:relative;width:340px;height:748px;margin:0 auto;border-radius:42px;padding:7px;
+  background:linear-gradient(160deg,#34394b,#0b0d15 42%,#1b1e2b 100%);
+  box-shadow:0 34px 70px rgba(0,0,0,.62), inset 0 0 0 1px rgba(255,255,255,.12)}
+.phone:after{content:"";position:absolute;right:-3px;top:150px;width:3px;height:58px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,#2c3142,#12141d)}
+.screen{position:relative;width:100%;height:100%;border-radius:35px;overflow:hidden;background:#090b12;isolation:isolate}
+.wall{position:absolute;inset:0;z-index:0;background:url(assets/fuguang.jpg) center 62% / 150% auto no-repeat;filter:blur(30px) saturate(1.3) brightness(.75) contrast(1.06);transform:scale(1.18) rotate(-11deg)}
+.wall:after{content:"";position:absolute;inset:-20%;
+  background:radial-gradient(55% 42% at 52% 34%, rgba(255,246,218,.22), transparent 68%),
+             linear-gradient(180deg, rgba(5,7,12,.24), transparent 32%, transparent 58%, rgba(4,5,10,.68));}
+.status{position:absolute;z-index:9;top:14px;left:24px;right:22px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:650;color:#fff;letter-spacing:.02em}
+.status .r{display:flex;gap:6px;align-items:center;font-size:10.5px}
+.sig{display:flex;gap:2px;align-items:flex-end;height:10px}
+.sig i{display:block;width:2.5px;border-radius:1px;background:#fff}
+.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:10px}
+.bat{display:inline-block;width:20px;height:10px;border:1.3px solid #fff;border-radius:3px;padding:1.4px;position:relative}
+.bat:after{content:"";position:absolute;right:-3px;top:2.5px;width:1.5px;height:4px;border-radius:0 1px 1px 0;background:#fff;opacity:.8}
+.bat i{display:block;width:72%;height:100%;background:#fff;border-radius:1px}
+.punch{position:absolute;z-index:10;left:50%;top:13px;transform:translateX(-50%);width:12px;height:12px;border-radius:50%;background:#020308;box-shadow:inset 0 0 0 2px #0a0d16,0 0 0 1px rgba(255,255,255,.05)}
+.appico{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(145deg,#b7c1ff 0%,#7d8df2 48%,#5fd4c3 100%);box-shadow:0 3px 10px rgba(0,0,0,.25), inset 0 1px rgba(255,255,255,.4)}
+.appico svg{width:15px;height:15px;display:block}
+.art{overflow:hidden;flex:none;background:#d8c8ac}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.progress{height:3px;border-radius:9px;background:rgba(255,255,255,.2);position:relative}
+.progress i{position:absolute;left:0;top:0;bottom:0;width:24%;border-radius:9px;background:rgba(255,255,255,.92)}
+.progress u{position:absolute;left:24%;top:50%;width:8px;height:8px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 1px 6px rgba(0,0,0,.4)}
+.times{display:flex;justify-content:space-between;font-size:10px;margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.icon{width:20px;height:20px;fill:currentColor;display:block}
+.homebar{position:absolute;z-index:9;left:50%;bottom:7px;transform:translateX(-50%);width:104px;height:4px;border-radius:4px;background:rgba(255,255,255,.62)}
+
+/* ---------- 1. atomic island ---------- */
+.island{position:absolute;z-index:12;left:50%;top:10px;transform:translateX(-50%);height:30px;border-radius:18px;background:#020307;
+  display:flex;align-items:center;gap:8px;padding:0 9px 0 4px;box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.05)}
+.island .art{width:22px;height:22px;border-radius:7px}
+.island .wave{display:flex;align-items:center;gap:2px;height:14px}
+.island .wave i{display:block;width:2px;border-radius:2px;background:#fff}
+.island .wave i:nth-child(1){height:6px;opacity:.8}.island .wave i:nth-child(2){height:12px}.island .wave i:nth-child(3){height:8px;opacity:.9}.island .wave i:nth-child(4){height:11px;opacity:.75}
+.island-card{position:absolute;z-index:11;left:14px;right:14px;top:54px;border-radius:30px;padding:13px 13px 11px;
+  background:linear-gradient(155deg,rgba(38,36,37,.9),rgba(17,18,24,.94));
+  border:1px solid rgba(255,255,255,.13);
+  box-shadow:0 26px 55px rgba(0,0,0,.52), 0 0 70px rgba(232,198,132,.16), inset 0 1px rgba(255,255,255,.11);
+  backdrop-filter:blur(24px) saturate(1.2)}
+.island-card:before{content:"";position:absolute;inset:-1px;border-radius:30px;padding:1px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,235,198,.34),transparent 36%,transparent 68%,rgba(156,178,255,.22));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor}
+.ic-top{display:flex;align-items:center;gap:11px}
+.ic-top .art{width:58px;height:58px;border-radius:15px;box-shadow:0 10px 22px rgba(0,0,0,.38)}
+.ic-top .tt{min-width:0;flex:1}
+.ic-top .tt b{display:block;font-size:18px;font-weight:680;line-height:1.15;letter-spacing:.01em}
+.ic-top .tt span{display:block;font-size:12.5px;color:rgba(255,255,255,.6);margin-top:4px}
+.ic-top .eq{display:flex;gap:2px;align-items:flex-end;height:16px;padding-right:3px}
+.ic-top .eq i{display:block;width:2.5px;border-radius:2px;background:#f1dfbd}
+.ic-top .eq i:nth-child(1){height:6px}.ic-top .eq i:nth-child(2){height:14px}.ic-top .eq i:nth-child(3){height:9px}.ic-top .eq i:nth-child(4){height:12px}
+.island-card .progress{margin-top:14px;background:rgba(255,255,255,.17)}
+.island-card .times{color:rgba(255,255,255,.48);margin-top:6px}
+.island-card .controls{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:0 3px}
+.island-card .controls .side{width:30px;height:30px;display:grid;place-items:center;color:rgba(255,255,255,.78)}
+.island-card .controls .side svg{width:18px;height:18px;fill:currentColor}
+.island-card .controls .mid{display:flex;align-items:center;gap:30px}
+.island-card .controls .mid .icon{width:24px;height:24px;fill:#fff}
+.island-card .controls .mid .pause{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.96);display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.island-card .controls .mid .pause svg{width:16px;height:16px;fill:#10131d}
+.island-hint{position:absolute;z-index:5;left:0;right:0;top:334px;text-align:center;font-size:10.5px;color:rgba(255,255,255,.38);letter-spacing:.09em}
+.home-widget{position:absolute;z-index:4;left:22px;right:22px;top:372px;border-radius:26px;padding:15px;background:rgba(20,23,35,.32);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(15px)}
+.home-widget .hw-top{display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(255,255,255,.55)}
+.home-widget .hw-top .appico{width:18px;height:18px;border-radius:6px}
+.home-widget .hw-top .appico svg{width:12px;height:12px}
+.home-widget b{display:block;font-size:15px;margin-top:9px;font-weight:650}
+.home-widget span{display:block;font-size:11px;color:rgba(255,255,255,.48);margin-top:3px}
+.home-apps{position:absolute;z-index:3;left:22px;right:22px;bottom:38px;display:flex;justify-content:space-between}
+.home-apps .dock{display:flex;gap:12px;width:100%;justify-content:space-around;padding:10px 8px;border-radius:24px;background:rgba(20,23,34,.32);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px)}
+.dockapp{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:16px;font-weight:650;color:#fff}
+.dockapp:nth-child(1){background:linear-gradient(145deg,#9fb0ff,#6375e7)}
+.dockapp:nth-child(2){background:linear-gradient(145deg,#f1d4a1,#c39258)}
+.dockapp:nth-child(3){background:linear-gradient(145deg,#a4e7da,#4aa999)}
+
+/* ---------- 2. lock screen ---------- */
+.lock{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;padding:54px 16px 24px}
+.lock .lockicon{width:18px;height:18px;fill:rgba(255,255,255,.82);margin-bottom:10px}
+.lock .date{font-size:12.5px;color:rgba(255,255,255,.72);letter-spacing:.05em}
+.lock .clock{font-size:84px;font-weight:250;line-height:1.02;letter-spacing:-.035em;margin-top:1px;text-shadow:0 4px 24px rgba(0,0,0,.28)}
+.lock .weather{font-size:11px;color:rgba(255,255,255,.55);margin-top:5px;letter-spacing:.06em}
+.atomic-lock{width:100%;margin-top:auto;border-radius:27px;padding:12px 13px 10px;background:rgba(241,244,249,.78);border:1px solid rgba(255,255,255,.55);color:#151720;
+  box-shadow:0 20px 48px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.85);backdrop-filter:blur(22px) saturate(1.4)}
+.al-src{display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:650;color:rgba(20,23,34,.52);letter-spacing:.05em;margin:0 1px 8px}
+.al-src .appico{width:15px;height:15px;border-radius:5px;box-shadow:none}
+.al-src .appico svg{width:10px;height:10px}
+.al-src em{margin-left:auto;font-style:normal;font-weight:600;background:rgba(18,22,34,.07);border-radius:999px;padding:3px 7px}
+.al-main{display:flex;align-items:center;gap:12px}
+.al-main .art{width:60px;height:60px;border-radius:14px;box-shadow:0 7px 16px rgba(0,0,0,.18)}
+.al-main .tt{min-width:0;flex:1}
+.al-main .tt b{display:block;font-size:16px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-main .tt span{display:block;font-size:11px;color:rgba(18,22,34,.56);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-progress{margin-top:11px;height:3px;border-radius:9px;background:rgba(18,22,34,.15);position:relative}
+.al-progress i{position:absolute;left:0;top:0;bottom:0;width:24%;border-radius:9px;background:#171a24}
+.al-progress u{position:absolute;left:24%;top:50%;width:8px;height:8px;border-radius:50%;background:#171a24;transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(255,255,255,.8)}
+.al-times{display:flex;justify-content:space-between;font-size:9.5px;color:rgba(18,22,34,.52);margin-top:5px;font-variant-numeric:tabular-nums}
+.al-ctrl{display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding:0 1px}
+.al-ctrl .left{display:flex;align-items:center;gap:8px}
+.al-ctrl .appico{width:24px;height:24px;border-radius:8px;box-shadow:none}
+.al-ctrl .appico svg{width:16px;height:16px}
+.al-ctrl .mid{display:flex;align-items:center;gap:25px}
+.al-ctrl svg.icon{width:21px;height:21px;fill:#151821}
+.al-ctrl .heart{width:21px;height:21px;fill:none;stroke:#151821;stroke-width:1.7;opacity:.72}
+.lock-hint{font-size:10.5px;color:rgba(255,255,255,.42);margin-top:18px;letter-spacing:.08em}
+.lock-corners{position:absolute;left:22px;right:22px;bottom:22px;display:flex;justify-content:space-between;align-items:center;z-index:4}
+.lock-corners span{width:38px;height:38px;border-radius:50%;background:rgba(16,19,29,.46);border:1px solid rgba(255,255,255,.12);display:grid;place-items:center;backdrop-filter:blur(12px)}
+.lock-corners svg{width:17px;height:17px;fill:rgba(255,255,255,.8)}
+
+/* ---------- 3. control center ---------- */
+.cc-shade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(8,11,20,.54),rgba(8,10,17,.76));backdrop-filter:blur(26px) saturate(1.2)}
+.cc{position:absolute;inset:0;z-index:3;padding:52px 18px 26px;display:flex;flex-direction:column}
+.cc-title{display:flex;align-items:center;justify-content:space-between;margin:2px 3px 12px}
+.cc-title b{font-size:23px;font-weight:680;letter-spacing:-.01em}
+.cc-title span{font-size:11px;color:rgba(255,255,255,.5);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:5px 9px}
+.cc-toggles{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px}
+.tile{border-radius:20px;padding:11px;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(18px);min-height:72px}
+.tile.net{display:flex;flex-direction:column;justify-content:space-between}
+.tile.net b{font-size:12px;font-weight:650}.tile.net span{font-size:9.5px;color:rgba(255,255,255,.48)}
+.tile.ico{display:grid;place-items:center;min-height:72px;padding:0}
+.tile.ico .circle{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#eef1f8;color:#141823}
+.tile.ico .circle.blue{background:#7c91ff;color:#fff}
+.tile.ico .circle.dim{background:rgba(255,255,255,.12);color:rgba(255,255,255,.8)}
+.tile.ico svg{width:18px;height:18px;fill:currentColor}
+.cc-sec{display:flex;align-items:center;gap:8px;margin:17px 3px 9px}
+.cc-sec b{font-size:13px;font-weight:650}.cc-sec span{font-size:10.5px;color:rgba(255,255,255,.45)}
+.cc-sec em{margin-left:auto;font-style:normal;font-size:10.5px;color:rgba(197,207,255,.8);border:1px solid rgba(143,157,255,.25);background:rgba(143,157,255,.12);border-radius:999px;padding:4px 8px}
+.cc-media{border-radius:26px;padding:13px;background:linear-gradient(155deg,rgba(39,41,51,.86),rgba(17,19,28,.9));border:1px solid rgba(255,255,255,.13);box-shadow:0 18px 42px rgba(0,0,0,.35), inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(22px)}
+.cc-media .m-top{display:flex;align-items:center;gap:12px}
+.cc-media .m-top .art{width:64px;height:64px;border-radius:16px;box-shadow:0 10px 22px rgba(0,0,0,.4)}
+.cc-media .m-top .tt{min-width:0;flex:1}
+.cc-media .m-top .tt b{display:block;font-size:17px;font-weight:680;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-media .m-top .tt span{display:block;font-size:11.5px;color:rgba(255,255,255,.56);margin-top:4px}
+.cc-media .m-top .src{display:inline-flex;align-items:center;gap:5px;margin-top:7px;font-size:9.5px;color:rgba(255,255,255,.68);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:3px 7px}
+.cc-media .m-top .src .dot{width:5px;height:5px;border-radius:50%;background:#8de3cf}
+.cc-media .progress{margin-top:13px;background:rgba(255,255,255,.17)}
+.cc-media .times{color:rgba(255,255,255,.45)}
+.cc-media .controls{display:flex;align-items:center;justify-content:space-between;margin-top:7px;padding:0 4px}
+.cc-media .controls .side{width:30px;height:30px;display:grid;place-items:center;color:rgba(255,255,255,.78)}
+.cc-media .controls .side svg{width:18px;height:18px;fill:currentColor}
+.cc-media .controls .mid{display:flex;align-items:center;gap:28px}
+.cc-media .controls .mid .icon{width:23px;height:23px;fill:#fff}
+.cc-media .controls .mid .pause{width:42px;height:42px;border-radius:50%;background:#f6f7fb;display:grid;place-items:center}
+.cc-media .controls .mid .pause svg{width:16px;height:16px;fill:#11141e}
+.cc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}
+.cc-grid .g{height:57px;border-radius:18px;background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:9px;color:rgba(255,255,255,.56)}
+.cc-grid .g i{display:block;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.12)}
+.cc-grid .g:first-child i{background:#7c91ff}
+.cc-note{position:absolute;left:20px;right:20px;bottom:24px;border-radius:16px;padding:9px 11px;display:flex;align-items:center;gap:8px;background:rgba(11,14,23,.74);border:1px solid rgba(255,255,255,.1);font-size:10px;color:rgba(255,255,255,.58)}
+.cc-note b{color:rgba(255,255,255,.85);font-weight:600}
+.cc-note .plus{margin-left:auto;flex:none;width:20px;height:20px;border-radius:50%;background:rgba(143,157,255,.2);color:#cdd4ff;display:grid;place-items:center;font-size:14px;font-weight:500}
+
+/* ---------- 4. app settings ---------- */
+.setbg{position:absolute;inset:0;z-index:0;background:
+  radial-gradient(80% 36% at 15% 0%, rgba(117,128,214,.25), transparent 70%),
+  radial-gradient(70% 36% at 88% 18%, rgba(86,167,160,.13), transparent 70%),
+  linear-gradient(180deg,#101321,#090b12 58%,#06070c)}
+.set{position:absolute;inset:0;z-index:2;padding:52px 18px 24px;display:flex;flex-direction:column}
+.set-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.set-head .back{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);display:grid;place-items:center;color:rgba(255,255,255,.8);font-size:19px;line-height:1;padding-bottom:2px}
+.set-head b{font-size:24px;font-weight:700}
+.set-kicker{font-size:9.5px;letter-spacing:.2em;color:var(--accent);font-weight:700;margin:2px 2px 8px}
+.hero-link{border-radius:22px;padding:14px;background:linear-gradient(150deg,rgba(232,201,138,.19),rgba(121,134,204,.16) 54%,rgba(20,23,35,.6));border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px rgba(255,255,255,.08);position:relative;overflow:hidden}
+.hero-link:after{content:"";position:absolute;right:-28px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(232,201,138,.25),transparent 68%)}
+.hl-top{display:flex;align-items:center;gap:11px;position:relative;z-index:1}
+.hl-logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#d9c08f,#8c7b63 56%,#3e3a3d);display:grid;place-items:center;font-size:10px;font-weight:750;color:#fff7e7;box-shadow:0 8px 18px rgba(0,0,0,.28)}
+.hl-top b{display:block;font-size:15px;font-weight:680}
+.hl-top span{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:rgba(255,255,255,.58);margin-top:4px}
+.hl-top span i{display:block;width:6px;height:6px;border-radius:50%;background:#8de3cf;box-shadow:0 0 8px rgba(141,227,207,.6)}
+.hl-desc{font-size:10.5px;line-height:1.55;color:rgba(255,255,255,.5);margin:11px 1px 0;position:relative;z-index:1}
+.set-sec{font-size:10.5px;color:rgba(255,255,255,.38);margin:17px 2px 7px;letter-spacing:.05em}
+.rows{border-radius:20px;overflow:hidden;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.row{display:flex;align-items:center;gap:10px;padding:11px 12px}
+.row+.row{border-top:1px solid rgba(255,255,255,.055)}
+.row .ri{min-width:0;flex:1}
+.row .ri b{display:block;font-size:12.5px;font-weight:600}
+.row .ri span{display:block;font-size:10px;color:rgba(255,255,255,.45);margin-top:3px}
+.row .ok{font-size:10px;font-weight:650;color:#b7f4e3;background:rgba(92,200,176,.12);border:1px solid rgba(92,200,176,.22);border-radius:999px;padding:4px 8px;white-space:nowrap}
+.row .system{font-size:10px;color:rgba(255,255,255,.5);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:999px;padding:4px 8px;white-space:nowrap}
+.row .no{font-size:9.5px;color:rgba(255,255,255,.42);background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.16);border-radius:999px;padding:4px 7px;white-space:nowrap}
+.set-cta{margin-top:14px;border-radius:14px;padding:11px 12px;display:flex;align-items:center;gap:9px;background:linear-gradient(135deg,#e4e9ff,#aebaff);color:#111524;font-size:12.5px;font-weight:700;box-shadow:0 12px 26px rgba(0,0,0,.24)}
+.set-cta span{margin-left:auto;font-size:14px}
+.pathbox{margin-top:12px;border-radius:16px;padding:11px 12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.075)}
+.pathbox b{display:block;font-size:10px;color:rgba(255,255,255,.56);font-weight:600;margin-bottom:6px}
+.pathbox p{margin:0;font-size:9.5px;line-height:1.65;color:rgba(255,255,255,.42)}
+.set-fine{margin-top:auto;font-size:9.5px;line-height:1.55;color:rgba(255,255,255,.32);padding:0 2px}
+
+/* ---------- notes ---------- */
+.notes{margin-top:16px;display:flex;flex-direction:column;gap:9px;padding:0 8px}
+.note{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:rgba(240,243,252,.78)}
+.note i{flex:none;width:20px;height:20px;border-radius:50%;background:rgba(154,168,255,.16);border:1px solid rgba(154,168,255,.45);color:#c0c9ff;font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+.note b{color:#fff;font-weight:600}
+.note em{font-style:normal;color:#f0d9ad}
+.scope{position:relative;margin-top:22px;display:flex;align-items:stretch;gap:18px;padding:13px 18px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.scope .sitem{display:flex;align-items:center;gap:10px;font-size:12.5px;color:rgba(255,255,255,.66);line-height:1.4}
+.scope .sitem+.sitem{border-left:1px solid rgba(255,255,255,.09);padding-left:18px}
+.scope .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.scope .dot.g{background:#8de3cf;box-shadow:0 0 10px rgba(141,227,207,.5)}
+.scope .dot.a{background:#e8c98a;box-shadow:0 0 10px rgba(232,201,138,.45)}
+.scope b{color:#fff;font-weight:650;margin-right:3px}
+.footline{margin-top:13px;display:flex;justify-content:space-between;align-items:center;color:rgba(255,255,255,.36);font-size:12px;letter-spacing:.04em}
+.footline b{color:rgba(255,255,255,.62);font-weight:600}
+</style>
+</head>
+<body>
+<section class="board">
+  <div class="hd">
+    <div>
+      <div class="kicker">FLUID CLOUD MUSIC · ORIGINOS LINK DESIGN</div>
+      <h1>OriginOS 联动：原子岛 · 原子随身听 · 锁屏媒体卡</h1>
+    </div>
+    <p>走系统标准 Media Session，不填令牌、不加插件；卡片样式和位置由 OriginOS 决定。</p>
+  </div>
+
+  <div class="cols">
+    <!-- ① atomic island -->
+    <div class="col">
+      <div class="cap"><b>① 原子岛</b><span>胶囊态 + 展开态</span></div>
+      <div class="phone"><div class="screen">
+        <div class="wall" style="filter:blur(34px) saturate(1.32) brightness(.82) contrast(1.06)"></div>
+        <div class="punch" style="opacity:0"></div>
+        <div class="island">
+          <div class="art"><img src="assets/fuguang.jpg" alt=""></div>
+          <div class="wave"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="status" style="left:22px;right:22px"><span>08:16</span><span class="r"><span class="sig"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="bat"><i></i></span></span></div>
+
+        <div class="island-card">
+          <div class="ic-top">
+            <div class="art"><img src="assets/fuguang.jpg" alt=""></div>
+            <div class="tt"><b>浮光</b><span>周深 · 专辑《浮光》</span></div>
+            <span class="eq"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="progress"><i></i><u></u></div>
+          <div class="times"><span>01:06</span><span>04:34</span></div>
+          <div class="controls">
+            <span class="side"><svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 0.9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z"/></svg></span>
+            <div class="mid">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg>
+              <span class="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span>
+              <svg class="icon" viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg>
+            </div>
+            <span class="side"><span class="appico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M4 15c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/><path d="M5 9c1.6-3 3.4-3 5 0s3.4 3 5 0 3.4-3 5 0" opacity=".66"/></svg></span></span>
+          </div>
+        </div>
+
+        <div class="island-hint">轻触展开 · 上滑收起</div>
+
+        <div class="home-widget">
+          <div class="hw-top"><span class="appico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M4 15c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/><path d="M5 9c1.6-3 3.4-3 5 0s3.4 3 5 0 3.4-3 5 0" opacity=".66"/></svg></span>OriginOS 原子随身听</div>
+          <b>浮光</b><span>周深 · 正在播放</span>
+        </div>
+
+        <div class="home-apps">
+          <div class="dock">
+            <span class="dockapp">流</span><span class="dockapp">音</span><span class="dockapp">听</span><span class="dockapp">库</span>
+          </div>
+        </div>
+        <div class="homebar"></div>
+      </div></div>
+      <div class="notes">
+        <div class="note"><i>1</i><div><b>胶囊态</b>显示小封面 + 声波，不占桌面空间</div></div>
+        <div class="note"><i>2</i><div><b>展开态</b>显示封面、歌名、歌手、进度和播放控制</div></div>
+        <div class="note"><i>3</i><div>卡片氛围光随封面取色；切歌时封面和颜色一起切换</div></div>
+      </div>
+    </div>
+
+    <!-- ② lock screen -->
+    <div class="col">
+      <div class="cap"><b>② 锁屏</b><span>原子随身听卡片</span></div>
+      <div class="phone"><div class="screen">
+        <div class="wall" style="filter:blur(26px) saturate(1.34) brightness(.74) contrast(1.12)"></div>
+        <div class="punch"></div>
+        <div class="status"><span>08:16</span><span class="r"><span class="sig"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="bat"><i></i></span></span></div>
+        <div class="lock">
+          <svg class="lockicon" viewBox="0 0 24 24"><path d="M7 10V7.6C7 4.9 9.2 3 12 3s5 1.9 5 4.6V10h1.2v10H5.8V10H7zm2.2 0h5.6V7.6c0-1.6-1.2-2.8-2.8-2.8S9.2 6 9.2 7.6V10z"/></svg>
+          <div class="date">12月20日 星期日</div>
+          <div class="clock">08:16</div>
+          <div class="weather">多云 6°C · 舟山</div>
+
+          <div class="atomic-lock">
+            <div class="al-src"><span class="appico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M4 15c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/><path d="M5 9c1.6-3 3.4-3 5 0s3.4 3 5 0 3.4-3 5 0" opacity=".66"/></svg></span>流体云音乐<em>原子随身听</em></div>
+            <div class="al-main">
+              <div class="art"><img src="assets/fuguang.jpg" alt=""></div>
+              <div class="tt"><b>浮光</b><span>周深 · 浮光</span></div>
+            </div>
+            <div class="al-progress"><i></i><u></u></div>
+            <div class="al-times"><span>01:06</span><span>04:34</span></div>
+            <div class="al-ctrl">
+              <div class="left"><span class="appico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M4 15c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/><path d="M5 9c1.6-3 3.4-3 5 0s3.4 3 5 0 3.4-3 5 0" opacity=".66"/></svg></span></div>
+              <div class="mid">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg>
+                <svg class="icon" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+                <svg class="icon" viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg>
+              </div>
+              <svg class="heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <div class="lock-hint">上滑解锁</div>
+        </div>
+        <div class="lock-corners">
+          <span><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 8h6v2H9zm0 4h6v2H9zm0 4h4v2H9z"/></svg></span>
+          <span><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm8 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg></span>
+        </div>
+        <div class="homebar"></div>
+      </div></div>
+      <div class="notes">
+        <div class="note"><i>1</i><div>不打开 App，锁屏直接显示 <b>封面 / 歌名 / 歌手 / 进度</b></div></div>
+        <div class="note"><i>2</i><div>播放、暂停、上一首、下一首即时响应</div></div>
+        <div class="note"><i>3</i><div>通知中心只保留原子随身听卡片，<b>不重复出两张卡</b></div></div>
+      </div>
+    </div>
+
+    <!-- ③ control center -->
+    <div class="col">
+      <div class="cap"><b>③ 控制中心</b><span>原子随身听 · 音源管理</span></div>
+      <div class="phone"><div class="screen">
+        <div class="wall" style="filter:blur(38px) saturate(1.26) brightness(.7) contrast(1.08)"></div>
+        <div class="cc-shade"></div>
+        <div class="punch" style="opacity:0"></div>
+        <div class="status"><span>08:16</span><span class="r"><span class="sig"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="bat"><i></i></span></span></div>
+        <div class="cc">
+          <div class="cc-title"><b>控制中心</b><span>编辑</span></div>
+          <div class="cc-toggles">
+            <div class="tile net"><b>5G · Wi-Fi</b><span>已连接班级网络</span></div>
+            <div class="tile ico"><span class="circle blue"><svg viewBox="0 0 24 24"><path d="M12 3 4 9.5v11h5v-6h6v6h5v-11L12 3z"/></svg></span></div>
+            <div class="tile ico"><span class="circle dim"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg></span></div>
+          </div>
+
+          <div class="cc-sec"><b>原子随身听</b><span>当前音源</span><em>音源管理</em></div>
+          <div class="cc-media">
+            <div class="m-top">
+              <div class="art"><img src="assets/fuguang.jpg" alt=""></div>
+              <div class="tt">
+                <b>浮光</b><span>周深 · 专辑《浮光》</span>
+                <span class="src"><span class="dot"></span>流体云音乐</span>
+              </div>
+            </div>
+            <div class="progress"><i></i><u></u></div>
+            <div class="times"><span>01:06</span><span>04:34</span></div>
+            <div class="controls">
+              <span class="side"><span class="appico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M4 15c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/><path d="M5 9c1.6-3 3.4-3 5 0s3.4 3 5 0 3.4-3 5 0" opacity=".66"/></svg></span></span>
+              <div class="mid">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg>
+                <span class="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span>
+                <svg class="icon" viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg>
+              </div>
+              <span class="side"><svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 0.9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z"/></svg></span>
+            </div>
+          </div>
+          <div class="cc-grid">
+            <div class="g"><i></i>蓝牙</div><div class="g"><i></i>静音</div><div class="g"><i></i>热点</div><div class="g"><i></i>手电</div>
+            <div class="g"><i></i>定位</div><div class="g"><i></i>飞行</div><div class="g"><i></i>护眼</div><div class="g"><i></i>录屏</div>
+          </div>
+        </div>
+        <div class="cc-note"><span class="plus">＋</span><div><b>全部应用 → 流体云音乐</b>　在音源管理里勾选后显示</div></div>
+        <div class="homebar"></div>
+      </div></div>
+      <div class="notes">
+        <div class="note"><i>1</i><div>控制中心可把<b>流体云音乐</b>加入「音源应用管理」</div></div>
+        <div class="note"><i>2</i><div>原子随身听卡片显示封面、进度与播放控制</div></div>
+        <div class="note"><i>3</i><div>系统自动读取媒体会话，<b>不用额外填令牌或装插件</b></div></div>
+      </div>
+    </div>
+
+    <!-- ④ app settings -->
+    <div class="col">
+      <div class="cap"><b>④ App 内联动入口</b><span>设置 · 状态说明</span></div>
+      <div class="phone"><div class="screen">
+        <div class="setbg"></div>
+        <div class="punch"></div>
+        <div class="status"><span>08:16</span><span class="r"><span class="sig"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="bat"><i></i></span></span></div>
+        <div class="set">
+          <div class="set-head"><span class="back">‹</span><b>设置</b></div>
+          <div class="set-kicker">ORIGINOS 联动</div>
+          <div class="hero-link">
+            <div class="hl-top">
+              <div class="hl-logo">OS</div>
+              <div><b>系统媒体控制已开启</b><span><i></i>流体云音乐已接入原子随身听</span></div>
+            </div>
+            <div class="hl-desc">使用浏览器标准 Media Session，把歌曲信息同步给 OriginOS 系统控件。</div>
+          </div>
+
+          <div class="set-sec">系统显示位置</div>
+          <div class="rows">
+            <div class="row"><div class="ri"><b>锁屏 · 控制中心</b><span>显示封面、进度与播放按钮</span></div><span class="ok">已开启</span></div>
+            <div class="row"><div class="ri"><b>通知中心 · 原子岛</b><span>由系统媒体会话自动触发</span></div><span class="system">系统显示</span></div>
+            <div class="row"><div class="ri"><b>原子岛内滚动歌词</b><span>需 vivo 原生应用合作，网页版不支持</span></div><span class="no">暂不支持</span></div>
+          </div>
+
+          <div class="set-cta">去系统音源管理添加<span>›</span></div>
+          <div class="pathbox">
+            <b>添加路径</b>
+            <p>控制中心 → 长按音乐控件 → 右上角设置 → 更多设置 → 音源应用管理 → 全部应用 → 勾选「流体云音乐」</p>
+          </div>
+          <div class="set-fine">不读取系统私有接口，不上传账号数据。卡片外观、字号与排布由 OriginOS 决定，流体云只提供歌曲信息与播放控制。</div>
+        </div>
+        <div class="homebar"></div>
+      </div></div>
+      <div class="notes">
+        <div class="note"><i>1</i><div>设置里新增 <b>OriginOS 联动</b> 状态页，随时查看是否已接入</div></div>
+        <div class="note"><i>2</i><div>直接给出音源管理路径，首次播放后勾选一次即可</div></div>
+        <div class="note"><i>3</i><div>不伪造原子岛歌词，<b>能做什么 / 不能做什么写清楚</b></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scope">
+    <div class="sitem"><span class="dot g"></span><div><b>可落地</b>锁屏媒体卡 · 控制中心原子随身听 · 通知中心媒体卡 · 原子岛胶囊/展开卡（系统 Media Session）</div></div>
+    <div class="sitem"><span class="dot a"></span><div><b>系统限制</b>原子岛内滚动歌词、自定义卡片皮肤、状态栏歌词需 vivo 原生合作接口；网页端不做假效果</div></div>
+  </div>
+
+  <div class="footline">
+    <span><b>流体云音乐</b> · OriginOS 联动设计讨论稿</span>
+    <span>01 / 01 · OriginOS 联动</span>
+  </div>
+</section>
+</body>
+</html>

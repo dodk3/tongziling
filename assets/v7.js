@@ -96,7 +96,7 @@
   /* ---------------- 1b. 系统媒体控制 ---------------- */
   var MS = (function () {
     var ms = navigator.mediaSession;
-    if (!ms) return { init: function () {} };
+    if (!ms || (w.App && App.mediaSessionV2)) return { init: function () {} };
     function abs(u) { if (!u) return ''; if (/^https?:|^data:|^blob:/.test(u)) return u; try { return new URL(u, location.href).href; } catch (e) { return u; } }
     function setMeta(s) {
       if (!s || !w.MediaMetadata) return;

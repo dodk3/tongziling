@@ -315,426 +315,139 @@
 
   /* ================= 5. 队列 ================= */
   var QueueUI = {
-    sheet: null, dragIdx: -1,
+    sheet: null, _dragEl: null, _dragAt: 0,
     build: function () {
       if (this.sheet) return this.sheet;
       var s = el('div', 'sheet v6q');
       s.innerHTML = '<div class="mask" data-close></div><div class="panel v6p">'
         + '<div class="v6p-head"><div><b>播放队列</b><small id="v6qCount">0 首</small></div><button class="x" data-close>✕</button></div>'
-        + '<div class="v6-tools"><button id="v6qShuffle">随机播放</button><button id="v6qClear">清空</button></div>'
+        + '<div class="v6-tools"><button id="v6qShuffle">打乱待播</button><button id="v6qClear">清空待播</button></div>'
         + '<div class="v6p-body" id="v6qBody"></div></div>';
       d.body.appendChild(s);
       s.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-close')) s.classList.remove('on'); });
       s.querySelector('#v6qShuffle').onclick = function () {
-        var q = App.S.queue; if (q.length < 2) return;
-        var i = Math.floor(Math.random() * q.length); App.playAt(i); QueueUI.paint();
+        var q = App.S.queue, qi = App.S.qi;
+        if (qi < 0 || qi >= q.length - 1) return;
+        var up = q.splice(qi + 1);
+        for (var i = up.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = up[i]; up[i] = up[j]; up[j] = t; }
+        q.push.apply(q, up);
+        QueueUI.paint();
+        toast('已打乱待播');
       };
       s.querySelector('#v6qClear').onclick = function () {
-        App.audio.pause(); try { App.audio.removeAttribute('src'); } catch (e) {}
-        App.S.queue = []; App.S.qi = -1; QueueUI.paint(); QueueUI.count();
-        toast('队列已清空');
+        var q = App.S.queue, qi = App.S.qi;
+        if (qi < 0 || qi >= q.length - 1) return;
+        q.splice(qi + 1);
+        QueueUI.paint();
+        toast('已清空待播 · 保留当前播放');
       };
       this.sheet = s;
       return s;
     },
     count: function () {
+      var q = App.S.queue, qi = App.S.qi;
+      var hasCur = qi >= 0 && qi < q.length;
+      var up = hasCur ? q.length - qi - 1 : 0;
       var c = $('#v6qCount');
-      if (c) c.textContent = App.S.queue.length + ' 首';
+      if (c) c.textContent = q.length ? ('当前 1 · 待播 ' + up + ' 首') : '0 首';
       var b = $('#v6BtnQueue');
       if (b) b.classList.toggle('on', App.S.queue.length > 0);
+      var clr = $('#v6qClear'); if (clr) clr.disabled = up === 0;
+      var sh = $('#v6qShuffle'); if (sh) sh.disabled = up < 2;
     },
     open: function () { this.build().classList.add('on'); this.paint(); },
     paint: function () {
       var box = $('#v6qBody'); if (!box) return;
       var q = App.S.queue, qi = App.S.qi;
       if (!q.length) { box.innerHTML = '<div class="v6-empty">队列是空的<br>去歌单里点一首开始</div>'; this.count(); return; }
-      box.innerHTML = q.map(function (s, i) {
-        return '<div class="q-row' + (i === qi ? ' on' : '') + '" data-i="' + i + '">'
-          + '<span class="q-drag">⋮⋮</span>'
-          + '<span class="q-bar"></span>'
+      var hasCur = qi >= 0 && qi < q.length;
+      var html = '';
+      function rowHtml(s, i, opts) {
+        opts = opts || {};
+        return '<div class="q-row' + (opts.cls ? ' ' + opts.cls : '') + '" data-i="' + i + '"' + (opts.up != null ? ' data-up="' + opts.up + '"' : '') + (opts.now ? ' data-now="1"' : '') + '>'
+          + (opts.now ? '<span class="q-bar"></span>' : '<span class="q-drag">⋮⋮</span>')
           + '<img class="q-cov" loading="lazy" src="' + esc(s.cover || s.pic || '') + '" alt="">'
-          + '<div class="q-meta"><div class="q-name">' + esc(s.name || '未知') + '</div><div class="q-sub">' + esc(s.artist || s.singer || '') + '</div></div>'
+          + '<div class="q-meta"><div class="q-name">' + esc(s.name || '未知') + (opts.now ? ' <em class="q-nowtag">当前</em>' : '') + '</div><div class="q-sub">' + esc(s.artist || s.singer || '') + '</div></div>'
           + '<span class="q-dur">' + (s.dur ? mmss(s.dur) : '') + '</span>'
-          + '<button class="q-del" data-del="' + i + '">✕</button></div>';
-      }).join('');
+          + (opts.now ? '<span class="q-pin">固定</span>' : '<button class="q-del" data-del="' + i + '">✕</button>')
+          + '</div>';
+      }
+      if (hasCur) {
+        html += '<div class="q-sec">正在播放 <em>固定顶部</em></div>';
+        html += rowHtml(q[qi], qi, { now: true, cls: 'on q-now' });
+        html += '<div class="q-sec">待播 <em>' + (q.length - qi - 1) + ' 首</em></div>';
+        if (qi + 1 >= q.length) html += '<div class="v6-empty sm">没有待播歌曲了</div>';
+        else {
+          html += q.slice(qi + 1).map(function (s, k) { return rowHtml(s, qi + 1 + k, { up: k, cls: 'q-up' }); }).join('');
+        }
+      } else {
+        html += '<div class="q-sec">待播 <em>' + q.length + ' 首</em></div>';
+        html += q.map(function (s, k) { return rowHtml(s, k, { up: k, cls: 'q-up' }); }).join('');
+      }
+      box.innerHTML = html;
       this.count();
       this.bind(box);
     },
     bind: function (box) {
       if (box._b) return; box._b = 1;
       box.addEventListener('click', function (e) {
+        if (Date.now() - (QueueUI._dragAt || 0) < 320) return;
         var del = e.target.closest && e.target.closest('[data-del]');
         if (del) {
-          var i = +del.dataset.del;
-          App.S.queue.splice(i, 1);
-          if (App.S.qi > i) App.S.qi--;
-          else if (App.S.qi === i) { App.S.qi = Math.max(0, i - 1); if (App.S.queue.length) App.playAt(App.S.qi); }
+          var i = +del.dataset.del, q = App.S.queue, qi = App.S.qi;
+          if (i === qi) return;
+          q.splice(i, 1);
+          if (qi > i) App.S.qi--;
           QueueUI.paint(); return;
         }
         var row = e.target.closest && e.target.closest('.q-row');
-        if (row) { App.playAt(+row.dataset.i); QueueUI.paint(); }
-      });
-      /* 拖动排序 */
-      var dragEl = null;
-      box.addEventListener('pointerdown', function (e) {
-        var row = e.target.closest && e.target.closest('.q-row'); if (!row) return;
-        if (e.target.closest('[data-del]')) return;
-        dragEl = row; row.classList.add('dragging');
-        row.setPointerCapture && row.setPointerCapture(e.pointerId);
-      });
-      box.addEventListener('pointermove', function (e) {
-        if (!dragEl) return;
-        var rows = Array.prototype.slice.call(box.querySelectorAll('.q-row'));
-        var y = e.clientY;
-        rows.forEach(function (r) {
-          if (r === dragEl) return;
-          var b = r.getBoundingClientRect();
-          if (y > b.top && y < b.bottom) {
-            var from = +dragEl.dataset.i, to = +r.dataset.i;
-            if (from !== to) {
-              var mv = App.S.queue.splice(from, 1)[0];
-              App.S.queue.splice(to, 0, mv);
-              if (App.S.qi === from) App.S.qi = to;
-              else if (from < App.S.qi && to >= App.S.qi) App.S.qi--;
-              else if (from > App.S.qi && to <= App.S.qi) App.S.qi++;
-              QueueUI.paint();
-              dragEl = box.querySelector('.q-row[data-i="' + to + '"]');
-              if (dragEl) dragEl.classList.add('dragging');
-            }
-          }
-        });
-      });
-      var end = function () { if (dragEl) dragEl.classList.remove('dragging'); dragEl = null; };
-      box.addEventListener('pointerup', end);
-      box.addEventListener('pointercancel', end);
-    }
-  };
-
-  /* ================= 6. 下载 ================= */
-  var dl = { busy: false, id: '', pct: 0 };
-  function ensureDlBtn() {
-    var badges = $('#pBadges');
-    if (!badges || $('#v6DlBtn')) return;
-    var b = el('button', 'v6-dl', '离线');
-    b.id = 'v6DlBtn';
-    b.onclick = function () { dl.busy ? null : startDownload(); };
-    badges.appendChild(b);
-  }
-  function dlPaint() {
-    ensureDlBtn();
-    var b = $('#v6DlBtn'); if (!b) return;
-    var s = App.current(); if (!s) return;
-    Off.get(s.id).then(function (r) {
-      if (r) { b.classList.add('done'); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>已离线'; }
-      else if (dl.busy && dl.id === s.id) { b.classList.remove('done'); b.textContent = '下载 ' + dl.pct + '%'; }
-      else { b.classList.remove('done'); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v10l3.5-3.5L17 11l-5 5-5-5 1.5-1.5L12 13V3zM5 19h14v2H5z"/></svg>离线'; }
-    });
-  }
-  function startDownload() {
-    var s = App.current();
-    if (!s || dl.busy) return;
-    if (!App.S.trial) {
-      /* 试听态也能下，但只下试听片段不划算，提示 */
-    }
-    dl.busy = true; dl.id = s.id; dl.pct = 0; dlPaint();
-    var url = App.audio.currentSrc || App.audio.src;
-    var rec = { id: String(s.id), name: s.name || '', artist: s.artist || s.singer || '', cover: s.cover || s.pic || '', size: 0, ts: Date.now() };
-    fetch(url, { mode: 'cors' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      var total = +(r.headers.get('content-length') || 0);
-      var chunks = [], got = 0;
-      var reader = r.body.getReader();
-      var step = function () {
-        return reader.read().then(function (o) {
-          if (o.done) return;
-          chunks.push(o.value); got += o.value.length;
-          if (total) { dl.pct = Math.min(99, Math.round(got / total * 100)); dlPaint(); }
-          return step();
-        });
-      };
-      return step().then(function () {
-        var blob = new Blob(chunks, { type: r.headers.get('content-type') || 'audio/mpeg' });
-        rec.size = blob.size; rec.blob = blob;
-        return Off.put(rec);
-      });
-    }).then(function () {
-      dl.busy = false; dl.pct = 100; dlPaint();
-      toast('已存到离线缓存 · ' + (rec.size ? fmtSize(rec.size) : ''));
-    }).catch(function (e) {
-      dl.busy = false; dlPaint();
-      toast('下载失败：' + (e.message || '音源不给跨域'));
-    });
-  }
-
-  var DlUI = {
-    sheet: null,
-    build: function () {
-      if (this.sheet) return this.sheet;
-      var s = el('div', 'sheet v6dl');
-      s.innerHTML = '<div class="mask" data-close></div><div class="panel v6p">'
-        + '<div class="v6p-head"><div><b>离线缓存</b><small id="v6dlInfo">0 首 · 0M</small></div><button class="x" data-close>✕</button></div>'
-        + '<div class="v6-tools"><button id="v6dlPlay">全部加入队列</button><button class="danger" id="v6dlClear">清空</button></div>'
-        + '<div class="v6p-body" id="v6dlBody"></div></div>';
-      d.body.appendChild(s);
-      s.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-close')) s.classList.remove('on'); });
-      s.querySelector('#v6dlClear').onclick = function () {
-        Off.clear().then(function () { Off.memo = {}; DlUI.paint(); toast('离线缓存已清空'); });
-      };
-      s.querySelector('#v6dlPlay').onclick = function () {
-        Off.list().then(function (a) {
-          if (!a.length) return;
-          var list = a.map(function (x) { return { id: x.id, name: x.name, artist: x.artist, cover: x.cover }; });
-          App.playList(list, 0); s.classList.remove('on');
-        });
-      };
-      this.sheet = s;
-      return s;
-    },
-    open: function () { this.build().classList.add('on'); this.paint(); },
-    paint: function () {
-      var box = $('#v6dlBody'); if (!box) return;
-      Off.list().then(function (a) {
-        a.sort(function (x, y) { return y.ts - x.ts; });
-        var total = a.reduce(function (s, x) { return s + (x.size || 0); }, 0);
-        var info = $('#v6dlInfo'); if (info) info.textContent = a.length + ' 首 · ' + fmtSize(total);
-        if (!a.length) { box.innerHTML = '<div class="v6-empty">还没有离线歌曲<br>播放时点右上角「离线」即可缓存整首</div>'; return; }
-        box.innerHTML = a.map(function (x) {
-          return '<div class="dl-row" data-id="' + esc(x.id) + '">'
-            + '<img class="q-cov" src="' + esc(x.cover || '') + '" alt="">'
-            + '<div class="q-meta"><div class="q-name">' + esc(x.name) + '</div><div class="q-sub">' + esc(x.artist) + '</div></div>'
-            + '<span class="dl-size">' + fmtSize(x.size) + '</span>'
-            + '<button class="q-del" data-rm="' + esc(x.id) + '">✕</button></div>';
-        }).join('');
-        if (!box._b) {
-          box._b = 1;
-          box.addEventListener('click', function (e) {
-            var rm = e.target.closest && e.target.closest('[data-rm]');
-            if (rm) { Off.del(rm.dataset.rm).then(function () { DlUI.paint(); dlPaint(); }); return; }
-            var row = e.target.closest && e.target.closest('.dl-row');
-            if (row) {
-              App.playList([{ id: row.dataset.id }], 0);
-              DlUI.sheet.classList.remove('on');
-            }
-          });
+        if (row && !row.hasAttribute('data-now')) {
+          var idx = +row.dataset.i;
+          if (!isNaN(idx)) { App.playAt(idx); QueueUI.paint(); }
         }
       });
-    }
-  };
-
-  /* ================= 7. 歌词分享卡 ================= */
-  var Share = {
-    line: '', sheet: null, blob: null,
-    open: function (text) {
-      this.line = text || (App.audio.currentTime ? '' : '');
-      var s = this.sheet;
-      if (!s) {
-        s = el('div'); s.id = 'v6Share';
-        s.innerHTML = '<div class="v6s-wrap"><img id="v6Shot" alt=""><div class="v6s-btns">'
-          + '<button class="pry" id="v6sSave">保存图片</button><button class="gho" id="v6sShare">分享</button><button class="gho" id="v6sClose">关闭</button></div></div>';
-        d.body.appendChild(s);
-        s.addEventListener('click', function (e) { if (e.target === s) s.classList.remove('on'); });
-        s.querySelector('#v6sClose').onclick = function () { s.classList.remove('on'); };
-        s.querySelector('#v6sSave').onclick = function () { Share.save(); };
-        s.querySelector('#v6sShare').onclick = function () { Share.nativeShare(); };
-        this.sheet = s;
-      }
-      s.classList.add('on');
-      this.render().then(function (u) { $('#v6Shot').src = u; }).catch(function () { toast('生成失败'); });
-    },
-    render: function () {
-      var s = App.current() || {};
-      var W = 1080, H = 1920;
-      var cv = el('canvas'); cv.width = W; cv.height = H;
-      var c = cv.getContext('2d');
-      var cover = s.cover || s.pic || '';
-      var lines = wrapText(this.line || (s.name || ''), 15);
-
-      function bg() {
-        var g = c.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, '#1a2038'); g.addColorStop(.5, '#2a3160'); g.addColorStop(1, '#141a2e');
-        c.fillStyle = g; c.fillRect(0, 0, W, H);
-        var blobs = [[880, 260, 520, 'rgba(126,140,255,.55)'], [150, 1560, 460, 'rgba(120,225,255,.26)'], [540, 820, 560, 'rgba(190,150,255,.22)']];
-        blobs.forEach(function (b) {
-          var rg = c.createRadialGradient(b[0], b[1], 0, b[0], b[1], b[2]);
-          rg.addColorStop(0, b[3]); rg.addColorStop(1, 'rgba(0,0,0,0)');
-          c.fillStyle = rg; c.beginPath(); c.arc(b[0], b[1], b[2], 0, 7); c.fill();
-        });
-      }
-      function text() {
-        c.textAlign = 'left';
-        var fs = lines.length > 3 ? 54 : 64;
-        c.fillStyle = '#ffffff';
-        c.font = '600 ' + fs + 'px "PingFang SC","Noto Sans SC",system-ui,sans-serif';
-        var startY = 900 - (lines.length - 1) * fs * 0.62;
-        lines.forEach(function (l, i) { c.fillText(l, 96, startY + i * fs * 1.40); });
-        c.fillStyle = 'rgba(255,255,255,.62)';
-        c.font = '400 28px "PingFang SC","Noto Sans SC",system-ui,sans-serif';
-        c.fillText('— ' + (s.artist || s.singer || '未知歌手'), 96, startY + lines.length * fs * 1.40 + 6);
-        c.fillStyle = 'rgba(255,255,255,.34)';
-        c.font = '500 23px "PingFang SC",sans-serif';
-        c.fillText('流体云音乐', 96, 118);
-        c.textAlign = 'right';
-        c.fillText(new Date().toLocaleDateString('zh-CN'), W - 96, 118);
-        c.textAlign = 'left';
-        c.fillStyle = 'rgba(255,255,255,.28)';
-        c.font = '500 21px "PingFang SC",sans-serif';
-        c.fillText(String(s.name || '').slice(0, 30), 96, H - 104);
-        c.textAlign = 'right';
-        c.fillText('@桐梓林雨季', W - 96, H - 104);
-      }
-      bg(); text();
-      return new Promise(function (res) {
-        if (!cover) return res(toBlob(cv));
-        var img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function () {
-          try {
-            var box = 300, x = (W - box) / 2, y = 210;
-            c.save();
-            c.beginPath();
-            var r = 44;
-            c.moveTo(x + r, y); c.arcTo(x + box, y, x + box, y + box, r);
-            c.arcTo(x + box, y + box, x, y + box, r); c.arcTo(x, y + box, x, y, r);
-            c.arcTo(x, y, x + box, y, r); c.closePath();
-            c.clip();
-            c.drawImage(img, x, y, box, box);
-            c.restore();
-          } catch (e) {}
-          try { cv.toDataURL(); } catch (err) { bg(); text(); }
-          res(toBlob(cv));
-        };
-        img.onerror = function () { res(toBlob(cv)); };
-        img.src = cover;
-      });
-    },
-    save: function () { LSset(KEY, this.data); },
-    onSong: function (s) {
-      if (!s) return;
-      var D = this.load();
-      var id = String(s.id || s.name);
-      var rec = D.songs[id] || { n: 0, name: s.name || '', artist: s.artist || s.singer || '', cov: s.cover || s.pic || '' };
-      rec.n++; rec.name = s.name || rec.name; rec.artist = s.artist || s.singer || rec.artist;
-      if (!rec.cov) rec.cov = s.cover || s.pic || '';
-      D.songs[id] = rec;
-      var ar = (s.artist || s.singer || '').split(/[\/,&、]/)[0].trim();
-      if (ar) D.artists[ar] = (D.artists[ar] || 0) + 1;
-      var now = new Date(), h = now.getHours(), day = now.toISOString().slice(0, 10);
-      D.hours[h] = (D.hours[h] || 0) + 1;
-      D.days[day] = (D.days[day] || 0) + 1;
-      this.save();
-    },
-    addSec: function (sec) {
-      if (!(sec > 0)) return;
-      var D = this.load();
-      D.totalSec += sec;
-      this._p = (this._p || 0) + 1;
-      if (this._p % 6 === 0) this.save();
-    }
-  };
-  var lastT = 0;
-  App.on('song', function (s) { Stats.onSong(s); lastT = 0; dlPaint(); });
-  App.on('time', function (o) {
-    if (!o || !o.t) return;
-    var dt = o.t - lastT;
-    if (dt > 0 && dt < 3) Stats.addSec(dt);
-    lastT = o.t;
-  });
-  App.on('playing', function (p) { if (!p) { Stats.save(); } });
-
-  /* ================= 5. 队列 ================= */
-  var QueueUI = {
-    sheet: null, dragIdx: -1,
-    build: function () {
-      if (this.sheet) return this.sheet;
-      var s = el('div', 'sheet v6q');
-      s.innerHTML = '<div class="mask" data-close></div><div class="panel v6p">'
-        + '<div class="v6p-head"><div><b>播放队列</b><small id="v6qCount">0 首</small></div><button class="x" data-close>✕</button></div>'
-        + '<div class="v6-tools"><button id="v6qShuffle">随机播放</button><button id="v6qClear">清空</button></div>'
-        + '<div class="v6p-body" id="v6qBody"></div></div>';
-      d.body.appendChild(s);
-      s.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-close')) s.classList.remove('on'); });
-      s.querySelector('#v6qShuffle').onclick = function () {
-        var q = App.S.queue; if (q.length < 2) return;
-        var i = Math.floor(Math.random() * q.length); App.playAt(i); QueueUI.paint();
-      };
-      s.querySelector('#v6qClear').onclick = function () {
-        App.audio.pause(); try { App.audio.removeAttribute('src'); } catch (e) {}
-        App.S.queue = []; App.S.qi = -1; QueueUI.paint(); QueueUI.count();
-        toast('队列已清空');
-      };
-      this.sheet = s;
-      return s;
-    },
-    count: function () {
-      var c = $('#v6qCount');
-      if (c) c.textContent = App.S.queue.length + ' 首';
-      var b = $('#v6BtnQueue');
-      if (b) b.classList.toggle('on', App.S.queue.length > 0);
-    },
-    open: function () { this.build().classList.add('on'); this.paint(); },
-    paint: function () {
-      var box = $('#v6qBody'); if (!box) return;
-      var q = App.S.queue, qi = App.S.qi;
-      if (!q.length) { box.innerHTML = '<div class="v6-empty">队列是空的<br>去歌单里点一首开始</div>'; this.count(); return; }
-      box.innerHTML = q.map(function (s, i) {
-        return '<div class="q-row' + (i === qi ? ' on' : '') + '" data-i="' + i + '">'
-          + '<span class="q-drag">⋮⋮</span>'
-          + '<span class="q-bar"></span>'
-          + '<img class="q-cov" loading="lazy" src="' + esc(s.cover || s.pic || '') + '" alt="">'
-          + '<div class="q-meta"><div class="q-name">' + esc(s.name || '未知') + '</div><div class="q-sub">' + esc(s.artist || s.singer || '') + '</div></div>'
-          + '<span class="q-dur">' + (s.dur ? mmss(s.dur) : '') + '</span>'
-          + '<button class="q-del" data-del="' + i + '">✕</button></div>';
-      }).join('');
-      this.count();
-      this.bind(box);
-    },
-    bind: function (box) {
-      if (box._b) return; box._b = 1;
-      box.addEventListener('click', function (e) {
-        var del = e.target.closest && e.target.closest('[data-del]');
-        if (del) {
-          var i = +del.dataset.del;
-          App.S.queue.splice(i, 1);
-          if (App.S.qi > i) App.S.qi--;
-          else if (App.S.qi === i) { App.S.qi = Math.max(0, i - 1); if (App.S.queue.length) App.playAt(App.S.qi); }
-          QueueUI.paint(); return;
-        }
-        var row = e.target.closest && e.target.closest('.q-row');
-        if (row) { App.playAt(+row.dataset.i); QueueUI.paint(); }
-      });
-      /* 拖动排序 */
-      var dragEl = null;
+      /* 拖动排序：只在待播行，按住左侧 ⋮⋮ 才能开始，当前播放行固定不动 */
       box.addEventListener('pointerdown', function (e) {
-        var row = e.target.closest && e.target.closest('.q-row'); if (!row) return;
-        if (e.target.closest('[data-del]')) return;
-        dragEl = row; row.classList.add('dragging');
-        row.setPointerCapture && row.setPointerCapture(e.pointerId);
+        var handle = e.target.closest && e.target.closest('.q-drag'); if (!handle) return;
+        var row = handle.closest('.q-row.q-up'); if (!row) return;
+        QueueUI._dragEl = row;
+        row.classList.add('dragging');
+        try { row.setPointerCapture(e.pointerId); } catch (er) {}
+        e.preventDefault();
       });
       box.addEventListener('pointermove', function (e) {
-        if (!dragEl) return;
-        var rows = Array.prototype.slice.call(box.querySelectorAll('.q-row'));
-        var y = e.clientY;
-        rows.forEach(function (r) {
-          if (r === dragEl) return;
+        var dragEl = QueueUI._dragEl; if (!dragEl) return;
+        var q = App.S.queue, base = App.S.qi + 1;
+        var rows = Array.prototype.slice.call(box.querySelectorAll('.q-row.q-up'));
+        for (var k = 0; k < rows.length; k++) {
+          var r = rows[k]; if (r === dragEl) continue;
           var b = r.getBoundingClientRect();
-          if (y > b.top && y < b.bottom) {
-            var from = +dragEl.dataset.i, to = +r.dataset.i;
-            if (from !== to) {
-              var mv = App.S.queue.splice(from, 1)[0];
-              App.S.queue.splice(to, 0, mv);
-              if (App.S.qi === from) App.S.qi = to;
-              else if (from < App.S.qi && to >= App.S.qi) App.S.qi--;
-              else if (from > App.S.qi && to <= App.S.qi) App.S.qi++;
-              QueueUI.paint();
-              dragEl = box.querySelector('.q-row[data-i="' + to + '"]');
-              if (dragEl) dragEl.classList.add('dragging');
-            }
+          if (e.clientY > b.top && e.clientY < b.bottom) {
+            var from = Number(dragEl.dataset.up), to = Number(r.dataset.up);
+            if (from === to || isNaN(from) || isNaN(to)) continue;
+            var ai = base + from, bi = base + to;
+            if (ai < 0 || bi < 0 || ai >= q.length || bi >= q.length) continue;
+            var mv = q.splice(ai, 1)[0];
+            q.splice(bi, 0, mv);
+            if (to > from) box.insertBefore(dragEl, r.nextSibling);
+            else box.insertBefore(dragEl, r);
+            Array.prototype.forEach.call(box.querySelectorAll('.q-row.q-up'), function (rr, idx) {
+              rr.dataset.up = idx; rr.dataset.i = base + idx;
+              var db = rr.querySelector('[data-del]'); if (db) db.dataset.del = base + idx;
+            });
+            break;
           }
-        });
+        }
       });
-      var end = function () { if (dragEl) dragEl.classList.remove('dragging'); dragEl = null; };
+      var end = function () {
+        var de = QueueUI._dragEl; if (!de) return;
+        de.classList.remove('dragging');
+        QueueUI._dragEl = null;
+        QueueUI._dragAt = Date.now();
+      };
       box.addEventListener('pointerup', end);
       box.addEventListener('pointercancel', end);
+      box.addEventListener('pointerleave', function (e) { if (QueueUI._dragEl && e.buttons === 0) end(); });
     }
   };
 
@@ -1088,11 +801,15 @@
     q.id = 'v6BtnQueue'; q.title = '播放队列'; q.setAttribute('aria-label', '播放队列');
     var v = el('button', 'v6-btn', '<svg viewBox="0 0 24 24"><path d="M4 14h2v6H4zm4-5h2v11H8zm4 3h2v8h-2zm4-8h2v16h-2zm4 5h2v11h-2z"/></svg>');
     v.id = 'v6BtnVis'; v.title = '频谱可视化'; v.setAttribute('aria-label', '频谱');
+    var fav = el('button', 'v6-btn', '<svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 .9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z"/></svg>');
+    fav.id = 'btnFavTop'; fav.title = '收藏这首歌'; fav.setAttribute('aria-label', '收藏这首歌');
     var cl = $('#pClose');
-    if (cl) { top.insertBefore(q, cl); top.insertBefore(v, cl); }
-    else { top.appendChild(q); top.appendChild(v); }
+    if (cl) { top.insertBefore(fav, cl); top.insertBefore(q, cl); top.insertBefore(v, cl); }
+    else { top.appendChild(fav); top.appendChild(q); top.appendChild(v); }
+    fav.onclick = function () { if (window.LiutiUI) LiutiUI.toggleFav(); };
     q.onclick = function () { QueueUI.open(); };
     v.onclick = function () { Vis.on ? Vis.disable() : Vis.enable(); };
+    if (window.LiutiUI) LiutiUI.paintFav();
   }
 
   function injectDownloadBtn() {
@@ -1126,26 +843,42 @@
     });
   }
 
-  /* 长按歌词生成分享卡 */
+  /* 长按歌词复制当前行（经典歌词 / AMLL 都可用），不再弹分享卡 */
   function bindLongPress() {
-    var box = $('#lyrBox'); if (!box) return;
-    var timer = 0, lineText = '';
+    var box = $('#lyrBox'); if (!box || box.dataset.lp) return;
+    box.dataset.lp = '1';
+    var timer = 0, targetText = '', fired = false;
+    function clearTimer() { if (timer) { clearTimeout(timer); timer = 0; } }
     box.addEventListener('pointerdown', function (e) {
+      if (e.button && e.button !== 0) return;
+      fired = false;
       var line = e.target.closest && e.target.closest('.lrc-line');
-      if (!line) return;
-      lineText = (line.querySelector('.content-text') || {}).textContent || line.textContent || '';
-      timer = setTimeout(function () { if (lineText) Share.open(lineText); }, 520);
+      targetText = line ? String((line.querySelector('.content-text') || line).textContent || '').trim() : '';
+      clearTimer();
+      timer = setTimeout(function () {
+        fired = true;
+        window.__lyrLongPressAt = Date.now();
+        var txt = targetText || (window.LiutiLyric && LiutiLyric.currentLine ? LiutiLyric.currentLine() : '');
+        if (!txt) return;
+        var p = window.LiutiLyric && LiutiLyric.copyText ? LiutiLyric.copyText(txt) : Promise.reject(new Error('copy unavailable'));
+        p.then(function () { toast('已复制歌词'); }).catch(function () { toast('复制失败，请手动复制'); });
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (er) {}
+      }, 520);
     });
-    ['pointerup', 'pointermove', 'pointercancel', 'pointerleave'].forEach(function (ev) {
-      box.addEventListener(ev, function () { clearTimeout(timer); });
+    ['pointermove', 'pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+      box.addEventListener(ev, function () {
+        if (!fired) clearTimer();
+        if (ev === 'pointerup' || ev === 'pointercancel') setTimeout(function () { fired = false; }, 60);
+      });
     });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
 
   var meObs = new MutationObserver(function () { injectMeRows(); });
   /* 顶栏统一顺序：队列 → 频谱 → 音效 → 蓝牙 → 收起 */
   function layoutTop() {
     var top = $('.p-top'); if (!top) return;
-    ['v6BtnQueue', 'v6BtnVis', 'btnFx', 'btChip', 'pClose'].forEach(function (id) {
+    ['btnFavTop', 'v6BtnQueue', 'v6BtnVis', 'btnFx', 'btChip', 'pClose'].forEach(function (id) {
       var e = document.getElementById(id);
       if (e) top.appendChild(e);
     });
@@ -1176,7 +909,11 @@
     setTimeout(function(){ segDock(); layoutTop(); }, 600);
     setTimeout(function(){ segDock(); layoutTop(); }, 2000);
     setTimeout(layoutTop, 2000);
-    App.on('song', function () { setTimeout(layoutTop, 40); });
+    App.on('song', function () {
+      setTimeout(layoutTop, 40);
+      if (window.LiutiUI) LiutiUI.paintFav();
+      if (QueueUI.sheet && QueueUI.sheet.classList.contains('on')) setTimeout(function () { QueueUI.paint(); }, 0);
+    });
     var badges = $('#pBadges');
     if (badges) new MutationObserver(function () { ensureDlBtn(); }).observe(badges, { childList: true });
     App.on('song', function () { setTimeout(ensureDlBtn, 0); setTimeout(dlPaint, 60); });

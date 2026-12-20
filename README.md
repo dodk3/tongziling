@@ -1,9 +1,9 @@
 # 流体云音乐 Liuti Cloud Music
 
-一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和分层入场动效。
+一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和流体丝绸开机动画；V11.5 同时提供网页版与 Android V8（APK）。
 
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f?style=for-the-badge)](https://dodk3.github.io/tongziling/)
-[![版本](https://img.shields.io/badge/version-11.4.6-6d7cff?style=for-the-badge)]()
+[![版本](https://img.shields.io/badge/version-11.5.0-6d7cff?style=for-the-badge)]()
 [![PWA](https://img.shields.io/badge/PWA-可安装-7c5cff?style=for-the-badge)]()
 
 > 项目仅用于前端交互、音频可视化和 Web 技术学习。仓库不存储、不上传任何受版权保护的音频文件；音乐接口与播放内容均来自第三方服务，版权归原平台和权利人所有。
@@ -23,6 +23,21 @@
 - **邮箱账号体系**：QQ/邮箱验证码、密码登录、验证码登录、实时密码强度提示。
 - **分层入场**：播放器打开时顶部、封面、歌词与控制区分层滑入淡入，尊重系统“减少动态效果”。
 - **PWA 离线外壳**：静态资源缓存、可添加到主屏幕，适配手机安全区。
+
+## V11.5 更新亮点
+
+- **锁屏 / 通知栏控制**：网页版补齐 Media Session（播放、暂停、上一首、下一首、拖动进度、实时进度同步），Android 版接入系统媒体卡片。
+- **歌词体验**：歌词页头部新增「译 / 音」快捷开关；长按任意歌词复制当前行；长间奏自动留白并显示 AMLL 呼吸点。
+- **歌单与收藏**：搜索历史支持单条删除；播放页顶栏新增收藏 ♥；「歌单 → 本机歌单」提供完整的「我的收藏」歌单并支持拖动排序；支持粘贴网易云 / QQ 音乐歌单链接导入本机。
+- **队列升级**：当前播放固定在顶部；待播列表可拖动排序、可单删；「清空待播」只清待播并保留当前播放；支持打乱待播。
+- **全安卓系统媒体联动（仅 APK）**：通过标准 Android MediaSession + MediaStyle 交给系统媒体入口展示，覆盖 vivo、华为、荣耀、小米、OPPO、三星及原生 Android 的媒体卡片 / 胶囊 / 控制中心。网页端不做这一层。
+- **开机动画重做**：V11.5 改为墨色底 + 流体丝绸光带 + 极简品牌字标；APK 原生启动图同步更换为流体光环。
+
+### Android APK V8
+
+- 下载：[liutiyun-v8.apk](https://dodk3.github.io/tongziling/download/liutiyun-v8.apk)
+- 覆盖安装：沿用原签名证书（SHA-256 `a05b2b27…d2098e`），可直接覆盖 V7.x；首次启动请允许通知权限，锁屏 / 控制中心媒体卡由系统接管。
+- 边界说明：iPhone 无法安装 APK，只能通过 Safari 网页版使用系统「正在播放」；纯血 HarmonyOS NEXT 不能直接安装 APK；原子岛 / 流体云内的滚动歌词与自定义皮肤属于厂商私有接口，APK 不做假注入。
 
 ## 快速预览
 
@@ -46,6 +61,9 @@ index.html               # 主入口
 assets/app-core.js       # 数据层、账号 API、播放器状态与工具函数
 assets/app-ui.js         # 页面渲染、事件和交互
 assets/v11-*.css/js      # V11 播放器、歌词、浏览页和视频动效
+assets/v115.css          # V11.5 歌词快捷开关 / 本机歌单 / 队列样式
+apk-v7/                  # Android V8 APK 源码与构建脚本
+download/liutiyun-v8.apk # Android V8 安装包
 assets/amll-bridge.*     # AMLL 歌词数据适配与样式覆盖
 assets/vendor/amll-*     # AMLL Core 浏览器打包产物及许可证
 assets/v12-cinema.*      # V11.2 播放器入场动效

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流体云音乐 · APK V8 全安卓系统联动设计</title>
+<style>
+*{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+:root{--ink:#f4f6fb;--dim:rgba(238,242,252,.6);--faint:rgba(238,242,252,.36);--line:rgba(255,255,255,.09);--acc:#9aa8ff}
+html,body{margin:0;background:#06070c;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+.board{position:relative;width:2600px;height:1320px;overflow:hidden;padding:50px 56px 38px;
+  background:
+    radial-gradient(1100px 620px at 8% -8%,rgba(103,97,198,.27),transparent 70%),
+    radial-gradient(1100px 640px at 92% -6%,rgba(66,128,168,.2),transparent 72%),
+    radial-gradient(1100px 700px at 52% 114%,rgba(190,145,84,.11),transparent 70%),
+    #070910}
+.board:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.42;
+  background-image:radial-gradient(rgba(255,255,255,.11) .7px,transparent .8px);background-size:30px 30px}
+.hd{position:relative;display:flex;align-items:flex-end;gap:24px;margin-bottom:22px}
+.kicker{font-size:15px;letter-spacing:.23em;color:var(--acc);font-weight:700}
+h1{font-size:41px;line-height:1.08;margin:10px 0 0;font-weight:720;letter-spacing:-.015em}
+.hd p{margin:0 0 4px auto;max-width:800px;text-align:right;font-size:16px;line-height:1.55;color:var(--dim);white-space:nowrap}
+.flow{position:relative;display:flex;align-items:center;gap:12px;padding:13px 16px;margin-bottom:20px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.085)}
+.flow .flabel{font-size:11px;letter-spacing:.14em;color:var(--acc);font-weight:700;flex:none;margin-right:4px}
+.fnode{height:36px;padding:0 14px;border-radius:11px;display:flex;align-items:center;gap:7px;font-size:13px;color:rgba(255,255,255,.84);background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.085);white-space:nowrap}
+.fnode b{font-weight:650;color:#fff}.fnode i{width:6px;height:6px;border-radius:50%;background:#8de3cf;flex:none}
+.farrow{color:rgba(255,255,255,.28);font-size:16px}
+.ftags{margin-left:auto;display:flex;gap:7px;flex:none}
+.ftags span{font-size:11px;color:rgba(224,229,255,.72);padding:5px 9px;border-radius:999px;background:rgba(144,158,255,.11);border:1px solid rgba(144,158,255,.22);white-space:nowrap}
+
+.grid{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.brand{position:relative;height:440px;border-radius:25px;padding:16px 17px 14px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(25,29,44,.92),rgba(11,13,21,.95));
+  border:1px solid rgba(255,255,255,.09);box-shadow:0 22px 46px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.055)}
+.brand:before{content:"";position:absolute;right:-80px;top:-100px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,var(--glow,transparent),transparent 68%);opacity:.5;pointer-events:none}
+.bh{position:relative;display:flex;align-items:center;gap:10px;margin-bottom:11px;height:38px}
+.bmark{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;font-weight:800;color:#0b0d15;background:var(--mark,#c8c8d0);flex:none;box-shadow:0 6px 14px rgba(0,0,0,.25)}
+.bh .bt{min-width:0;flex:1}
+.bh .bt b{display:block;font-size:17px;font-weight:700;line-height:1.15;letter-spacing:.01em}
+.bh .bt span{display:block;font-size:10.5px;color:rgba(255,255,255,.46);margin-top:3px}
+.btags{display:flex;gap:5px;flex:none;flex-wrap:wrap;justify-content:flex-end;max-width:300px}
+.btags span{font-size:10px;padding:4px 7px;border-radius:999px;color:rgba(255,255,255,.66);background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);white-space:nowrap}
+.bfoot{position:relative;margin-top:10px;font-size:11.5px;line-height:1.45;color:rgba(255,255,255,.46);height:32px;overflow:hidden}
+.bfoot b{color:rgba(255,255,255,.76);font-weight:600}
+
+/* stage */
+.stage{position:relative;height:304px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.08);isolation:isolate;background:#101321}
+.stage:before{content:"";position:absolute;inset:-25%;z-index:-2;background:url(assets/fuguang.jpg) center 60% / 145% auto no-repeat;filter:blur(26px) saturate(1.25) brightness(.68) contrast(1.06);transform:rotate(-10deg) scale(1.18)}
+.stage:after{content:"";position:absolute;inset:0;z-index:-1;background:var(--wash,linear-gradient(180deg,rgba(8,10,18,.3),rgba(7,9,15,.66)))}
+.cover{background:#dccdb3;overflow:hidden;flex:none}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* generic cards */
+.gcard{position:relative;border-radius:22px;padding:11px 12px;background:linear-gradient(155deg,rgba(41,41,48,.9),rgba(17,18,24,.94));border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 34px rgba(0,0,0,.44),inset 0 1px rgba(255,255,255,.1);backdrop-filter:blur(18px)}
+.gtop{display:flex;align-items:center;gap:11px}
+.gtop .cover{width:54px;height:54px;border-radius:14px;box-shadow:0 8px 16px rgba(0,0,0,.35)}
+.gmeta{min-width:0;flex:1}
+.gmeta b{display:block;font-size:15px;line-height:1.15;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gmeta span{display:block;font-size:10px;color:rgba(255,255,255,.5);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gprog{height:3px;border-radius:9px;background:rgba(255,255,255,.18);position:relative;margin-top:11px}
+.gprog i{position:absolute;left:0;top:0;bottom:0;width:24%;border-radius:9px;background:currentColor}
+.gprog u{position:absolute;left:24%;top:50%;width:7px;height:7px;border-radius:50%;background:currentColor;transform:translate(-50%,-50%)}
+.gtimes{display:flex;justify-content:space-between;font-size:8.5px;color:rgba(255,255,255,.4);margin-top:4px;font-variant-numeric:tabular-nums}
+.gctrl{display:flex;align-items:center;justify-content:space-between;margin-top:4px;padding:0 3px}
+.gctrl .c{width:30px;height:30px;display:grid;place-items:center;color:currentColor}
+.gctrl .c svg{width:18px;height:18px;fill:currentColor}
+.gctrl .mid{display:flex;align-items:center;gap:20px}
+.gctrl .mid svg{width:19px;height:19px;fill:currentColor}
+.gctrl .pause{width:34px;height:34px;border-radius:50%;background:currentColor;display:grid;place-items:center;flex:none}
+.gctrl .pause svg{width:14px;height:14px;fill:var(--btnInk,#11141d)}
+
+/* 1 vivo */
+.stage.vivo{--wash:linear-gradient(180deg,rgba(15,13,12,.2),rgba(8,9,14,.56));padding:12px 16px}
+.vivo-is{width:96px;height:24px;border-radius:15px;background:#020307;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.vivo-is .cover{width:17px;height:17px;border-radius:6px}
+.vivo-wave{display:flex;align-items:center;gap:1.5px;height:11px}
+.vivo-wave i{width:1.7px;border-radius:2px;background:#fff}
+.vivo-wave i:nth-child(1){height:4px}.vivo-wave i:nth-child(2){height:10px}.vivo-wave i:nth-child(3){height:6px}.vivo-wave i:nth-child(4){height:9px}
+.vivo-card{width:94%;margin:0 auto;--btnglow:rgba(232,198,132,.14)}
+.vivo-card{border-radius:24px;padding:10px 11px 9px;background:linear-gradient(155deg,rgba(44,40,38,.9),rgba(16,17,22,.95));border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 30px rgba(0,0,0,.48),0 0 44px rgba(232,198,132,.14)}
+.vivo-card .gtop .cover{width:48px;height:48px;border-radius:12px}
+.vivo-card .gmeta b{font-size:14px}.vivo-card .gctrl .pause{width:31px;height:31px}
+.vivo-card .gprog{margin-top:9px}.vivo-card .gmeta span{font-size:9px}
+
+/* 2 huawei */
+.stage.hw{--wash:linear-gradient(155deg,rgba(112,167,228,.47),rgba(56,86,140,.43) 45%,rgba(19,27,47,.74));display:flex;align-items:center;justify-content:center;padding:16px}
+.hw-clock{position:absolute;top:16px;left:0;right:0;text-align:center;color:#fff}
+.hw-clock b{display:block;font-size:39px;line-height:1;font-weight:260;letter-spacing:-.03em}
+.hw-clock span{display:block;font-size:9px;opacity:.65;margin-top:4px}
+.hw-card{position:absolute;left:20px;right:20px;bottom:17px;border-radius:21px;padding:11px 12px 9px;background:rgba(242,246,252,.78);color:#11151f;border:1px solid rgba(255,255,255,.65);box-shadow:0 16px 34px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.8);backdrop-filter:blur(22px)}
+.hw-card .gtop .cover{width:52px;height:52px;border-radius:12px}
+.hw-card .gmeta b{font-size:14px}.hw-card .gmeta span{color:rgba(16,21,32,.55);font-size:9.5px}
+.hw-card .gprog{background:rgba(16,21,32,.16);color:#131826;margin-top:9px}
+.hw-card .gtimes{color:rgba(16,21,32,.5);font-size:8px}
+.hw-card .gctrl{color:#131826;margin-top:2px}
+.hw-card .gctrl .pause{width:31px;height:31px;--btnInk:#fff}
+
+/* 3 honor */
+.stage.honor{--wash:linear-gradient(160deg,rgba(54,150,144,.38),rgba(33,67,95,.47) 48%,rgba(12,22,37,.76));padding:14px 18px}
+.honor-cap{width:132px;height:27px;border-radius:16px;background:rgba(8,10,16,.84);margin:0 auto 14px;display:flex;align-items:center;gap:7px;padding:0 9px 0 4px;box-shadow:0 5px 15px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.09)}
+.honor-cap .cover{width:20px;height:20px;border-radius:7px}
+.honor-cap .txt{font-size:9px;color:#fff;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.honor-wave{display:flex;gap:1.5px;align-items:center;height:11px}
+.honor-wave i{width:1.8px;border-radius:2px;background:#b8f8e2}
+.honor-wave i:nth-child(1){height:4px}.honor-wave i:nth-child(2){height:10px}.honor-wave i:nth-child(3){height:6px}.honor-wave i:nth-child(4){height:8px}
+.honor-card{width:95%;margin:0 auto;border-radius:25px;padding:12px;background:rgba(248,252,253,.8);color:#101a1d;border:1px solid rgba(255,255,255,.65);box-shadow:0 18px 36px rgba(0,0,0,.28);backdrop-filter:blur(20px)}
+.honor-card .gtop .cover{width:56px;height:56px;border-radius:15px}
+.honor-card .gmeta b{font-size:15px}.honor-card .gmeta span{color:rgba(14,25,28,.55)}
+.honor-card .gprog{background:rgba(15,28,30,.15);color:#112225;margin-top:11px}
+.honor-card .gtimes{color:rgba(15,28,30,.5)}
+.honor-card .gctrl{color:#112225;margin-top:1px}
+.honor-card .gctrl .pause{width:34px;height:34px;--btnInk:#fff}
+
+/* 4 xiaomi */
+.stage.mi{--wash:linear-gradient(155deg,rgba(94,80,67,.36),rgba(29,36,53,.5) 50%,rgba(11,13,20,.8));padding:14px 18px}
+.mi-top{display:flex;gap:8px;margin-bottom:11px}
+.mi-pill{flex:1;height:38px;border-radius:15px;background:#4e80dc;color:#fff;display:flex;align-items:center;gap:8px;padding:0 11px;box-shadow:0 8px 18px rgba(30,74,156,.34)}
+.mi-pill i{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;font-style:normal;font-size:10px}
+.mi-pill b{font-size:10px;font-weight:650;display:block}.mi-pill span{font-size:8px;opacity:.65;display:block;margin-top:1px}
+.mi-card{width:100%;border-radius:24px;padding:12px;background:rgba(26,28,35,.86);color:#fff;border:1px solid rgba(255,255,255,.11);box-shadow:0 18px 34px rgba(0,0,0,.38);backdrop-filter:blur(20px)}
+.mi-card .gtop .cover{width:58px;height:58px;border-radius:15px}
+.mi-card .gmeta b{font-size:15px}.mi-card .gmeta span{font-size:9.5px}
+.mi-card .gprog{margin-top:10px;background:rgba(255,255,255,.2);color:#fff}
+.mi-card .gctrl{margin-top:1px}
+.mi-card .gctrl .pause{width:36px;height:36px;--btnInk:#161922}
+.mi-card .gctrl .mid{gap:24px}
+
+/* 5 oppo */
+.stage.oppo{--wash:linear-gradient(160deg,rgba(32,146,111,.42),rgba(21,66,68,.5) 50%,rgba(9,20,27,.8));padding:13px 17px}
+.oppo-cap{width:122px;height:28px;border-radius:16px;background:rgba(6,12,10,.82);margin:0 auto 12px;display:flex;align-items:center;gap:7px;padding:0 10px 0 4px;border:1px solid rgba(255,255,255,.1);box-shadow:0 6px 16px rgba(0,0,0,.42)}
+.oppo-cap .cover{width:21px;height:21px;border-radius:7px}
+.oppo-cap .txt{font-size:9px;color:#fff;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oppo-wave{display:flex;gap:1.5px;align-items:center;height:11px}
+.oppo-wave i{width:1.8px;border-radius:2px;background:#82f1b9}
+.oppo-wave i:nth-child(1){height:5px}.oppo-wave i:nth-child(2){height:9px}.oppo-wave i:nth-child(3){height:6px}.oppo-wave i:nth-child(4){height:10px}
+.oppo-card{width:96%;margin:0 auto;border-radius:25px;padding:11px 12px 8px;background:linear-gradient(155deg,rgba(23,35,32,.88),rgba(9,15,18,.94));border:1px solid rgba(255,255,255,.13);color:#fff;box-shadow:0 18px 36px rgba(0,0,0,.4),0 0 44px rgba(77,211,154,.1);backdrop-filter:blur(20px)}
+.oppo-card .gtop .cover{width:53px;height:53px;border-radius:15px}
+.oppo-card .gmeta b{font-size:14.5px}.oppo-card .gmeta span{font-size:9px}
+.oppo-card .gprog{margin-top:10px;color:#7ce7b7}
+.oppo-card .gctrl .pause{width:34px;height:34px;--btnInk:#0e1b16}
+.oppo-card .gctrl .mid{gap:23px}
+
+/* 6 samsung */
+.stage.ss{--wash:linear-gradient(170deg,rgba(92,62,148,.48),rgba(38,39,95,.55) 50%,rgba(12,13,29,.86));padding:12px 15px}
+.ss-clock{text-align:center;color:#fff;margin-top:3px}
+.ss-clock b{display:block;font-size:42px;line-height:1;font-weight:280;letter-spacing:-.04em}
+.ss-clock span{display:block;font-size:8.5px;opacity:.62;margin-top:4px}
+.ss-now{position:absolute;left:26px;right:26px;bottom:20px;height:64px;border-radius:32px;background:rgba(54,26,61,.72);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;gap:10px;padding:0 14px 0 9px;box-shadow:0 12px 26px rgba(0,0,0,.4);backdrop-filter:blur(20px);color:#fff}
+.ss-now .cover{width:44px;height:44px;border-radius:50%}
+.ss-now .txt{min-width:0;flex:1}
+.ss-now .txt b{display:block;font-size:11.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-now .txt span{display:block;font-size:8.5px;color:rgba(255,255,255,.55);margin-top:1px}
+.ssbar{height:2.5px;border-radius:4px;background:rgba(255,255,255,.18);margin-top:7px;position:relative}
+.ssbar i{position:absolute;left:0;top:0;bottom:0;width:24%;background:#fff;border-radius:4px}
+.ss-now svg{width:16px;height:16px;fill:#fff;flex:none}
+
+/* foot */
+.scope{position:relative;display:flex;gap:16px;margin-top:20px}
+.sbox{flex:1;display:flex;gap:11px;align-items:flex-start;padding:12px 15px;border-radius:17px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.sbox .dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none}
+.sbox.g .dot{background:#8de3cf;box-shadow:0 0 10px rgba(141,227,207,.5)}
+.sbox.b .dot{background:#9aa8ff;box-shadow:0 0 10px rgba(154,168,255,.5)}
+.sbox.a .dot{background:#e8c98a;box-shadow:0 0 10px rgba(232,201,138,.45)}
+.sbox b{display:block;font-size:12.5px;color:#fff;font-weight:650;margin-bottom:3px}
+.sbox p{margin:0;font-size:11px;line-height:1.5;color:rgba(255,255,255,.5)}
+.footline{position:relative;display:flex;justify-content:space-between;color:rgba(255,255,255,.34);font-size:11.5px;letter-spacing:.04em;margin-top:13px}
+.footline b{color:rgba(255,255,255,.62);font-weight:600}
+</style>
+</head>
+<body>
+<section class="board">
+  <div class="hd">
+    <div>
+      <div class="kicker">FLUID CLOUD MUSIC · APK V8 · ANDROID SYSTEM MEDIA</div>
+      <h1>一套媒体会话，联动所有安卓手机系统</h1>
+    </div>
+    <p>APK 走标准 Android MediaSession + MediaStyle，系统负责画成各家卡片；网页端不做原生联动。</p>
+  </div>
+
+  <div class="flow">
+    <span class="flabel">统一数据流</span>
+    <div class="fnode"><i></i><b>流体云 APK 播放内核</b></div>
+    <span class="farrow">→</span>
+    <div class="fnode"><i></i><b>MediaSession</b> + 前台服务</div>
+    <span class="farrow">→</span>
+    <div class="fnode"><i></i><b>MediaStyle 通知</b></div>
+    <span class="farrow">→</span>
+    <div class="fnode"><i></i><b>所有安卓系统媒体入口</b></div>
+    <div class="ftags">
+      <span>封面</span><span>歌名 / 歌手 / 专辑</span><span>实时进度 · 拖动</span><span>播放暂停 · 上/下一首</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 1 vivo -->
+    <div class="brand" style="--glow:rgba(232,198,132,.28);--mark:linear-gradient(145deg,#f1d6a1,#9d7c4d)">
+      <div class="bh">
+        <div class="bmark">v</div>
+        <div class="bt"><b>vivo · OriginOS</b><span>原子岛 / 原子随身听 / 锁屏</span></div>
+        <div class="btags"><span>原子岛</span><span>原子随身听</span><span>锁屏</span></div>
+      </div>
+      <div class="stage vivo">
+        <div class="vivo-is"><span class="cover"><img src="assets/fuguang.jpg" alt=""></span><span class="vivo-wave"><i></i><i></i><i></i><i></i></span></div>
+        <div class="vivo-card">
+          <div class="gtop">
+            <span class="cover"><img src="assets/fuguang.jpg" alt=""></span>
+            <div class="gmeta"><b>浮光</b><span>周深 · 专辑《浮光》</span></div>
+            <span class="vivo-wave" style="height:14px"><i style="height:5px;background:#f1dfbd"></i><i style="height:12px;background:#f1dfbd"></i><i style="height:8px;background:#f1dfbd"></i><i style="height:11px;background:#f1dfbd"></i></span>
+          </div>
+          <div class="gprog" style="color:#f1dfbd"><i></i><u></u></div>
+          <div class="gtimes"><span>01:06</span><span>04:34</span></div>
+          <div class="gctrl" style="color:#fff">
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 0.9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z"/></svg></span>
+            <div class="mid"><svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg><span class="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span><svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg></div>
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="bfoot"><b>胶囊态 + 展开态 + 锁屏原子随身听</b>；同一套标题/封面/进度自动同步到控制中心。</div>
+    </div>
+
+    <!-- 2 huawei -->
+    <div class="brand" style="--glow:rgba(110,170,255,.26);--mark:linear-gradient(145deg,#a6d5ff,#5b90de)">
+      <div class="bh">
+        <div class="bmark">华</div>
+        <div class="bt"><b>华为 · HarmonyOS</b><span>EMUI / HarmonyOS 安卓兼容版</span></div>
+        <div class="btags"><span>锁屏卡片</span><span>控制中心</span><span>通知栏</span></div>
+      </div>
+      <div class="stage hw">
+        <div class="hw-clock"><b>08:16</b><span>12月20日 星期日</span></div>
+        <div class="hw-card">
+          <div class="gtop">
+            <span class="cover"><img src="assets/fuguang.jpg" alt=""></span>
+            <div class="gmeta"><b>浮光</b><span>周深 · 浮光</span></div>
+          </div>
+          <div class="gprog"><i></i><u></u></div>
+          <div class="gtimes"><span>01:06</span><span>04:34</span></div>
+          <div class="gctrl">
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 0.9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
+            <div class="mid"><svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg><span class="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span><svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg></div>
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="bfoot"><b>统一媒体播控卡片</b>：锁屏、控制中心、通知中心只出现一张卡，不重复。</div>
+    </div>
+
+    <!-- 3 honor -->
+    <div class="brand" style="--glow:rgba(100,225,196,.24);--mark:linear-gradient(145deg,#9af2db,#45b8a2)">
+      <div class="bh">
+        <div class="bmark">荣</div>
+        <div class="bt"><b>荣耀 · MagicOS</b><span>灵动胶囊 / 媒体控制中心</span></div>
+        <div class="btags"><span>灵动胶囊</span><span>控制中心</span><span>锁屏</span></div>
+      </div>
+      <div class="stage honor">
+        <div class="honor-cap"><span class="cover"><img src="assets/fuguang.jpg" alt=""></span><span class="txt">浮光 · 周深</span><span class="honor-wave"><i></i><i></i><i></i><i></i></span></div>
+        <div class="honor-card">
+          <div class="gtop">
+            <span class="cover"><img src="assets/fuguang.jpg" alt=""></span>
+            <div class="gmeta"><b>浮光</b><span>周深 · 专辑《浮光》</span></div>
+          </div>
+          <div class="gprog"><i></i><u></u></div>
+          <div class="gtimes"><span>01:06</span><span>04:34</span></div>
+          <div class="gctrl">
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 0.9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
+            <div class="mid"><svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg><span class="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span><svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg></div>
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="bfoot"><b>胶囊 + 卡片双入口</b>；读取系统媒体会话，胶囊展示封面与声波。</div>
+    </div>
+
+    <!-- 4 xiaomi -->
+    <div class="brand" style="--glow:rgba(255,155,87,.22);--mark:linear-gradient(145deg,#ffb27a,#e67832)">
+      <div class="bh">
+        <div class="bmark">米</div>
+        <div class="bt"><b>小米 · HyperOS</b><span>控制中心媒体卡 / 锁屏</span></div>
+        <div class="btags"><span>控制中心</span><span>锁屏</span><span>通知栏</span></div>
+      </div>
+      <div class="stage mi">
+        <div class="mi-top">
+          <div class="mi-pill"><i>⌂</i><div><b>Wi-Fi</b><span>已连接</span></div></div>
+          <div class="mi-pill"><i>✉</i><div><b>5G</b><span>移动网络</span></div></div>
+        </div>
+        <div class="mi-card">
+          <div class="gtop">
+            <span class="cover"><img src="assets/fuguang.jpg" alt=""></span>
+            <div class="gmeta"><b>浮光</b><span>周深 · 浮光</span></div>
+          </div>
+          <div class="gprog"><i></i><u></u></div>
+          <div class="gtimes"><span>01:06</span><span>04:34</span></div>
+          <div class="gctrl">
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 0.9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
+            <div class="mid"><svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg><span class="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span><svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg></div>
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="bfoot"><b>控制中心大媒体块</b>自动显示封面/进度；锁屏与通知栏共用同一会话。</div>
+    </div>
+
+    <!-- 5 oppo -->
+    <div class="brand" style="--glow:rgba(84,219,158,.24);--mark:linear-gradient(145deg,#92efc0,#3eb381)">
+      <div class="bh">
+        <div class="bmark">O</div>
+        <div class="bt"><b>OPPO · ColorOS</b><span>流体云 / 一加 · realme</span></div>
+        <div class="btags"><span>流体云</span><span>控制中心</span><span>锁屏</span></div>
+      </div>
+      <div class="stage oppo">
+        <div class="oppo-cap"><span class="cover"><img src="assets/fuguang.jpg" alt=""></span><span class="txt">浮光 · 周深</span><span class="oppo-wave"><i></i><i></i><i></i><i></i></span></div>
+        <div class="oppo-card">
+          <div class="gtop">
+            <span class="cover"><img src="assets/fuguang.jpg" alt=""></span>
+            <div class="gmeta"><b>浮光</b><span>周深 · 专辑《浮光》</span></div>
+          </div>
+          <div class="gprog"><i></i><u></u></div>
+          <div class="gtimes"><span>01:06</span><span>04:34</span></div>
+          <div class="gctrl" style="color:#fff">
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M12 20.4 10.7 19.2C6.1 15 3 12.2 3 8.8 3 6 5.2 3.8 8 3.8c1.6 0 3.1.7 4 2 0.9-1.3 2.4-2 4-2 2.8 0 5 2.2 5 5 0 3.4-3.1 6.2-7.7 10.4L12 20.4z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span>
+            <div class="mid"><svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg><span class="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span><svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg></div>
+            <span class="c"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="bfoot"><b>居中流体云胶囊 + 展开卡片</b>；一加、realme 等 ColorOS 系机型同一入口。</div>
+    </div>
+
+    <!-- 6 samsung -->
+    <div class="brand" style="--glow:rgba(174,146,255,.24);--mark:linear-gradient(145deg,#c7b4ff,#7c62e6)">
+      <div class="bh">
+        <div class="bmark">S</div>
+        <div class="bt"><b>三星 · One UI</b><span>Now Bar / 锁屏 / AOD</span></div>
+        <div class="btags"><span>Now Bar</span><span>锁屏</span><span>AOD</span></div>
+      </div>
+      <div class="stage ss">
+        <div class="ss-clock"><b>08:16</b><span>12月20日 星期日</span></div>
+        <div class="ss-now">
+          <span class="cover"><img src="assets/fuguang.jpg" alt=""></span>
+          <div class="txt"><b>浮光</b><span>周深</span><div class="ssbar"><i></i></div></div>
+          <svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg>
+        </div>
+      </div>
+      <div class="bfoot"><b>底部 Now Bar 胶囊</b>，点开展开媒体卡；AOD 与锁屏均可用。</div>
+    </div>
+  </div>
+
+  <div class="scope">
+    <div class="sbox g"><span class="dot"></span><div><b>一套接口，全安卓生效</b><p>Android 8–16 通用：标准 MediaSession + MediaStyle + 前台服务。任何读取系统媒体会话的锁屏、通知栏、控制中心、蓝牙/车机都会自动显示，不只 vivo / OPPO。</p></div></div>
+    <div class="sbox b"><span class="dot"></span><div><b>网页端 & APK 同步 V11.5 三件套</b><p>锁屏/通知栏控制、歌词体验、歌单与收藏，网页端和 APK 都更新；原生系统联动只在 APK 出现，网页端不加载这一层。</p></div></div>
+    <div class="sbox a"><span class="dot"></span><div><b>边界说清楚</b><p>iPhone 不能装 APK，只能用 Safari 网页「正在播放」；纯血 HarmonyOS NEXT 不能直接装 APK；原子岛/流体云内滚动歌词属厂商私有接口，不伪造。</p></div></div>
+  </div>
+
+  <div class="footline">
+    <span><b>流体云音乐</b> · APK V8 全安卓系统联动设计讨论稿</span>
+    <span>01 / 01 · Android System Media</span>
+  </div>
+</section>
+</body>
+</html>

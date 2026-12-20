@@ -57,4 +57,41 @@ public class Prefs {
     public static void setFloatWanted(Context c, boolean v) {
         sp(c).edit().putBoolean("floatWanted", v).apply();
     }
+    public static String album(Context c) {
+        return sp(c).getString("album", "");
+    }
+
+    public static String cover(Context c) {
+        return sp(c).getString("cover", "");
+    }
+
+    public static long duration(Context c) {
+        return sp(c).getLong("duration", 0L);
+    }
+
+    public static long position(Context c) {
+        return sp(c).getLong("position", 0L);
+    }
+
+    /** 扩展媒体元数据：封面 / 专辑 / 时长 / 进度，供 Android 统一媒体控制读取。 */
+    public static void metaEx(Context c, String t, String ar, String al, String cv,
+                              boolean pl, long pos, long dur) {
+        if (t == null || t.length() == 0 || "未播放".equals(t)) t = "流体云音乐";
+        if (ar == null) ar = "";
+        if (al == null) al = "";
+        if (cv == null) cv = "";
+        if (dur < 0) dur = 0;
+        if (pos < 0) pos = 0;
+        if (dur > 0 && pos > dur) pos = dur;
+        sp(c).edit()
+                .putString("title", t.length() > 120 ? t.substring(0, 120) : t)
+                .putString("artist", ar.length() > 120 ? ar.substring(0, 120) : ar)
+                .putString("album", al.length() > 160 ? al.substring(0, 160) : al)
+                .putString("cover", cv.length() > 1000 ? cv.substring(0, 1000) : cv)
+                .putBoolean("playing", pl)
+                .putLong("duration", dur)
+                .putLong("position", pos)
+                .apply();
+    }
+
 }

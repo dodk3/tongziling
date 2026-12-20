@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流体云音乐 V11.5 设计方案</title>
+<style>
+*{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+:root{
+  --ink:#f4f6fb; --dim:rgba(236,240,250,.58); --faint:rgba(236,240,250,.34);
+  --line:rgba(255,255,255,.09); --glass:rgba(18,22,34,.58); --glass2:rgba(26,31,46,.72);
+  --accent:#8f9dff; --gold:#e8c98a;
+}
+html,body{margin:0;background:#06070c;color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+.board{position:relative;width:2000px;height:1240px;overflow:hidden;padding:52px 56px 48px;
+  background:
+    radial-gradient(900px 520px at 12% -6%, rgba(104,98,190,.28), transparent 70%),
+    radial-gradient(900px 620px at 88% 2%, rgba(80,120,168,.18), transparent 72%),
+    radial-gradient(900px 700px at 54% 110%, rgba(186,145,86,.12), transparent 70%),
+    #070910;}
+.board:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.45;
+  background-image:radial-gradient(rgba(255,255,255,.11) .7px, transparent .8px);background-size:30px 30px}
+.b2{width:2200px;height:1130px}
+.hd{position:relative;display:flex;align-items:flex-end;gap:22px;margin-bottom:34px}
+.hd .kicker{font-size:15px;letter-spacing:.24em;color:var(--accent);font-weight:700}
+.hd h1{font-size:40px;line-height:1.05;margin:10px 0 0;font-weight:700;letter-spacing:-.01em}
+.hd p{margin:0 0 4px auto;color:var(--dim);font-size:16px;max-width:620px;line-height:1.6;text-align:right}
+.cols{position:relative;display:flex;gap:34px;align-items:flex-start}
+.col{flex:1;min-width:0}
+.b2 .cols{gap:24px}
+.phonewrap{display:flex;gap:24px;align-items:flex-start}
+.b2 .phonewrap{display:block}
+.phone{position:relative;flex:none;width:360px;height:780px;border-radius:42px;padding:8px;
+  background:linear-gradient(160deg,#333849,#0b0d15 40%,#1b1e2b);
+  box-shadow:0 34px 70px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.12)}
+.screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#090b12;isolation:isolate}
+.pill{position:absolute;z-index:9;left:50%;top:13px;transform:translateX(-50%);width:86px;height:22px;border-radius:20px;background:#030408;border:1px solid rgba(255,255,255,.04)}
+.status{position:absolute;z-index:8;top:15px;left:26px;right:26px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#fff;opacity:.92}
+.status .r{display:flex;gap:6px;align-items:center}
+.bat{display:inline-block;width:20px;height:10px;border:1.4px solid #fff;border-radius:3px;padding:1.4px}
+.bat i{display:block;width:70%;height:100%;background:#fff;border-radius:1px}
+.cap{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.cap b{font-size:19px;font-weight:650}
+.cap span{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:4px 9px}
+.notes{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.note{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;color:rgba(240,243,252,.78)}
+.note i{flex:none;width:20px;height:20px;border-radius:50%;background:rgba(143,157,255,.16);border:1px solid rgba(143,157,255,.45);color:#b8c1ff;font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+.note b{color:#fff;font-weight:600}
+
+/* ---------- shared phone backgrounds ---------- */
+.fluid{position:absolute;inset:0;background:url(assets/fuguang.jpg) center 68% / 145% auto no-repeat;filter:blur(30px) saturate(1.25) brightness(.72) contrast(1.06);transform:scale(1.25) rotate(-11deg);z-index:0}
+.fluid:after{content:"";position:absolute;inset:-20%;
+  background:radial-gradient(52% 42% at 52% 40%, rgba(255,248,226,.17), transparent 65%),
+             linear-gradient(90deg, rgba(6,8,15,.54), transparent 44%, transparent 66%, rgba(6,8,15,.62)),
+             linear-gradient(180deg, rgba(6,8,15,.36), transparent 35%, transparent 62%, rgba(4,5,10,.6))}
+.darkbg{position:absolute;inset:0;background:
+  radial-gradient(70% 48% at 50% 22%, rgba(116,126,205,.28), transparent 72%),
+  radial-gradient(80% 55% at 50% 110%, rgba(190,146,82,.14), transparent 72%),
+  linear-gradient(180deg,#101320,#090b12 55%,#06070c);z-index:0}
+
+/* ---------- 01 lock screen ---------- */
+.lock{display:flex;flex-direction:column;height:100%;padding:64px 24px 26px;position:relative;z-index:2}
+.lock .date{text-align:center;font-size:14px;color:rgba(255,255,255,.72);letter-spacing:.04em}
+.lock .clock{text-align:center;font-size:76px;font-weight:250;letter-spacing:-.03em;line-height:1;margin:6px 0 0;text-shadow:0 3px 24px rgba(0,0,0,.35)}
+.lock .media{margin-top:52px;border-radius:28px;padding:18px;background:rgba(22,25,37,.46);border:1px solid rgba(255,255,255,.13);
+  box-shadow:0 24px 60px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(30px) saturate(1.2)}
+.media .top{display:flex;gap:16px;align-items:center}
+.media .art{width:98px;height:98px;border-radius:18px;overflow:hidden;flex:none;box-shadow:0 12px 26px rgba(0,0,0,.45)}
+.media .art img{width:100%;height:100%;object-fit:cover}
+.media .tt{min-width:0}
+.media .tt b{display:block;font-size:22px;font-weight:650;line-height:1.15}
+.media .tt span{display:block;margin-top:6px;font-size:14px;color:var(--dim)}
+.media .tt em{display:inline-flex;align-items:center;gap:5px;margin-top:11px;font-style:normal;font-size:10.5px;color:rgba(255,255,255,.56);background:rgba(255,255,255,.07);border-radius:999px;padding:4px 8px}
+.media .tt em:before{content:"";width:6px;height:6px;border-radius:50%;background:#9ba8ff}
+.media .seek{margin:18px 2px 2px}
+.media .bar{height:4px;border-radius:9px;background:rgba(255,255,255,.18);position:relative}
+.media .bar i{position:absolute;left:0;top:0;bottom:0;width:24%;border-radius:9px;background:rgba(255,255,255,.9)}
+.media .bar u{position:absolute;left:24%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.media .times{display:flex;justify-content:space-between;font-size:10.5px;color:rgba(255,255,255,.45);margin-top:7px}
+.media .ctrl{display:flex;justify-content:center;align-items:center;gap:34px;margin-top:11px}
+.media .ctrl svg{width:24px;height:24px;fill:#fff;opacity:.9}
+.media .ctrl .play{width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.media .ctrl .play svg{width:20px;height:20px;fill:#0b0d15;opacity:1}
+.lock .hint{text-align:center;margin-top:auto;font-size:12px;color:rgba(255,255,255,.38);letter-spacing:.04em}
+.notif{margin-top:14px;border-radius:22px;padding:13px 14px;background:rgba(28,32,46,.58);border:1px solid rgba(255,255,255,.11);backdrop-filter:blur(24px)}
+.notif .nh{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}
+.notif .appdot{width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,#7b88ff,#50d7c7);display:grid;place-items:center;font-size:9px;color:#fff}
+.notif .nb{display:flex;gap:11px;align-items:center;margin-top:9px}
+.notif .nb img{width:44px;height:44px;border-radius:11px;object-fit:cover}
+.notif .nb b{font-size:14px;display:block}
+.notif .nb span{font-size:11.5px;color:var(--dim)}
+.notif .nbar{height:3px;border-radius:5px;background:rgba(255,255,255,.15);margin-top:10px;position:relative}
+.notif .nbar i{position:absolute;left:0;top:0;bottom:0;width:24%;background:#cfd5ff;border-radius:5px}
+
+/* ---------- 02 lyrics ---------- */
+.lyrpage{position:relative;height:100%;z-index:2;padding:62px 24px 26px;display:flex;flex-direction:column}
+.lyr-head{display:flex;align-items:center;gap:13px}
+.lyr-head img{width:52px;height:52px;border-radius:15px;object-fit:cover;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.lyr-head b{display:block;font-size:20px;font-weight:650;line-height:1.15}
+.lyr-head span{font-size:13px;color:var(--dim)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:16px 0 0;padding:4px;border-radius:18px;background:rgba(15,19,31,.46);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(18px)}
+.seg div{height:38px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:rgba(255,255,255,.52)}
+.seg .on{background:rgba(62,68,92,.72);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.seg svg{width:15px;height:15px;fill:currentColor}
+.quick{position:absolute;right:22px;top:186px;display:flex;gap:7px;z-index:5}
+.qbtn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:rgba(255,255,255,.55);background:rgba(16,20,32,.52);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px)}
+.qbtn.on{color:#0c0f1a;background:linear-gradient(135deg,#f2e3bd,#c9dcff);border-color:transparent;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.lines{margin-top:46px;display:flex;flex-direction:column;gap:23px;padding-left:2px}
+.ln{font-size:23px;line-height:1.28;font-weight:700;letter-spacing:.01em;color:rgba(255,255,255,.9);filter:blur(.3px);opacity:.72}
+.ln.past{color:rgba(255,255,255,.34);filter:blur(1.8px);opacity:.68}
+.ln.near{color:rgba(255,255,255,.46);filter:blur(1.2px);opacity:.72}
+.ln.cur{color:#fff;filter:none;opacity:1;text-shadow:0 3px 18px rgba(255,255,255,.18)}
+.inter{display:flex;gap:7px;align-items:center;padding:6px 4px;margin:3px 0}
+.inter i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.6)}
+.inter i:nth-child(2){opacity:.45}.inter i:nth-child(3){opacity:.24}
+.inter small{font-size:10.5px;color:rgba(255,255,255,.38);margin-left:4px;letter-spacing:.04em}
+.toast{position:absolute;left:24px;right:24px;bottom:88px;border-radius:16px;padding:11px 15px;display:flex;align-items:center;gap:9px;
+  background:rgba(17,20,31,.82);border:1px solid rgba(255,255,255,.13);box-shadow:0 16px 38px rgba(0,0,0,.45);backdrop-filter:blur(24px);font-size:13px;color:rgba(255,255,255,.9)}
+.toast b{font-weight:600}.toast span{color:var(--dim);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.toast .tick{width:18px;height:18px;border-radius:50%;background:#b8ffdd;color:#0b2618;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.gear{position:absolute;right:23px;bottom:44px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;border:1px solid rgba(255,255,255,.12)}
+.gear svg{width:17px;height:17px;fill:rgba(255,255,255,.65)}
+
+/* ---------- 03 queue drawer ---------- */
+.qpage{position:relative;height:100%;z-index:2}
+.backdrop{position:absolute;inset:0;background:rgba(6,8,14,.58);backdrop-filter:blur(8px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:176px;border-radius:28px 28px 0 0;padding:12px 16px 16px;
+  background:linear-gradient(180deg, rgba(29,34,50,.94), rgba(15,18,28,.98));border-top:1px solid rgba(255,255,255,.12);box-shadow:0 -24px 60px rgba(0,0,0,.5)}
+.grab{width:38px;height:4px;border-radius:4px;background:rgba(255,255,255,.22);margin:0 auto 14px}
+.qhead{display:flex;align-items:baseline;gap:8px;padding:0 2px 12px;border-bottom:1px solid var(--line)}
+.qhead b{font-size:18px;font-weight:650}
+.qhead span{font-size:12px;color:var(--dim)}
+.qhead button{margin-left:auto;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:rgba(255,255,255,.82);font:inherit;font-size:12px;font-weight:600;border-radius:999px;padding:7px 11px}
+.qrows{margin-top:8px;display:flex;flex-direction:column}
+.qrow{display:flex;align-items:center;gap:10px;padding:9px 2px;border-radius:12px}
+.qrow.now{background:rgba(143,157,255,.1);box-shadow:inset 0 0 0 1px rgba(143,157,255,.18);padding-left:7px;padding-right:7px}
+.qrow .eq{width:16px;display:flex;gap:2px;align-items:flex-end;justify-content:center;height:14px}
+.qrow .eq i{width:3px;border-radius:2px;background:#aeb8ff}
+.qrow .eq i:nth-child(1){height:6px}.qrow .eq i:nth-child(2){height:13px}.qrow .eq i:nth-child(3){height:9px}
+.qrow img{width:42px;height:42px;border-radius:11px;object-fit:cover;flex:none}
+.qrow .qi{min-width:0;flex:1}
+.qrow .qi b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qrow .qi span{display:block;font-size:11.5px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qrow.now .qi b{color:#dfe4ff}
+.qrow .drag{color:rgba(255,255,255,.32);font-size:17px;letter-spacing:-3px;width:18px;text-align:center}
+.qrow .tm{font-size:11px;color:rgba(255,255,255,.32);font-variant-numeric:tabular-nums}
+.qfoot{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--faint);display:flex;justify-content:space-between}
+.qtoast{position:absolute;left:30px;right:30px;bottom:22px;border-radius:14px;padding:10px 14px;background:rgba(12,15,24,.9);border:1px solid rgba(255,255,255,.12);font-size:12.5px;text-align:center;color:rgba(255,255,255,.85);box-shadow:0 16px 34px rgba(0,0,0,.45)}
+
+/* ---------- board 2 ---------- */
+.b2 .phone{width:340px;height:752px;border-radius:38px}
+.b2 .screen{border-radius:31px}
+.pl-page{position:relative;height:100%;z-index:2;padding:62px 20px 22px;background:
+  radial-gradient(75% 38% at 20% 0%, rgba(114,124,206,.26), transparent 70%),
+  linear-gradient(180deg,#0e1220,#080a11 60%,#06070c)}
+.pl-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.pl-title b{font-size:24px;font-weight:700}
+.pl-title button{border:0;background:rgba(143,157,255,.15);color:#cdd4ff;font:inherit;font-size:12px;font-weight:650;border-radius:999px;padding:8px 12px;border:1px solid rgba(143,157,255,.28)}
+.sec2{display:flex;align-items:center;gap:8px;margin:18px 2px 10px}
+.sec2 b{font-size:14px;font-weight:650}.sec2 span{font-size:11.5px;color:var(--faint)}
+.sec2 em{margin-left:auto;font-style:normal;font-size:11px;color:rgba(190,199,255,.7)}
+.plcard{display:flex;align-items:center;gap:13px;padding:12px;border-radius:20px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(18px)}
+.plcard+.plcard{margin-top:10px}
+.plcard .cv{width:62px;height:62px;border-radius:15px;overflow:hidden;flex:none;display:grid;place-items:center;box-shadow:0 10px 22px rgba(0,0,0,.3)}
+.plcard .cv.heart{background:linear-gradient(145deg,#d8b07a,#8e6a4e 55%,#403238);position:relative}
+.plcard .cv.heart:after{content:"♥";font-size:27px;color:rgba(255,244,228,.92);text-shadow:0 3px 12px rgba(0,0,0,.28)}
+.plcard .cv.import{background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.26);color:rgba(255,255,255,.68);font-size:28px;font-weight:300}
+.plcard .pi{min-width:0;flex:1}
+.plcard .pi b{display:block;font-size:15px;font-weight:650}
+.plcard .pi span{display:block;font-size:11.5px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plcard .go{color:rgba(255,255,255,.36);font-size:18px}
+.plgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.plmini{border-radius:16px;overflow:hidden;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.plmini .cv{height:92px;background:linear-gradient(145deg,#43536e,#1a2232 58%,#2f2a35)}
+.plmini:nth-child(2) .cv{background:linear-gradient(145deg,#6c5f50,#2a2321 58%,#18191f)}
+.plmini .nm{padding:8px 9px 4px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plmini .ar{padding:0 9px 9px;font-size:10px;color:var(--faint)}
+.dt-hero{padding:18px;border-radius:24px;background:linear-gradient(150deg,rgba(216,176,122,.28),rgba(93,74,66,.22) 50%,rgba(18,21,32,.4));border:1px solid rgba(255,255,255,.1)}
+.dt-hero .tag{font-size:10.5px;color:rgba(255,255,255,.52);letter-spacing:.16em}
+.dt-hero h2{font-size:25px;margin:8px 0 4px;font-weight:700}
+.dt-hero p{font-size:12px;color:var(--dim);margin:0}
+.dt-hero .cv{width:92px;height:92px;border-radius:21px;background:linear-gradient(145deg,#d8b07a,#8e6a4e 55%,#403238);display:grid;place-items:center;font-size:40px;color:rgba(255,244,228,.92);box-shadow:0 16px 30px rgba(0,0,0,.36);float:right;margin:0 0 6px 10px}
+.dt-act{display:flex;gap:9px;margin-top:14px}
+.dt-act b{flex:1.25;text-align:center;font-size:12.5px;font-weight:650;border-radius:999px;padding:10px 6px;background:#fff;color:#13151f;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:4px}
+.dt-act span{flex:.75;text-align:center;font-size:12.5px;font-weight:600;border-radius:999px;padding:10px 6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);white-space:nowrap}
+.dt-list{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.dt-row{display:flex;align-items:center;gap:9px;padding:7px 5px;border-radius:12px}
+.dt-row.now{background:rgba(143,157,255,.11)}
+.dt-row img{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none}
+.dt-row .ri{min-width:0;flex:1}
+.dt-row .ri b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-row .ri span{display:block;font-size:10.5px;color:var(--dim);margin-top:2px}
+.dt-row .dur{font-size:10px;color:var(--faint)}
+.dt-row .dr{color:rgba(255,255,255,.34);font-size:16px;letter-spacing:-3px}
+.dt-row .rm{color:rgba(255,255,255,.34);font-size:14px}
+.dt-tip{position:absolute;left:20px;right:20px;bottom:18px;font-size:11px;color:rgba(255,255,255,.5);text-align:center;background:rgba(12,15,24,.82);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px}
+.searchpane{position:relative;height:100%;z-index:2;padding:62px 20px 22px;background:
+  radial-gradient(75% 36% at 80% 0%, rgba(93,124,170,.24), transparent 70%),linear-gradient(180deg,#0c111c,#080a11 60%,#06070c)}
+.sbox2{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:15px;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.1)}
+.sbox2 span{flex:1;font-size:12.5px;color:rgba(255,255,255,.48)}
+.sbox2 b{font-size:12px;background:#e9edff;color:#151826;padding:7px 11px;border-radius:10px}
+.hist-title{display:flex;align-items:center;margin:20px 2px 10px}
+.hist-title b{font-size:13px}.hist-title em{margin-left:auto;font-style:normal;font-size:11px;color:var(--faint)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip2{display:flex;align-items:center;gap:7px;border-radius:999px;padding:7px 8px 7px 12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);font-size:12px;color:rgba(255,255,255,.82)}
+.chip2 i{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font-style:normal;font-size:9px;color:rgba(255,255,255,.55)}
+.importsheet{position:absolute;left:0;right:0;bottom:0;top:220px;border-radius:28px 28px 0 0;padding:12px 18px 20px;background:linear-gradient(180deg,rgba(28,32,48,.97),rgba(13,16,26,.99));border-top:1px solid rgba(255,255,255,.12);box-shadow:0 -24px 60px rgba(0,0,0,.5)}
+.importsheet h3{margin:4px 0 3px;font-size:19px}
+.importsheet p{margin:0;font-size:11.5px;color:var(--dim);line-height:1.55}
+.srcseg{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:15px;padding:4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.srcseg div{text-align:center;padding:8px;border-radius:10px;font-size:12px;color:rgba(255,255,255,.52)}
+.srcseg .on{background:rgba(143,157,255,.18);color:#dfe4ff;font-weight:650;border:1px solid rgba(143,157,255,.24)}
+.field2{margin-top:13px}
+.field2 label{display:block;font-size:10.5px;color:var(--faint);margin:0 0 6px 2px}
+.field2 .inp{height:42px;border-radius:12px;padding:0 12px;display:flex;align-items:center;font-size:11.5px;color:rgba(255,255,255,.82);background:rgba(255,255,255,.055);border:1px solid rgba(143,157,255,.3);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.preview{margin-top:14px;border-radius:17px;padding:11px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);display:flex;gap:11px;align-items:center}
+.preview .cv{width:54px;height:54px;border-radius:13px;background:linear-gradient(145deg,#50698d,#27324a 55%,#665044);display:grid;place-items:center;font-size:22px;flex:none}
+.preview b{display:block;font-size:13.5px}.preview span{display:block;font-size:10.5px;color:var(--dim);margin-top:4px}
+.importbtn{margin-top:16px;border-radius:14px;background:linear-gradient(135deg,#dfe5ff,#a8b4ff);color:#111524;text-align:center;font-size:13.5px;font-weight:700;padding:12px}
+.fine{margin-top:10px;font-size:10px;line-height:1.5;color:rgba(255,255,255,.34)}
+.footline{margin-top:28px;display:flex;justify-content:space-between;align-items:center;color:rgba(255,255,255,.36);font-size:12px;letter-spacing:.04em}
+.footline b{color:rgba(255,255,255,.62);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- BOARD 1 -->
+<section class="board" id="board1">
+  <div class="hd">
+    <div>
+      <div class="kicker">FLUID CLOUD MUSIC · V11.5 DESIGN 01</div>
+      <h1>播放与歌词：锁屏控制 · 呼吸点 · 长按复制 · 队列</h1>
+    </div>
+    <p>保持现有深色流体玻璃风格，只补功能与信息层级，不改主视觉。</p>
+  </div>
+  <div class="cols">
+    <!-- A lock screen -->
+    <div class="col">
+      <div class="cap"><b>① 锁屏 / 通知栏</b><span>Media Session</span></div>
+      <div class="phonewrap">
+        <div class="phone"><div class="screen">
+          <div class="fluid"></div>
+          <div class="pill"></div>
+          <div class="status"><span>08:16</span><span class="r">5G <span class="bat"><i></i></span></span></div>
+          <div class="lock">
+            <div class="date">12月20日 星期日</div>
+            <div class="clock">08:16</div>
+            <div class="media">
+              <div class="top">
+                <div class="art"><img src="assets/fuguang.jpg" alt=""></div>
+                <div class="tt"><b>浮光</b><span>周深</span><em>流体云音乐</em></div>
+              </div>
+              <div class="seek">
+                <div class="bar"><i></i><u></u></div>
+                <div class="times"><span>01:06</span><span>04:34</span></div>
+              </div>
+              <div class="ctrl">
+                <svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg>
+                <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+                <svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg>
+              </div>
+            </div>
+            <div class="notif">
+              <div class="nh"><span class="appdot">流</span>流体云音乐 · 正在播放</div>
+              <div class="nb"><img src="assets/fuguang.jpg" alt=""><div><b>浮光</b><span>周深 · 专辑《浮光》</span></div></div>
+              <div class="nbar"><i></i></div>
+            </div>
+            <div class="hint">上滑解锁</div>
+          </div>
+        </div></div>
+        <div class="notes">
+          <div class="note"><i>1</i><div><b>封面 + 歌名 + 歌手 + 专辑</b>完整写入系统媒体信息</div></div>
+          <div class="note"><i>2</i><div><b>通知栏进度条</b>随播放刷新，可直接拖动跳转</div></div>
+          <div class="note"><i>3</i><div><b>锁屏 / 耳机按键</b>支持播放暂停、上一首、下一首</div></div>
+          <div class="note"><i>4</i><div>暂停时同步显示暂停状态，切歌立即替换封面</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B lyrics -->
+    <div class="col">
+      <div class="cap"><b>② 歌词页</b><span>AMLL 细节补齐</span></div>
+      <div class="phonewrap">
+        <div class="phone"><div class="screen">
+          <div class="fluid"></div>
+          <div class="pill"></div>
+          <div class="status"><span>08:16</span><span class="r">5G <span class="bat"><i></i></span></span></div>
+          <div class="lyrpage">
+            <div class="quick"><span class="qbtn on">译</span><span class="qbtn">音</span></div>
+            <div class="lyr-head"><img src="assets/fuguang.jpg" alt=""><div><b>浮光</b><span>周深</span></div></div>
+            <div class="seg">
+              <div class="on"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>歌词</div>
+              <div><svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 4 11.5 8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>评论 <em style="font-style:normal;opacity:.55">2.1万</em></div>
+            </div>
+            <div class="lines">
+              <div class="ln past">煽动一场离别</div>
+              <div class="ln cur">看指尖拨响蝴蝶</div>
+              <div class="ln near">我推开无声岁月</div>
+              <div class="ln">续梦一页</div>
+              <div class="inter"><i></i><i></i><i></i><small>间奏 · 呼吸点</small></div>
+              <div class="ln">你我只是打个照面</div>
+              <div class="ln">可曾有过誓约</div>
+            </div>
+            <div class="toast"><span class="tick">✓</span><div><b>已复制歌词</b> · <span>看指尖拨响蝴蝶</span></div></div>
+            <div class="gear"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9.1 3.5 1.6-1.3-1.6-2.9-2 .4a7.6 7.6 0 0 0-1.7-1L16.7 4h-3.4l-.7 2.9a7.6 7.6 0 0 0-1.7 1l-2-.4-1.6 2.9L9 12l-1.7 1.3 1.6 2.9 2-.4c.5.4 1.1.8 1.7 1l.7 2.9h3.4l.7-2.9a7.6 7.6 0 0 0 1.7-1l2 .4z"/></svg></div>
+          </div>
+        </div></div>
+        <div class="notes">
+          <div class="note"><i>1</i><div><b>译 / 音快捷开关</b>放右上角；当前歌有翻译或罗马音时才出现</div></div>
+          <div class="note"><i>2</i><div><b>长间奏呼吸点</b>歌词停顿超过约 4 秒自动出现，不再整段空白</div></div>
+          <div class="note"><i>3</i><div><b>长按复制当前歌词</b>手机长按 / 电脑右键，带翻译时一并复制</div></div>
+          <div class="note"><i>4</i><div>复制后底部轻提示，不打断播放，也不会误触跳转进度</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- C queue -->
+    <div class="col">
+      <div class="cap"><b>③ 队列管理</b><span>拖动排序 · 清空待播</span></div>
+      <div class="phonewrap">
+        <div class="phone"><div class="screen">
+          <div class="fluid" style="filter:blur(34px) saturate(1.2) brightness(.62) contrast(1.05)"></div>
+          <div class="qpage">
+            <div class="backdrop"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <div class="qhead"><b>播放队列</b><span>12 首</span><button>清空待播</button></div>
+              <div class="qrows">
+                <div class="qrow now">
+                  <span class="eq"><i></i><i></i><i></i></span><img src="assets/fuguang.jpg" alt="">
+                  <div class="qi"><b>浮光</b><span>周深 · 正在播放</span></div>
+                  <span class="drag">⋮⋮</span><span class="tm">01:06</span>
+                </div>
+                <div class="qrow"><span class="eq" style="visibility:hidden"></span><img src="assets/dayu.jpg" alt="">
+                  <div class="qi"><b>大鱼（唱片版）</b><span>周深</span></div><span class="drag">⋮⋮</span><span class="tm">04:33</span></div>
+                <div class="qrow"><span class="eq" style="visibility:hidden"></span><img src="assets/fuguang.jpg" alt="">
+                  <div class="qi"><b>不说再见</b><span>郑润泽</span></div><span class="drag">⋮⋮</span><span class="tm">04:07</span></div>
+                <div class="qrow"><span class="eq" style="visibility:hidden"></span><img src="assets/dayu.jpg" alt="">
+                  <div class="qi"><b>愿得一心人</b><span>周深</span></div><span class="drag">⋮⋮</span><span class="tm">03:52</span></div>
+                <div class="qrow"><span class="eq" style="visibility:hidden"></span><img src="assets/fuguang.jpg" alt="">
+                  <div class="qi"><b>起风了</b><span>买辣椒也用券</span></div><span class="drag">⋮⋮</span><span class="tm">05:25</span></div>
+                <div class="qrow"><span class="eq" style="visibility:hidden"></span><img src="assets/dayu.jpg" alt="">
+                  <div class="qi"><b>化身孤岛的鲸</b><span>周深</span></div><span class="drag">⋮⋮</span><span class="tm">04:12</span></div>
+              </div>
+              <div class="qfoot"><span>长按拖动调整顺序</span><span>点击歌曲立即播放</span></div>
+              <div class="qtoast">已清空待播 · 保留正在播放《浮光》</div>
+            </div>
+          </div>
+        </div></div>
+        <div class="notes">
+          <div class="note"><i>1</i><div>播放页底栏新增<b>队列按钮</b>，图标带当前队列数量</div></div>
+          <div class="note"><i>2</i><div><b>长按拖动</b>调整待播顺序，当前歌曲固定在顶部</div></div>
+          <div class="note"><i>3</i><div><b>清空待播</b>只清掉后面的歌，当前《浮光》继续播完</div></div>
+          <div class="note"><i>4</i><div>点任意一行直接切过去；右上角显示队列总首数</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footline"><span><b>流体云音乐</b> · V11.5 设计讨论稿</span><span>01 / 02 · 播放与歌词</span></div>
+</section>
+
+<!-- BOARD 2 -->
+<section class="board b2" id="board2">
+  <div class="hd">
+    <div>
+      <div class="kicker">FLUID CLOUD MUSIC · V11.5 DESIGN 02</div>
+      <h1>歌单与收藏：我的收藏 · 拖动排序 · 链接导入 · 搜索历史</h1>
+    </div>
+    <p>本地收藏和导入歌单不依赖登录；网易云 / QQ 自有歌单继续保留在下方。</p>
+  </div>
+  <div class="cols">
+    <!-- search history -->
+    <div class="col">
+      <div class="cap"><b>① 搜索历史</b><span>单条可删</span></div>
+      <div class="phonewrap">
+        <div class="phone"><div class="screen">
+          <div class="pill"></div><div class="status"><span>08:16</span><span class="r">5G <span class="bat"><i></i></span></span></div>
+          <div class="searchpane">
+            <div class="sbox2"><span>浮光 周深</span><b>搜索</b></div>
+            <div class="hist-title"><b>最近搜索</b><em>清空</em></div>
+            <div class="chips">
+              <span class="chip2">浮光 周深 <i>×</i></span>
+              <span class="chip2">大鱼 <i>×</i></span>
+              <span class="chip2">目民 <i>×</i></span>
+              <span class="chip2">周深 新歌 <i>×</i></span>
+              <span class="chip2">下潜 <i>×</i></span>
+              <span class="chip2">起风了 <i>×</i></span>
+            </div>
+            <div class="hist-title" style="margin-top:26px"><b>试试这些</b></div>
+            <div class="chips">
+              <span class="chip2" style="background:rgba(143,157,255,.12);border-color:rgba(143,157,255,.2)"># 今晚循环</span>
+              <span class="chip2" style="background:rgba(232,201,138,.1);border-color:rgba(232,201,138,.18)"># 周深</span>
+              <span class="chip2"># 华语流行</span>
+            </div>
+          </div>
+        </div></div>
+        <div class="notes">
+          <div class="note"><i>1</i><div>保留现有最近搜索，新增<b>每个标签的 ×</b> 单条删除</div></div>
+          <div class="note"><i>2</i><div>右上角「清空」仍可一键清空全部</div></div>
+          <div class="note"><i>3</i><div>点标签直接重新搜索，最多保留 10 条</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- playlist tab -->
+    <div class="col">
+      <div class="cap"><b>② 歌单页</b><span>我的收藏 / 导入入口</span></div>
+      <div class="phonewrap">
+        <div class="phone"><div class="screen">
+          <div class="pill"></div><div class="status"><span>08:16</span><span class="r">5G <span class="bat"><i></i></span></span></div>
+          <div class="pl-page">
+            <div class="pl-title"><b>我的歌单</b><button>＋ 导入</button></div>
+            <div class="sec2"><b>本地</b><span>不需要登录，保存在这台设备</span></div>
+            <div class="plcard">
+              <div class="cv heart"></div>
+              <div class="pi"><b>我的收藏</b><span>36 首 · 可拖动排序</span></div><span class="go">›</span>
+            </div>
+            <div class="plcard">
+              <div class="cv import">＋</div>
+              <div class="pi"><b>导入歌单</b><span>粘贴网易云 / QQ 音乐歌单链接</span></div><span class="go">›</span>
+            </div>
+            <div class="sec2" style="margin-top:24px"><b>网易云音乐</b><span>已登录</span><em>刷新</em></div>
+            <div class="plgrid">
+              <div class="plmini"><div class="cv"></div><div class="nm">华语流行精选</div><div class="ar">42 首</div></div>
+              <div class="plmini"><div class="cv"></div><div class="nm">深夜循环</div><div class="ar">28 首</div></div>
+            </div>
+            <div class="sec2"><b>QQ 音乐</b><span>未登录时隐藏</span></div>
+            <div class="plcard" style="padding:11px">
+              <div class="cv" style="width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#3a4c61,#1a2430)"></div>
+              <div class="pi"><b>我喜欢的音乐</b><span>QQ 音乐 · 128 首</span></div><span class="go">›</span>
+            </div>
+          </div>
+        </div></div>
+        <div class="notes">
+          <div class="note"><i>1</i><div>「我的收藏」升级为完整本地歌单，不再只露前 6 首</div></div>
+          <div class="note"><i>2</i><div>顶部和卡片都提供<b>导入歌单</b>入口</div></div>
+          <div class="note"><i>3</i><div>未登录也能管理本地收藏与导入内容；登录后仍显示平台歌单</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- fav detail -->
+    <div class="col">
+      <div class="cap"><b>③ 收藏详情</b><span>拖动排序 · 移除</span></div>
+      <div class="phonewrap">
+        <div class="phone"><div class="screen">
+          <div class="pill"></div><div class="status"><span>08:16</span><span class="r">5G <span class="bat"><i></i></span></span></div>
+          <div class="pl-page">
+            <div class="dt-hero">
+              <div class="cv">♥</div>
+              <div class="tag">LOCAL PLAYLIST</div>
+              <h2>我的收藏</h2>
+              <p>36 首 · 保存在这台设备</p>
+              <div class="dt-act"><b>▶ 播放全部</b><span>随机</span></div>
+            </div>
+            <div class="dt-list">
+              <div class="dt-row now"><img src="assets/fuguang.jpg" alt=""><div class="ri"><b>浮光</b><span>周深</span></div><span class="dur">04:34</span><span class="dr">⋮⋮</span></div>
+              <div class="dt-row"><img src="assets/dayu.jpg" alt=""><div class="ri"><b>大鱼（唱片版）</b><span>周深</span></div><span class="dur">04:33</span><span class="dr">⋮⋮</span></div>
+              <div class="dt-row"><img src="assets/fuguang.jpg" alt=""><div class="ri"><b>起风了</b><span>买辣椒也用券</span></div><span class="dur">05:25</span><span class="dr">⋮⋮</span></div>
+              <div class="dt-row"><img src="assets/dayu.jpg" alt=""><div class="ri"><b>化身孤岛的鲸</b><span>周深</span></div><span class="dur">04:12</span><span class="dr">⋮⋮</span></div>
+              <div class="dt-row"><img src="assets/fuguang.jpg" alt=""><div class="ri"><b>目民</b><span>郑润泽</span></div><span class="dur">04:07</span><span class="dr">⋮⋮</span></div>
+            </div>
+            <div class="dt-tip">长按 ⋮⋮ 拖动排序 · 松手自动保存</div>
+          </div>
+        </div></div>
+        <div class="notes">
+          <div class="note"><i>1</i><div>顶部<b>播放全部 / 随机</b>，和平台歌单详情保持一致</div></div>
+          <div class="note"><i>2</i><div>长按右侧手柄拖动排序，松开即保存本地</div></div>
+          <div class="note"><i>3</i><div>取消收藏后立即从这里移除；支持一键清空本地列表</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- import -->
+    <div class="col">
+      <div class="cap"><b>④ 导入歌单</b><span>网易云 / QQ 链接</span></div>
+      <div class="phonewrap">
+        <div class="phone"><div class="screen">
+          <div class="pill"></div><div class="status"><span>08:16</span><span class="r">5G <span class="bat"><i></i></span></span></div>
+          <div class="pl-page">
+            <div class="pl-title" style="opacity:.55"><b>我的歌单</b></div>
+            <div class="plcard" style="opacity:.45"><div class="cv heart"></div><div class="pi"><b>我的收藏</b><span>36 首</span></div></div>
+            <div class="plcard" style="opacity:.45"><div class="cv import">＋</div><div class="pi"><b>导入歌单</b><span>粘贴歌单链接</span></div></div>
+            <div class="backdrop" style="position:absolute;inset:0;background:rgba(6,8,14,.5)"></div>
+            <div class="importsheet">
+              <div class="grab"></div>
+              <h3>导入歌单</h3>
+              <p>粘贴网易云音乐或 QQ 音乐歌单分享链接，也可以直接填歌单 ID。</p>
+              <div class="srcseg"><div class="on">网易云音乐</div><div>QQ 音乐</div></div>
+              <div class="field2"><label>歌单链接 / ID</label><div class="inp">https://music.163.com/playlist?id=3778678</div></div>
+              <div class="preview">
+                <div class="cv">♫</div>
+                <div><b>华语流行精选</b><span>42 首 · 网易云音乐</span></div>
+              </div>
+              <div class="importbtn">导入到我的歌单</div>
+              <div class="fine">公开歌单可直接导入；VIP / 版权受限歌曲保留条目，播放时仍受平台限制。单个歌单最多保存 500 首。</div>
+            </div>
+          </div>
+        </div></div>
+        <div class="notes">
+          <div class="note"><i>1</i><div>自动识别链接里的歌单 ID，也支持直接粘贴 ID</div></div>
+          <div class="note"><i>2</i><div>解析成功先显示<b>封面 / 标题 / 首数</b>，确认后再导入</div></div>
+          <div class="note"><i>3</i><div>本地保存，不依赖登录；单个歌单上限 500 首</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footline"><span><b>流体云音乐</b> · V11.5 设计讨论稿</span><span>02 / 02 · 歌单与收藏</span></div>
+</section>
+</body>
+</html>

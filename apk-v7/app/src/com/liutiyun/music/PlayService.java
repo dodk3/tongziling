@@ -8,19 +8,40 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 
-/** 前台播放服务：系统通知 + 锁屏媒体会话（播放/暂停/切歌）。 */
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * 前台播放服务：系统媒体会话 + MediaStyle 通知。
+ * 通过标准 Android MediaSession 向锁屏 / 通知栏 / 控制中心 /
+ * vivo 原子随身听·原子岛 / OPPO 流体云 / 华为媒体卡片 / 三星 Now Bar 提供同一套控制。
+ */
 public class PlayService extends Service {
 
     private static final String CH_ID = "liuti_play";
     private static final int NID = 73;
     private static final String PKG = "com.liutiyun.music";
 
+    private static volatile PlayService instance;
+
     private MediaSession session;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean started = false;
+    private String coverUrl = "";
+    private Bitmap coverBmp;
+    private int coverLoading = 0;
 
     @Override
     public IBinder onBind(Intent intent) { return null; }
@@ -28,37 +49,46 @@ public class PlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         createChannel();
         try {
             session = new MediaSession(this, "LiutiSession");
             session.setCallback(new MediaSession.Callback() {
-                @Override public void onPlay() { Ctl.cmd(PlayService.this, "TOGGLE"); }
-                @Override public void onPause() { Ctl.cmd(PlayService.this, "TOGGLE"); }
+                @Override public void onPlay() { Ctl.cmd(PlayService.this, "PLAY"); }
+                @Override public void onPause() { Ctl.cmd(PlayService.this, "PAUSE"); }
+                @Override public void onStop() { Ctl.cmd(PlayService.this, "PAUSE"); }
                 @Override public void onSkipToNext() { Ctl.cmd(PlayService.this, "NEXT"); }
                 @Override public void onSkipToPrevious() { Ctl.cmd(PlayService.this, "PREV"); }
+                @Override public void onSeekTo(long pos) { Ctl.cmd(PlayService.this, "SEEK:" + pos); }
             });
+            try {
+                session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
+                        | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+            } catch (Exception ignored) {}
             session.setActive(true);
         } catch (Exception ignored) {}
+        refresh();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
-        if ("TOGGLE".equals(action)) Ctl.cmd(this, "TOGGLE");
-        else if ("NEXT".equals(action)) Ctl.cmd(this, "NEXT");
-        else if ("PREV".equals(action)) Ctl.cmd(this, "PREV");
+        if (action != null && !action.isEmpty()) Ctl.cmd(this, action);
 
         Notification n = buildNotification();
-        try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-            } else {
-                startForeground(NID, n);
-            }
-        } catch (Exception e) {
-            try { startForeground(NID, n); } catch (Exception ignored) {}
-        }
+        pushForeground(n);
+        updateSession();
         return START_STICKY;
+    }
+
+    /** 首次启动用 startForegroundService；已在运行则只刷新卡片，不再重复拉起服务。 */
+    public static void push(Context c) {
+        PlayService s = instance;
+        if (s != null) {
+            s.refresh();
+            return;
+        }
+        start(c);
     }
 
     public static void start(Context c) {
@@ -69,12 +99,50 @@ public class PlayService extends Service {
         } catch (Exception ignored) {}
     }
 
+    private void refresh() {
+        main.post(new Runnable() {
+            @Override public void run() { updateAll(); }
+        });
+    }
+
+    private void updateAll() {
+        String url = Prefs.cover(PlayService.this);
+        ensureCover(url);
+        Notification n = buildNotification();
+        pushForeground(n);
+        updateSession();
+    }
+
+    private void pushForeground(Notification n) {
+        try {
+            if (!started) {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                } else {
+                    startForeground(NID, n);
+                }
+                started = true;
+            } else {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.notify(NID, n);
+            }
+        } catch (Exception e) {
+            if (!started) {
+                try {
+                    startForeground(NID, n);
+                    started = true;
+                } catch (Exception ignored) {}
+            }
+        }
+    }
+
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(
                     CH_ID, "播放控制", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("流体云音乐播放状态与控制");
             ch.setShowBadge(false);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
@@ -83,6 +151,7 @@ public class PlayService extends Service {
     private Notification buildNotification() {
         String title = Prefs.title(this);
         String artist = Prefs.artist(this);
+        String album = Prefs.album(this);
         boolean playing = Prefs.playing(this);
 
         Intent open = new Intent(this, MainActivity.class);
@@ -98,40 +167,136 @@ public class PlayService extends Service {
         b.setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
                 .setContentText(artist == null || artist.length() == 0 ? "流体云音乐" : artist)
+                .setSubText(album == null || album.length() == 0 ? null : album)
                 .setContentIntent(contentPi)
+                .setCategory(Notification.CATEGORY_TRANSPORT)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(playing)
+                .setOnlyAlertOnce(true)
                 .setShowWhen(false);
+        if (coverBmp != null) b.setLargeIcon(coverBmp);
 
         b.addAction(android.R.drawable.ic_media_previous, "上一首", cmdPi("PREV", 21));
         b.addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
-                playing ? "暂停" : "播放", cmdPi("TOGGLE", 22));
+                playing ? "暂停" : "播放", cmdPi(playing ? "PAUSE" : "PLAY", 22));
         b.addAction(android.R.drawable.ic_media_next, "下一首", cmdPi("NEXT", 23));
 
         if (session != null) {
             try {
-                PlaybackState st = new PlaybackState.Builder()
-                        .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
-                                | PlaybackState.ACTION_SKIP_TO_NEXT
-                                | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
-                        .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                                PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
-                        .build();
-                session.setPlaybackState(st);
-
-                android.media.MediaMetadata md = new android.media.MediaMetadata.Builder()
-                        .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, title)
-                        .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, artist)
-                        .build();
-                session.setMetadata(md);
-
                 Notification.MediaStyle style = new Notification.MediaStyle();
                 style.setMediaSession(session.getSessionToken());
                 style.setShowActionsInCompactView(0, 1, 2);
                 b.setStyle(style);
             } catch (Exception ignored) {}
         }
-
         return b.build();
+    }
+
+    private void updateSession() {
+        if (session == null) return;
+        try {
+            String title = Prefs.title(this);
+            String artist = Prefs.artist(this);
+            String album = Prefs.album(this);
+            boolean playing = Prefs.playing(this);
+            long dur = Prefs.duration(this);
+            long pos = Prefs.position(this);
+            if (dur > 0 && pos > dur) pos = dur;
+            if (pos < 0) pos = 0;
+
+            PlaybackState.Builder st = new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY
+                            | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_PLAY_PAUSE
+                            | PlaybackState.ACTION_STOP
+                            | PlaybackState.ACTION_SKIP_TO_NEXT
+                            | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                            | PlaybackState.ACTION_SEEK_TO)
+                    .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                            pos, playing ? 1f : 0f);
+            session.setPlaybackState(st.build());
+
+            MediaMetadata.Builder md = new MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, artist)
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, album)
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
+            if (coverBmp != null) {
+                md.putBitmap(MediaMetadata.METADATA_KEY_ART, coverBmp);
+                md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, coverBmp);
+                md.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, coverBmp);
+            }
+            session.setMetadata(md.build());
+            session.setActive(true);
+        } catch (Exception ignored) {}
+    }
+
+    /** 异步拉取封面并缓存同一 URL，避免每次进度刷新都重新下载。 */
+    private void ensureCover(final String url) {
+        final String u = url == null ? "" : url.trim();
+        if (u.equals(coverUrl) && (coverBmp != null || u.length() == 0 || coverLoading == 1)) return;
+        coverUrl = u;
+        coverBmp = null;
+        coverLoading = 0;
+        if (u.length() == 0) return;
+        if (!u.matches("(?i)^https?://.*")) return;
+        coverLoading = 1;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final Bitmap bmp = downloadCover(u);
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        coverLoading = 0;
+                        if (!coverUrl.equals(u)) return;
+                        coverBmp = bmp;
+                        // 封面到位后再刷一次通知与会话
+                        updateAll();
+                    }
+                });
+            }
+        }, "liuti-cover").start();
+    }
+
+    private Bitmap downloadCover(String u) {
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        try {
+            URL url = new URL(u);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0");
+            conn.connect();
+            if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
+            in = conn.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n, total = 0;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > 4 * 1024 * 1024) return null;
+                bos.write(buf, 0, n);
+            }
+            byte[] data = bos.toByteArray();
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+            int sample = 1;
+            int max = Math.max(opts.outWidth, opts.outHeight);
+            while (max / sample > 640) sample *= 2;
+            opts.inJustDecodeBounds = false;
+            opts.inSampleSize = sample;
+            return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception ignored) {}
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private PendingIntent cmdPi(String cmd, int code) {
@@ -143,8 +308,9 @@ public class PlayService extends Service {
 
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         if (session != null) {
-            try { session.release(); } catch (Exception ignored) {}
+            try { session.setActive(false); session.release(); } catch (Exception ignored) {}
         }
         super.onDestroy();
     }
