@@ -39,6 +39,15 @@
     </LinearLayout>
 
     <ImageButton
+        android:id="@+id/wFav"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_fav_off"
+        android:contentDescription="收藏"
+        android:tint="#D8DCE6" />
+
+    <ImageButton
         android:id="@+id/wPrev"
         android:layout_width="40dp"
         android:layout_height="40dp"

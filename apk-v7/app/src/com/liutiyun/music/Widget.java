@@ -27,20 +27,21 @@ public class Widget extends AppWidgetProvider {
             String title = Prefs.title(context);
             String artist = Prefs.artist(context);
             boolean playing = Prefs.playing(context);
-            String sig = ids.length + "|" + title + "|" + artist + "|" + playing;
-            // 播放进度约每秒同步一次，但桌面组件只展示标题/歌手/播放态；内容不变时不跨进程刷新。
+            boolean fav = Prefs.fav(context);
+            String sig = ids.length + "|" + title + "|" + artist + "|" + playing + "|" + fav;
+            // 播放进度约每秒同步一次，但桌面组件只展示标题/歌手/播放/收藏态；内容不变时不跨进程刷新。
             if (sig.equals(lastSig)) return;
             lastSig = sig;
-            render(context, mgr, ids, title, artist, playing);
+            render(context, mgr, ids, title, artist, playing, fav);
         } catch (Exception ignored) {}
     }
 
     private static void render(Context c, AppWidgetManager mgr, int[] ids) {
-        render(c, mgr, ids, Prefs.title(c), Prefs.artist(c), Prefs.playing(c));
+        render(c, mgr, ids, Prefs.title(c), Prefs.artist(c), Prefs.playing(c), Prefs.fav(c));
     }
 
     private static void render(Context c, AppWidgetManager mgr, int[] ids,
-                               String title, String artist, boolean playing) {
+                               String title, String artist, boolean playing, boolean fav) {
 
         for (int id : ids) {
             RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget);
@@ -48,7 +49,12 @@ public class Widget extends AppWidgetProvider {
             rv.setTextViewText(R.id.wArtist, artist == null || artist.length() == 0 ? "流体云音乐" : artist);
             rv.setImageViewResource(R.id.wPlay,
                     playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+            rv.setImageViewResource(R.id.wFav,
+                    fav ? R.drawable.ic_fav_on : R.drawable.ic_fav_off);
+            rv.setContentDescription(R.id.wFav, fav ? "取消收藏" : "收藏");
 
+            rv.setOnClickPendingIntent(R.id.wFav,
+                    cmdPi(c, fav ? "FAV_OFF" : "FAV_ON", 10));
             rv.setOnClickPendingIntent(R.id.wPrev, cmdPi(c, "PREV", 11));
             rv.setOnClickPendingIntent(R.id.wPlay, cmdPi(c, "TOGGLE", 12));
             rv.setOnClickPendingIntent(R.id.wNext, cmdPi(c, "NEXT", 13));

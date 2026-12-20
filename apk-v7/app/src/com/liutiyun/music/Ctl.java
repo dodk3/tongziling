@@ -71,10 +71,20 @@ public class Ctl {
         if ("STOP".equals(action)) return "window.App&&App.audio&&(App.audio.pause(),App.setSeek(0))";
         if ("NEXT".equals(action)) return "window.App&&App.next(false)";
         if ("PREV".equals(action)) return "window.App&&App.prev()";
-        if ("FAV".equals(action)) {
+        if ("FAV".equals(action) || "FAV_TOGGLE".equals(action)) {
             return "(function(){try{"
                     + "if(window.LiutiUI&&typeof LiutiUI.toggleFav==='function'){"
-                    + "LiutiUI.toggleFav();return true;}return false;"
+                    + "return LiutiUI.toggleFav()!==false;}return false;"
+                    + "}catch(e){return false;}})()";
+        }
+        if ("FAV_ON".equals(action) || "FAV_OFF".equals(action)) {
+            boolean on = "FAV_ON".equals(action);
+            return "(function(){try{"
+                    + "if(window.LiutiUI&&typeof LiutiUI.setFav==='function'){"
+                    + "return LiutiUI.setFav(" + on + ")!==false;}"
+                    + "if(window.LiutiUI&&typeof LiutiUI.toggleFav==='function'){"
+                    + "var s=App.current();var has=!!(LiutiUI.isFav&&s&&LiutiUI.isFav(s));"
+                    + "if(has!==" + on + ")LiutiUI.toggleFav();return true;}return false;"
                     + "}catch(e){return false;}})()";
         }
         if ("LYRIC".equals(action)) {

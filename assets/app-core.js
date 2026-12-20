@@ -868,6 +868,24 @@
         });
         set('seekbackward', function (d) { mediaSeekTo((audio.currentTime || 0) - ((d && d.seekOffset) || 10)); });
         set('seekforward', function (d) { mediaSeekTo((audio.currentTime || 0) + ((d && d.seekOffset) || 10)); });
+        set('setrating', function (details) {
+          try {
+            if (!window.LiutiUI) return;
+            var r = details && details.rating;
+            var wanted = null;
+            if (r) {
+              if (typeof r.heart === 'boolean') wanted = r.heart;
+              else if (typeof r.value === 'boolean') wanted = r.value;
+              else if (r.rating === 'heart') wanted = true;
+              else if (r.rating === 'none' || r.rating === null) wanted = false;
+            }
+            if (wanted === null || wanted === undefined) {
+              if (LiutiUI.toggleFav) LiutiUI.toggleFav();
+            } else if (LiutiUI.setFav) {
+              LiutiUI.setFav(!!wanted);
+            }
+          } catch (e) {}
+        });
         ['loadedmetadata', 'durationchange', 'seeked', 'ratechange'].forEach(function (ev) {
           audio.addEventListener(ev, syncMediaPosition);
         });

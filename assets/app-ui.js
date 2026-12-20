@@ -1536,23 +1536,31 @@
     if (old) old.textContent = on ? '♥' : '♡';
   }
   function toggleFav() {
-    var s = App.current(); if (!s) { toast('先播放一首歌'); return; }
+    var s = App.current(); if (!s) { toast('先播放一首歌'); return false; }
     var list = favs(), i = -1;
     list.forEach(function (x, k) { if (x.id === s.id && x.src === s.src) i = k; });
     if (i > -1) {
       list.splice(i, 1);
-      if (!saveFavs(list)) { toast('保存失败：本机存储不可用'); return; }
+      if (!saveFavs(list)) { toast('保存失败：本机存储不可用'); return false; }
       toast('已取消收藏');
     } else {
       var rec = compactSong(s);
       rec.ts = Date.now();
       list.unshift(rec);
-      if (!saveFavs(list)) { toast('保存失败：本机存储不可用'); return; }
+      if (!saveFavs(list)) { toast('保存失败：本机存储不可用'); return false; }
       toast('已收藏 · 可在「歌单 → 我的收藏」查看');
     }
     paintFav();
     App.emit('favchange');
     if ($('#detail').classList.contains('on') && currentPl && currentPl.src === 'fav') openFavDetail();
+    return true;
+  }
+  /* 系统媒体卡 / 桌面组件传入明确状态，避免 OEM 先回传“未评分”再回传“已收藏”时重复 toggle。 */
+  function setFav(on) {
+    var s = App.current();
+    if (!s) return false;
+    if (isFav(s) === !!on) { paintFav(); return true; }
+    return toggleFav();
   }
 
   /* ================= 我的 ================= */
@@ -1608,7 +1616,7 @@
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
       '<div class="li" id="liLink"><div class="lt"><b>系统联动</b><small>' + (window.LiutiNative ? '自检 / 通知卡 / 控制中心磁贴 / 深度联动' : '网页 Media Session 状态 / 歌词行 / 联动说明') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '自检' : '查看') + '</span></div>' +
-      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.9 APK：修复播放卡顿 / 媒体卡闪烁 / 系统联动自检 / 控制中心磁贴') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
+      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V8.9.1 APK：系统卡/通知/桌面组件收藏修复 / 播放卡顿修复 / 控制中心磁贴') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
       '<div class="li" id="liSet"><div class="lt"><b>服务与接口</b><small>后端地址 / 网易云 API / QQ 元数据</small></div><span class="st">设置</span></div>' +
       '<div class="li"><div class="lt"><b>页面版本</b><small>' + esc(buildVer()) + ' · 长按可复制链接强制刷新</small></div><span class="st">' + (App.online() ? '在线' : '离线') + '</span></div>' +
       '</div>');
@@ -1632,7 +1640,7 @@
       if (t.closest('#liFx')) { if (window.FX) FX.open(); return; }
       if (t.closest('#liApk')) {
         if (window.LiutiNative) return toast('已经是原生版了');
-        location.href = 'download/liutiyun-v8.9.apk';
+        location.href = 'download/liutiyun-v8.9.1.apk';
         return;
       }
       var row = t.closest('.row');
@@ -2804,7 +2812,7 @@
   };
 
   window.LiutiUI = {
-    toggleFav: toggleFav, paintFav: paintFav, favs: favs, isFav: isFav,
+    toggleFav: toggleFav, setFav: setFav, paintFav: paintFav, favs: favs, isFav: isFav,
     openFav: openFavDetail, openImport: openImportSheet,
     openImported: openImportedDetail, openLink: openLinkSheet
   };

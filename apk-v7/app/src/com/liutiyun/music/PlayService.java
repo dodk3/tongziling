@@ -104,13 +104,39 @@ public class PlayService extends MediaBrowserService {
                 @Override public void onSkipToPrevious() { Ctl.cmd(PlayService.this, "PREV"); }
                 @Override public void onSeekTo(long pos) { Ctl.cmd(PlayService.this, "SEEK:" + pos); }
                 @Override public void onSetRating(Rating rating) {
-                    Ctl.cmd(PlayService.this, "FAV");
+                    boolean rated = rating != null && rating.isRated();
+                    boolean heart = false;
+                    if (rated) {
+                        try { heart = rating.hasHeart(); } catch (Exception ignored) {}
+                    }
+                    // 部分 ROM 初始化时会回调未评分；这不是用户点击，不能误触发收藏。
+                    if (!rated) return;
+                    Ctl.cmd(PlayService.this, heart ? "FAV_ON" : "FAV_OFF");
                 }
                 @Override public void onCustomAction(String action, Bundle extras) {
                     String a = action == null ? "" : action.toLowerCase();
+                    if ("fav_on".equals(a) || "like_on".equals(a)) {
+                        Ctl.cmd(PlayService.this, "FAV_ON");
+                        return;
+                    }
+                    if ("fav_off".equals(a) || "like_off".equals(a)) {
+                        Ctl.cmd(PlayService.this, "FAV_OFF");
+                        return;
+                    }
                     if (a.contains("fav") || a.contains("favorite") || a.contains("like")
                             || a.contains("collect") || a.contains("rating")) {
-                        Ctl.cmd(PlayService.this, "FAV");
+                        Boolean wanted = null;
+                        if (extras != null) {
+                            for (String key : new String[]{"favorite", "fav", "liked", "heart", "collected"}) {
+                                if (extras.containsKey(key)) {
+                                    Object v = extras.get(key);
+                                    if (v instanceof Boolean) wanted = (Boolean) v;
+                                    else if (v != null) wanted = "1".equals(String.valueOf(v)) || "true".equalsIgnoreCase(String.valueOf(v));
+                                    break;
+                                }
+                            }
+                        }
+                        Ctl.cmd(PlayService.this, wanted == null ? "FAV" : (wanted ? "FAV_ON" : "FAV_OFF"));
                     }
                 }
             });
@@ -421,7 +447,7 @@ public class PlayService extends MediaBrowserService {
         if (coverBmp != null) b.setLargeIcon(coverBmp);
 
         b.addAction(fav ? R.drawable.ic_fav_on : R.drawable.ic_fav_off,
-                fav ? "取消收藏" : "收藏", cmdPi("FAV", 20));
+                fav ? "取消收藏" : "收藏", cmdPi(fav ? "FAV_OFF" : "FAV_ON", 20));
         b.addAction(android.R.drawable.ic_media_previous, "上一首", cmdPi("PREV", 21));
         b.addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
                 playing ? "暂停" : "播放", cmdPi(playing ? "PAUSE" : "PLAY", 22));
@@ -485,8 +511,14 @@ public class PlayService extends MediaBrowserService {
                                 | PlaybackState.ACTION_SKIP_TO_NEXT
                                 | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                                 | PlaybackState.ACTION_SEEK_TO
-                                | PlaybackState.ACTION_SET_RATING)
-                        .setState(state, pos, playing ? 1f : 0f, SystemClock.elapsedRealtime());
+                                | PlaybackState.ACTION_SET_RATING);
+                try {
+                    st.addCustomAction(new PlaybackState.CustomAction.Builder(
+                            fav ? "FAV_OFF" : "FAV_ON",
+                            fav ? "取消收藏" : "收藏",
+                            fav ? R.drawable.ic_fav_on : R.drawable.ic_fav_off).build());
+                } catch (Exception ignored) {}
+                st.setState(state, pos, playing ? 1f : 0f, SystemClock.elapsedRealtime());
                 session.setPlaybackState(st.build());
                 lastPlayState = state;
                 lastPlaybackStatePush = now;
@@ -576,7 +608,7 @@ public class PlayService extends MediaBrowserService {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.9");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.9.1");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();
