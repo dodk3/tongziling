@@ -43,15 +43,25 @@
       ' data-ba="' + esc(String(s.artist || '').split(' / ')[0]) + '">' + esc(s.album) + '</a>';
   }
 
+  /* 行 DOM 只存 id/src，长按或点 ⋯ 时从这里取回完整歌曲对象 */
+  var rowSongMap = new Map();
+  function rememberSong(s) {
+    if (!s || s.id == null) return;
+    rowSongMap.set(String(s.src) + ':' + String(s.id), s);
+    if (rowSongMap.size > 1500) rowSongMap.delete(rowSongMap.keys().next().value);
+  }
+
   function songRow(s, i, opt) {
     opt = opt || {};
+    rememberSong(s);
     return '<div class="row' + (opt.cls ? ' ' + opt.cls : '') + '" data-i="' + i + '" data-src="' + s.src + '" data-id="' + esc(s.id) + '">' +
       (opt.handle ? '<span class="fav-handle" aria-label="拖动排序">⋮⋮</span>' : '') +
       '<span class="no">' + (i + 1) + '</span>' +
       '<div class="ck">' + (s.cover ? '<img src="' + esc(s.cover) + '" loading="lazy" alt="">' : '♪') + '</div>' +
       '<div class="ri"><b>' + esc(s.name) + '</b><small>' + aLink(s) + bLink(s) +
       (s.src === 'qq' ? ' <em class="tagq">QQ</em>' : '') + '</small></div>' +
-      '<span class="du">' + (s.dur ? fmt(s.dur) : '') + '</span></div>';
+      '<span class="du">' + (s.dur ? fmt(s.dur) : '') + '</span>' +
+      '<button class="row-more" data-more aria-label="更多操作">⋯</button></div>';
   }
 
   function paintServerTip() {
@@ -1821,21 +1831,6 @@
   /* ================= 导入到网易云歌单 ================= */
   var ncmImpAfterLogin = false, ncmImpBusy = false, ncmImpCur = null, ncmImpList = [];
 
-  function ensureNcmImpBtn() {
-    var badges = $('#pBadges'); if (!badges) return;
-    var cur = App.current();
-    var b = $('#ncmImpBtn');
-    if (!b) {
-      b = document.createElement('button');
-      b.className = 'v6-dl ncm-imp';
-      b.id = 'ncmImpBtn';
-      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4a7.5 7.5 0 0 0-6.9 4.56A6 6 0 0 0 6 20h13a5 5 0 0 0 .35-9.96zM13 13v4h-2v-4H8l4-4 4 4h-3z"/></svg>导入网易云';
-      b.onclick = function (e) { e.stopPropagation(); openNcmImport(); };
-      badges.appendChild(b);
-    }
-    b.style.display = (cur && cur.src === 'netease') ? '' : 'none';
-  }
-
   function ncmImpSheet() {
     var s = $('#ncmImpSheet'); if (s) return s;
     s = document.createElement('div');
@@ -1922,8 +1917,8 @@
     });
   }
 
-  function openNcmImport() {
-    var cur = App.current();
+  function openNcmImport(song) {
+    var cur = song || ncmImpCur || App.current();
     if (!cur || cur.src !== 'netease') { toast('仅支持网易云歌曲（QQ 暂不支持）'); return; }
     ncmImpCur = cur;
     var s = ncmImpSheet();
@@ -1933,6 +1928,89 @@
     s.classList.add('on');
     if (!S.ncmCk) showNcmImpLogin('还没有登录网易云音乐');
     else loadNcmImpList();
+  }
+
+  /* ================= 歌曲行操作菜单（长按 / ⋯ / 右键） ================= */
+  function openSongActions(song) {
+    if (!song) return;
+    var sheet = $('#songActSheet');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.className = 'sheet'; sheet.id = 'songActSheet';
+      document.getElementById('app').appendChild(sheet);
+      sheet.addEventListener('click', function (e) {
+        if (e.target.closest('[data-close]')) { sheet.classList.remove('on'); return; }
+        var imp = e.target.closest('#actNcmImport');
+        if (imp && !imp.disabled) {
+          var cur = actSong;
+          sheet.classList.remove('on');
+          openNcmImport(cur);
+        }
+      });
+    }
+    var canNcm = song.src === 'netease';
+    sheet.innerHTML = '<div class="mask" data-close></div><div class="panel act-panel">' +
+      '<div class="act-head"><b>' + esc(song.name || '未命名') + '</b><small>' + esc(song.artist || '未知歌手') + '</small></div>' +
+      (canNcm
+        ? '<button class="act-item primary" id="actNcmImport"><svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4a7.5 7.5 0 0 0-6.9 4.56A6 6 0 0 0 6 20h13a5 5 0 0 0 .35-9.96zM13 13v4h-2v-4H8l4-4 4 4h-3z"/></svg>加入网易云歌单</button>'
+        : '<div class="act-item disabled">加入网易云歌单<small>QQ 歌曲这次不支持</small></div>') +
+      '<button class="act-cancel" data-close>取消</button></div>';
+    actSong = song;
+    sheet.classList.add('on');
+  }
+  var actSong = null;
+
+  function initRowGestures() {
+    var pressTimer = null, pressStart = null, pressRow = null, suppressClickUntil = 0;
+    function songOf(row) {
+      if (!row || !row.dataset) return null;
+      return rowSongMap.get(String(row.dataset.src) + ':' + String(row.dataset.id)) || null;
+    }
+    /* ⋯ 按钮：捕获阶段拦截，避免触发整行播放 */
+    document.addEventListener('click', function (e) {
+      var more = e.target.closest && e.target.closest('[data-more]');
+      if (more) {
+        e.preventDefault(); e.stopPropagation();
+        var row = more.closest('.row[data-id]');
+        var s = songOf(row);
+        if (s) openSongActions(s);
+        return;
+      }
+      if (Date.now() < suppressClickUntil) {
+        var r = e.target.closest && e.target.closest('.row');
+        if (r) { e.preventDefault(); e.stopPropagation(); }
+      }
+    }, true);
+    document.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('a,button,input,.fav-handle')) return;
+      var row = e.target.closest && e.target.closest('.row[data-id]');
+      if (!row) return;
+      pressRow = row;
+      pressStart = { x: e.clientX, y: e.clientY };
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function () {
+        suppressClickUntil = Date.now() + 450;
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
+        var s = songOf(pressRow);
+        if (s) openSongActions(s);
+      }, 520);
+    });
+    function cancelPress(e) {
+      if (!pressTimer) return;
+      if (e && e.type === 'pointermove' && pressStart &&
+          Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) < 10) return;
+      clearTimeout(pressTimer); pressTimer = null;
+    }
+    document.addEventListener('pointermove', cancelPress);
+    document.addEventListener('pointerup', cancelPress);
+    document.addEventListener('pointercancel', cancelPress);
+    document.addEventListener('contextmenu', function (e) {
+      var row = e.target.closest && e.target.closest('.row[data-id]');
+      if (!row) return;
+      e.preventDefault();
+      var s = songOf(row);
+      if (s) openSongActions(s);
+    });
   }
 
   /* ================= 音乐账号弹层 ================= */
@@ -3031,7 +3109,7 @@
   window.LiutiUI = {
     toggleFav: toggleFav, setFav: setFav, paintFav: paintFav, favs: favs, isFav: isFav,
     openFav: openFavDetail, openImport: openImportSheet,
-    openImported: openImportedDetail, openLink: openLinkSheet, openNcmImport: openNcmImport
+    openImported: openImportedDetail, openLink: openLinkSheet, openNcmImport: openNcmImport, openSongActions: openSongActions
   };
 
   function boot() {
@@ -3074,13 +3152,7 @@
       });
     }
     App.backendVer().then(function (v) { if (v !== null && S.view === 'me') renderMe(); });
-    var badgeBox = $('#pBadges');
-    if (badgeBox) {
-      new MutationObserver(function () { ensureNcmImpBtn(); }).observe(badgeBox, { childList: true });
-      App.on('song', function () { setTimeout(ensureNcmImpBtn, 0); });
-      App.on('meta', function () { setTimeout(ensureNcmImpBtn, 0); });
-      setTimeout(ensureNcmImpBtn, 400);
-    }
+    initRowGestures();
     if (S.qqCk) App.qqProfile().then(function () { if (S.view === 'me') renderMe(); });
     if (S.ncmCk) App.ncmProfile().then(function () { if (S.view === 'me') renderMe(); });
 

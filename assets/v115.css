@@ -148,9 +148,6 @@
 }
 
 /* ===== 播放页：导入到网易云歌单 ===== */
-.v6-dl.ncm-imp{border-color:rgba(255,96,96,.36);background:rgba(255,96,96,.12);color:#ffb6b6}
-.v6-dl.ncm-imp:hover{background:rgba(255,96,96,.2)}
-.v6-dl.ncm-imp svg{width:12px;height:12px;fill:currentColor}
 /* 固定深色玻璃，避免浅色主题下白字白底 */
 .sheet .panel.ncmimp-panel{
   display:flex;flex-direction:column;max-height:82vh;overflow:hidden;max-width:560px;margin:0 auto;
@@ -198,3 +195,36 @@
   .hd .brand{font-size:13.5px}
   .hd .brand small{display:none}
 }
+
+/* ===== 歌曲行「更多」按钮与操作菜单 ===== */
+.row-more{
+  flex:none;width:30px;height:30px;border:0;border-radius:50%;background:transparent;
+  color:var(--dim2,#98a0b3);font-size:19px;line-height:1;cursor:pointer;padding:0;
+  display:grid;place-items:center;-webkit-tap-highlight-color:transparent;
+}
+.row-more:active{background:var(--card);color:var(--txt,#fff)}
+@media (hover:hover){ .row-more{opacity:.55} .row:hover .row-more{opacity:1} }
+.sheet .panel.act-panel{
+  max-width:480px;margin:0 auto;padding:16px 16px calc(14px + env(safe-area-inset-bottom));
+  color:#fff!important;background:linear-gradient(180deg,#151824 0%,#0a0c13 100%)!important;
+  border-top:1px solid rgba(255,255,255,.09);box-shadow:0 -18px 50px rgba(0,0,0,.55);
+}
+.act-head{padding:4px 6px 12px;min-width:0}
+.act-head b{display:block;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-head small{display:block;margin-top:3px;font-size:11.5px;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-item{
+  display:flex;align-items:center;gap:10px;width:100%;padding:13px 14px;border-radius:13px;
+  border:1px solid rgba(255,96,96,.3);background:rgba(255,96,96,.12);color:#ffb6b6;
+  font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;text-align:left;
+}
+.act-item svg{width:17px;height:17px;fill:currentColor;flex:none}
+.act-item:active{background:rgba(255,96,96,.2)}
+.act-item.disabled{display:block;color:rgba(255,255,255,.38);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.09);cursor:not-allowed;font-weight:500}
+.act-item.disabled small{display:block;margin-top:3px;font-size:11px;font-weight:400;color:rgba(255,255,255,.35)}
+.act-cancel{
+  width:100%;margin-top:9px;padding:13px;border-radius:13px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.06);color:rgba(255,255,255,.82);font-size:14px;font-family:inherit;cursor:pointer;
+}
+
+/* 长按歌曲行不触发系统选词/呼叫菜单 */
+#stage .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
