@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.9.5");
+        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.9.6");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
@@ -280,6 +280,14 @@ public class MainActivity extends Activity {
         super.onResume();
         /* 从悬浮窗权限页返回后，若之前开着歌词则自动补上 */
         if (Prefs.floatWanted(this)) FloatLyric.enable(this, true);
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.LiutiFloat&&LiutiFloat.resume&&LiutiFloat.resume()", null);
+                }
+            }
+        }, 500);
     }
 
     @Override

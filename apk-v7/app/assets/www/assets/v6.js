@@ -935,7 +935,7 @@
     var N = window.LiutiNative;
     var ok = !!(N && N.lyricFloat);
     var on = (localStorage.getItem(KEY) === '1') || LSget(KEY, false) === true;
-    var last = '', timer = null, lastInfo = '';
+    var last = '', timer = null, lastInfo = '', pendingPermission = false;
 
     function supported() { return ok; }
     function isOn() { return ok && on; }
@@ -988,13 +988,7 @@
         push(c.line, c.info, c.playing);
       }
     }
-    function start() {
-      if (!ok) return;
-      if (N.hasOverlay && !N.hasOverlay()) {
-        try { N.lyricFloat(true); } catch (e) {}
-        request();
-        return;
-      }
+    function activate() {
       on = true;
       try { localStorage.setItem(KEY, '1'); } catch (e) {}
       window.__liutiFloatOn = true;
@@ -1002,6 +996,23 @@
       clearInterval(timer);
       timer = setInterval(tick, 350);
       tick(); paintRow();
+    }
+    function start() {
+      if (!ok) return;
+      if (N.hasOverlay && !N.hasOverlay()) {
+        pendingPermission = true;
+        request();
+        return;
+      }
+      pendingPermission = false;
+      activate();
+    }
+    function resumePermission() {
+      if (!pendingPermission) return;
+      if (!N.hasOverlay || N.hasOverlay()) {
+        pendingPermission = false;
+        activate();
+      }
     }
     function stop() {
       on = false;
@@ -1019,7 +1030,7 @@
     /* 原生悬浮窗“关闭”按钮回调，以及系统媒体卡歌词按钮 */
     try {
       w.__liutiFloatStop = stop;
-      w.LiutiFloat = { toggle: toggle, start: start, stop: stop, isOn: isOn };
+      w.LiutiFloat = { toggle: toggle, start: start, stop: stop, resume: resumePermission, isOn: isOn };
     } catch (e) {}
 
     function paintRow() {
@@ -1033,6 +1044,10 @@
     function init() {
       if (!ok) return;
       if (on) { setTimeout(start, 900); }
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) setTimeout(resumePermission, 300);
+      });
+      window.addEventListener('focus', function () { setTimeout(resumePermission, 300); });
       window.addEventListener('liuti:floatoff', function () { stop(); App.toast('桌面歌词已关闭'); });
     }
     return { supported: supported, on: isOn, toggle: toggle, start: start, stop: stop, init: init, paint: paintRow };
