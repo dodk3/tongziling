@@ -953,10 +953,9 @@
       return e ? (e.textContent || '').trim() : '';
     }
     function cur() {
-      var e = document.querySelector('#lyrTrack .lrc-line.on .content-text')
+      var lineEl = document.querySelector('#lyrTrack .lrc-line.on .content-text')
         || document.querySelector('#lyrTrack .lrc-line.on .content');
-      var e = nx.querySelector('.content-text') || nx.querySelector('.content');
-      var legacyLine = e ? (e.textContent || '').trim() : '';
+      var legacyLine = lineEl ? (lineEl.textContent || '').trim() : '';
       var globalLine = '';
       try { globalLine = (window.LiutiLyric && LiutiLyric.currentLine) ? String(LiutiLyric.currentLine() || '').trim() : ''; } catch (err) {}
       var t = legacyLine || globalLine;
@@ -991,7 +990,11 @@
     }
     function start() {
       if (!ok) return;
-      if (on && N.hasOverlay && !N.hasOverlay()) { request(); return; }
+      if (N.hasOverlay && !N.hasOverlay()) {
+        try { N.lyricFloat(true); } catch (e) {}
+        request();
+        return;
+      }
       on = true;
       try { localStorage.setItem(KEY, '1'); } catch (e) {}
       window.__liutiFloatOn = true;
@@ -1020,7 +1023,7 @@
     } catch (e) {}
 
     function paintRow() {
-      var r = $('#liV6Float'); if (!r) return;
+      var r = $('#liFloat') || $('#liV6Float'); if (!r) return;
       var st = r.querySelector('.st');
       var sub = r.querySelector('small');
       if (st) { st.textContent = on ? '已开' : '关闭'; st.classList.toggle('on', on); }

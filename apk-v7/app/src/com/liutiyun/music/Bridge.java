@@ -35,7 +35,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.9.4"; }
+    public String version() { return "8.9.5"; }
 
     @JavascriptInterface
     public boolean isVivo() { return Oem.isVivo(); }
@@ -140,7 +140,7 @@ public class Bridge {
         JSONObject o = new JSONObject();
         try {
             o.put("native", true);
-            o.put("version", "8.9.4");
+            o.put("version", "8.9.5");
             o.put("brand", Oem.brandLabel());
             o.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
             o.put("model", Build.MODEL == null ? "" : Build.MODEL);
