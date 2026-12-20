@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.0.4");
+        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.0.5");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
@@ -147,8 +147,7 @@ public class MainActivity extends Activity {
         pendingCmd = null;
         main.postDelayed(new Runnable() {
             @Override public void run() {
-                String js = Ctl.jsFor(cmd);
-                if (js != null && Ctl.wv != null) Ctl.eval(js);
+                if (Ctl.wv != null) Ctl.cmd(MainActivity.this, cmd);
             }
         }, 1500);
     }

@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadata;
+import android.media.Rating;
 import android.media.browse.MediaBrowser;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -73,9 +74,13 @@ public class PlayService extends MediaBrowserService {
                 @Override public void onSkipToNext() { Ctl.cmd(PlayService.this, "NEXT"); }
                 @Override public void onSkipToPrevious() { Ctl.cmd(PlayService.this, "PREV"); }
                 @Override public void onSeekTo(long pos) { Ctl.cmd(PlayService.this, "SEEK:" + pos); }
+                @Override public void onSetRating(Rating rating) {
+                    Ctl.cmd(PlayService.this, "FAV");
+                }
                 @Override public void onCustomAction(String action, Bundle extras) {
-                    if ("cn.wenyu.bodian.media.favorite".equals(action)
-                            || "com.liutiyun.music.FAV".equals(action)) {
+                    String a = action == null ? "" : action.toLowerCase();
+                    if (a.contains("fav") || a.contains("favorite") || a.contains("like")
+                            || a.contains("collect") || a.contains("rating")) {
                         Ctl.cmd(PlayService.this, "FAV");
                     }
                 }
@@ -83,6 +88,7 @@ public class PlayService extends MediaBrowserService {
             try {
                 session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
                         | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+                session.setRatingType(Rating.RATING_HEART);
                 setSessionToken(session.getSessionToken());
             } catch (Exception ignored) {}
             session.setActive(true);
@@ -248,7 +254,8 @@ public class PlayService extends MediaBrowserService {
                             | PlaybackState.ACTION_STOP
                             | PlaybackState.ACTION_SKIP_TO_NEXT
                             | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                            | PlaybackState.ACTION_SEEK_TO)
+                            | PlaybackState.ACTION_SEEK_TO
+                            | PlaybackState.ACTION_SET_RATING)
                     .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
                             pos, playing ? 1f : 0f);
             session.setPlaybackState(st.build());
@@ -261,6 +268,9 @@ public class PlayService extends MediaBrowserService {
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
                     .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
+            try {
+                md.putRating(MediaMetadata.METADATA_KEY_USER_RATING, Rating.newHeartRating(fav));
+            } catch (Exception ignored) {}
             if (coverBmp != null) {
                 md.putBitmap(MediaMetadata.METADATA_KEY_ART, coverBmp);
                 md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, coverBmp);
@@ -327,7 +337,7 @@ public class PlayService extends MediaBrowserService {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.4");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.5");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();

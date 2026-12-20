@@ -2,11 +2,14 @@ package com.liutiyun.music;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.WebView;
 
 /** 原生控件（通知 / 小组件 / 媒体会话）向网页播放内核下发指令。 */
 public class Ctl {
     public static WebView wv;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     public static void eval(final String js) {
         final WebView w = wv;
@@ -20,11 +23,11 @@ public class Ctl {
     }
 
     public static void cmd(Context c, String action) {
-        String js = jsFor(action);
+        final String js = jsFor(action);
         if (js == null) return;
 
         if (wv != null) {
-            eval(js);
+            dispatch(js, 0);
             return;
         }
         /* 页面没起来：拉起 Activity，由它加载完成后补投 */
@@ -36,6 +39,26 @@ public class Ctl {
         } catch (Exception ignored) {}
     }
 
+    /** 收藏 / 歌词依赖页面脚本已初始化；页面尚未 ready 时短重试，避免点击静默丢失。 */
+    private static void dispatch(final String js, final int attempt) {
+        final WebView w = wv;
+        if (w == null) return;
+        w.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    w.evaluateJavascript(js, value -> {
+                        boolean ready = !"false".equals(value);
+                        if (!ready && attempt < 10) {
+                            MAIN.postDelayed(() -> dispatch(js, attempt + 1), 450);
+                        }
+                    });
+                } catch (Exception e) {
+                    if (attempt < 10) MAIN.postDelayed(() -> dispatch(js, attempt + 1), 450);
+                }
+            }
+        });
+    }
+
     public static String jsFor(String action) {
         if (action == null) return null;
         if ("TOGGLE".equals(action)) return "window.App&&App.toggle()";
@@ -44,8 +67,18 @@ public class Ctl {
         if ("STOP".equals(action)) return "window.App&&App.audio&&(App.audio.pause(),App.setSeek(0))";
         if ("NEXT".equals(action)) return "window.App&&App.next(false)";
         if ("PREV".equals(action)) return "window.App&&App.prev()";
-        if ("FAV".equals(action)) return "window.LiutiUI&&LiutiUI.toggleFav()";
-        if ("LYRIC".equals(action)) return "window.LiutiFloat&&LiutiFloat.toggle()";
+        if ("FAV".equals(action)) {
+            return "(function(){try{"
+                    + "if(window.LiutiUI&&typeof LiutiUI.toggleFav==='function'){"
+                    + "LiutiUI.toggleFav();return true;}return false;"
+                    + "}catch(e){return false;}})()";
+        }
+        if ("LYRIC".equals(action)) {
+            return "(function(){try{"
+                    + "if(window.LiutiFloat&&typeof LiutiFloat.toggle==='function'){"
+                    + "LiutiFloat.toggle();return true;}return false;"
+                    + "}catch(e){return false;}})()";
+        }
         if (action.startsWith("SEEK:")) {
             try {
                 long ms = Long.parseLong(action.substring(5));
