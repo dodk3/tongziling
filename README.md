@@ -35,7 +35,7 @@
 
 ### Android APK V8.9.1
 
-- 下载：[liutiyun-v8.9.1.apk](https://dodk3.github.io/tongziling/download/liutiyun-v8.9.1.apk)
+- 下载：[liutiyun-v8.9.1-cover.apk](https://dodk3.github.io/tongziling/download/liutiyun-v8.9.1-cover.apk)
 - 覆盖安装：沿用原签名证书（SHA-256 `a05b2b27…d2098e`），可直接覆盖旧版；首次启动请允许通知权限，锁屏 / 控制中心媒体卡由系统接管。
 - V8.9.1 修复：系统媒体卡爱心、通知收藏动作、桌面小组件爱心和网页收藏状态统一；未评分回调不再误触发收藏。
 - V8.9 修复：避免与 WebView 播放内核重复申请音频焦点；进度同步降频，桌面小组件内容不变时不刷新；歌词页不可见时暂停 AMLL 空转。
@@ -67,7 +67,7 @@ assets/app-ui.js         # 页面渲染、事件和交互
 assets/v11-*.css/js      # V11 播放器、歌词、浏览页和视频动效
 assets/v115.css          # V11.5 歌词快捷开关 / 本机歌单 / 队列样式
 apk-v7/                  # Android V8 APK 源码与构建脚本
-download/liutiyun-v8.9.1.apk # Android V8.9.6 安装包
+download/liutiyun-v8.9.1-cover.apk # Android V8.9.6 安装包
 assets/amll-bridge.*     # AMLL 歌词数据适配与样式覆盖
 assets/vendor/amll-*     # AMLL Core 浏览器打包产物及许可证
 assets/v12-cinema.*      # V11.2 播放器入场动效
