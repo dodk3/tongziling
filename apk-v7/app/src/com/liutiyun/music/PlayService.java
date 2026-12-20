@@ -10,6 +10,9 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.Rating;
 import android.media.browse.MediaBrowser;
@@ -36,10 +39,18 @@ import java.util.List;
 public class PlayService extends MediaBrowserService {
 
     private static final String CH_ID = "liuti_play";
+    private static final String BG_CH_ID = "liuti_bg_silent";
     private static final int NID = 73;
     private static final String PKG = "com.liutiyun.music";
 
     private static volatile PlayService instance;
+
+    private static boolean isVivo() {
+        String m = Build.MANUFACTURER;
+        String b = Build.BRAND;
+        String s = ((m == null ? "" : m) + " " + (b == null ? "" : b)).toLowerCase();
+        return s.contains("vivo") || s.contains("iqoo");
+    }
 
     private MediaSession session;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -48,6 +59,13 @@ public class PlayService extends MediaBrowserService {
     private Bitmap coverBmp;
     private int coverLoading = 0;
     private String extrasSig = "";
+    private boolean fallbackVisible = false;
+    private AudioManager audioManager;
+    private AudioManager.OnAudioFocusChangeListener focusListener;
+    private AudioFocusRequest focusRequest;
+    private boolean hasAudioFocus = false;
+    private boolean resumeOnFocusGain = false;
+    private boolean focusPauseIssued = false;
 
     @Override
     public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
@@ -65,6 +83,7 @@ public class PlayService extends MediaBrowserService {
         super.onCreate();
         instance = this;
         createChannel();
+        initAudioFocus();
         try {
             session = new MediaSession(this, "LiutiSession");
             session.setCallback(new MediaSession.Callback() {
@@ -104,6 +123,7 @@ public class PlayService extends MediaBrowserService {
         Notification n = buildNotification();
         pushForeground(n);
         updateSession();
+        syncAudioFocus(Prefs.playing(this));
         return START_STICKY;
     }
 
@@ -137,6 +157,95 @@ public class PlayService extends MediaBrowserService {
         Notification n = buildNotification();
         pushForeground(n);
         updateSession();
+        syncAudioFocus(Prefs.playing(this));
+    }
+
+    /** 系统音频焦点：播放时抢占，其他音乐 App 播放时让出并暂停，避免两首歌同时响。 */
+    private void initAudioFocus() {
+        try {
+            audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+            focusListener = new AudioManager.OnAudioFocusChangeListener() {
+                @Override public void onAudioFocusChange(int change) {
+                    if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                        hasAudioFocus = true;
+                        if (resumeOnFocusGain) {
+                            resumeOnFocusGain = false;
+                            focusPauseIssued = false;
+                            Ctl.cmd(PlayService.this, "PLAY");
+                        }
+                    } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                            || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                        hasAudioFocus = false;
+                        if (Prefs.playing(PlayService.this)) {
+                            resumeOnFocusGain = true;
+                            focusPauseIssued = true;
+                            Ctl.cmd(PlayService.this, "PAUSE");
+                        }
+                    } else if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                        hasAudioFocus = false;
+                        resumeOnFocusGain = false;
+                        focusPauseIssued = false;
+                        if (Prefs.playing(PlayService.this)) Ctl.cmd(PlayService.this, "PAUSE");
+                        abandonFocus();
+                    }
+                }
+            };
+        } catch (Exception ignored) {}
+    }
+
+    private void syncAudioFocus(boolean playing) {
+        try {
+            if (audioManager == null || focusListener == null) return;
+            if (playing) {
+                if (!hasAudioFocus) {
+                    int r = requestFocus();
+                    hasAudioFocus = r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+                    if (hasAudioFocus) resumeOnFocusGain = false;
+                }
+            } else if (!resumeOnFocusGain) {
+                abandonFocus();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @SuppressWarnings("deprecation")
+    private int requestFocus() {
+        if (audioManager == null || focusListener == null) return AudioManager.AUDIOFOCUS_REQUEST_FAILED;
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (focusRequest == null) {
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build();
+                focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                        .setAudioAttributes(attrs)
+                        .setAcceptsDelayedFocusGain(false)
+                        .setWillPauseWhenDucked(true)
+                        .setOnAudioFocusChangeListener(focusListener)
+                        .build();
+            }
+            return audioManager.requestAudioFocus(focusRequest);
+        }
+        return audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void abandonFocus() {
+        try {
+            if (audioManager == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                if (focusRequest != null) {
+                    audioManager.abandonAudioFocusRequest(focusRequest);
+                    focusRequest = null;
+                }
+            } else if (focusListener != null) {
+                audioManager.abandonAudioFocus(focusListener);
+            }
+            hasAudioFocus = false;
+            resumeOnFocusGain = false;
+            focusPauseIssued = false;
+        } catch (Exception ignored) {}
     }
 
     private void pushForeground(Notification n) {
@@ -155,7 +264,10 @@ public class PlayService extends MediaBrowserService {
         } catch (Exception e) {
             if (!started) {
                 try {
-                    startForeground(NID, n);
+                    // 极少数 ROM 不接受静默前台通道时，回退到可见低优先级通知。
+                    fallbackVisible = true;
+                    Notification n2 = buildNotification();
+                    startForeground(NID, n2);
                     started = true;
                 } catch (Exception ignored) {}
             }
@@ -164,13 +276,21 @@ public class PlayService extends MediaBrowserService {
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null) return;
             NotificationChannel ch = new NotificationChannel(
                     CH_ID, "播放控制", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("流体云音乐播放状态与控制");
             ch.setShowBadge(false);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (nm != null) nm.createNotificationChannel(ch);
+            nm.createNotificationChannel(ch);
+            // vivo/iQOO：前台服务保活通道，系统原子卡由 MediaSession 提供，不再重复显示系统通知卡。
+            NotificationChannel bg = new NotificationChannel(
+                    BG_CH_ID, "后台播放保活", NotificationManager.IMPORTANCE_NONE);
+            bg.setDescription("仅维持后台播放，不显示通知");
+            bg.setShowBadge(false);
+            bg.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
+            nm.createNotificationChannel(bg);
         }
     }
 
@@ -195,7 +315,23 @@ public class PlayService extends MediaBrowserService {
         if (Build.VERSION.SDK_INT >= 23) piFlags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent contentPi = PendingIntent.getActivity(this, 1, open, piFlags);
 
+        boolean vivoHidden = isVivo() && !fallbackVisible && Build.VERSION.SDK_INT >= 26;
         Notification.Builder b;
+        if (vivoHidden) {
+            // 只保留前台服务凭证；通知中心不再出现第二张音乐卡。
+            b = new Notification.Builder(this, BG_CH_ID);
+            b.setSmallIcon(R.drawable.ic_lyric)
+                    .setContentTitle("流体云音乐")
+                    .setContentText(playing ? "后台播放中" : "已暂停")
+                    .setContentIntent(contentPi)
+                    .setCategory(Notification.CATEGORY_SERVICE)
+                    .setVisibility(Notification.VISIBILITY_SECRET)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setShowWhen(false)
+                    .setLocalOnly(true);
+            return b.build();
+        }
         if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CH_ID);
         else b = new Notification.Builder(this);
 
@@ -240,8 +376,11 @@ public class PlayService extends MediaBrowserService {
             boolean playing = Prefs.playing(this);
             boolean fav = Prefs.fav(this);
             String lyricLine = Prefs.line(this);
-            String subtitle = (lyricLine != null && lyricLine.trim().length() > 0)
+            String sub = (lyricLine != null && lyricLine.trim().length() > 0)
                     ? lyricLine.trim() : artist;
+            String cardTitle = (artist != null && artist.trim().length() > 0)
+                    ? title + " - " + artist : title;
+            String lrcAll = Prefs.lrc(this);
             long dur = Prefs.duration(this);
             long pos = Prefs.position(this);
             if (dur > 0 && pos > dur) pos = dur;
@@ -261,13 +400,22 @@ public class PlayService extends MediaBrowserService {
             session.setPlaybackState(st.build());
 
             MediaMetadata.Builder md = new MediaMetadata.Builder()
-                    .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, subtitle)
+                    // 对齐网易云样式：第一行「歌名 - 歌手」，第二行显示当前歌词，没有歌词时回退歌手。
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, cardTitle)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, cardTitle)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, sub)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, sub)
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST, artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, album)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION,
+                            lyricLine != null && lyricLine.trim().length() > 0 ? lyricLine.trim() : album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
+            if (sub != null && sub.length() > 0) {
+                try { md.putString("android.media.metadata.LYRIC", sub); } catch (Exception ignored) {}
+            }
+            if (lrcAll != null && lrcAll.length() > 0) {
+                try { md.putString("android.media.metadata.LRC", lrcAll); } catch (Exception ignored) {}
+            }
             try {
                 md.putRating(MediaMetadata.METADATA_KEY_USER_RATING, Rating.newHeartRating(fav));
             } catch (Exception ignored) {}
@@ -286,7 +434,7 @@ public class PlayService extends MediaBrowserService {
                 this.extrasSig = extrasSig;
                 Bundle ex = new Bundle();
                 ex.putString("ofm.song_id", lrcId.length() > 0 ? lrcId : title);
-                ex.putString("ofm.title", title);
+                ex.putString("ofm.title", cardTitle);
                 ex.putBoolean("ofm.favorite", fav);
                 ex.putString("ofm.lrc", lrc);
                 ex.putString("lrc", lrc);
@@ -337,7 +485,7 @@ public class PlayService extends MediaBrowserService {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.5");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 LiutiMusic/8.0.6");
             conn.connect();
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) return null;
             in = conn.getInputStream();
@@ -377,6 +525,7 @@ public class PlayService extends MediaBrowserService {
     @Override
     public void onDestroy() {
         if (instance == this) instance = null;
+        abandonFocus();
         if (session != null) {
             try { session.setActive(false); session.release(); } catch (Exception ignored) {}
         }

@@ -27,7 +27,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.0.5"; }
+    public String version() { return "8.0.6"; }
 
     @JavascriptInterface
     public boolean isVivo() {
