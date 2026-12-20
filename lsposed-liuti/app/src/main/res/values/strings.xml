@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">流体云原子桥</string>
+    <string name="xposed_description">让流体云音乐接入 vivo 原子随身听与原子岛，显示滚动歌词并同步收藏状态</string>
+    <string name="status_active">模块已激活（v%1$s）</string>
+    <string name="status_inactive">模块未激活</string>
+    <string name="scope_hint">在 Vector 或 LSPosed 中启用本模块，并勾选以下作用域：\n• 原子随身听（com.vivo.musicwidgetmix）\n• 系统界面插件（com.vivo.systemuiplugin）\n\n还要在系统「原子随身听 → 音源应用管理」里允许「流体云音乐」，在「全部应用」里添加流体云音乐。然后强制停止原子随身听，或重启手机，让钩子生效。</string>
+    <string name="feature_summary">本模块只改 vivo 私有卡片：让原子随身听和原子岛读取流体云音乐 MediaSession 里的 ofm.lrc 与 ofm.favorite。\n\n需要先安装流体云音乐 APK（V8.9.1 及以上）并正在播放歌曲。\n\n不需要时可在 LSPosed 里关闭本模块，不会改动系统 APK。</string>
+</resources>

@@ -1,0 +1,35 @@
+# Gradle 与 Android 构建产物
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+captures/
+
+# 编辑器和系统文件
+.idea/
+*.iml
+.DS_Store
+*.swp
+*.bak
+
+# 签名与安装包
+*.keystore
+*.jks
+*.apk
+*.aab
+*.ap_
+*.idsig
+
+# 本机调试和参考材料
+work/
+tools/
+
+*.p12
+*.pfx
+*.pem
+*.key
+*.log
+.env
+.env.*
+keystore.properties
