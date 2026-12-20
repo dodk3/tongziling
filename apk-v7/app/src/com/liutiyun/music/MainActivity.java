@@ -82,11 +82,21 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.9.3");
+        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.9.4");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
         CookieManager.getInstance().setAcceptCookie(true);
+
+        if (Build.VERSION.SDK_INT >= 24) {
+            android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(
+                    new android.webkit.ServiceWorkerClient() {
+                        @Override
+                        public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                            return serveBundled(request != null ? request.getUrl() : null);
+                        }
+                    });
+        }
 
         webView.addJavascriptInterface(new Bridge(this), "LiutiNative");
         Ctl.wv = webView;

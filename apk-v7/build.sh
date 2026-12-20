@@ -12,7 +12,7 @@ SDK="${ANDROID_SDK:-$OLD_TOOL/sdk}"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 
-APP=liutiyun-v8.9.3
+APP=liutiyun-v8.9.4
 rm -rf out && mkdir -p out/gen out/classes out/dex
 
 echo "== aapt2 compile res =="
