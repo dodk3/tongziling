@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#06070b">
+  <title>Fluid Read · 流体云阅读</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2307080d'/%3E%3Cpath d='M16 18c7-3.5 13-3 16 .5 3-3.5 9-4 16-.5v28c-7-3.5-13-3-16 .5-3-3.5-9-4-16-.5z' fill='none' stroke='%237280ff' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M32 18.5V46.5' stroke='%233fd8c9' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/read.css?v=read-v1">
+</head>
+<body>
+<div id="readApp">
+  <div class="r-aurora"><i></i><i></i><i></i></div>
+
+  <div class="r-boot" id="boot">
+    <div class="r-boot-logo">
+      <svg viewBox="0 0 48 48" fill="none">
+        <path d="M10 12.5C15.2 9.8 20.4 9.9 24 13.2C27.6 9.9 32.8 9.8 38 12.5V35.2C32.8 32.5 27.6 32.4 24 35.7C20.4 32.4 15.2 32.5 10 35.2V12.5Z" stroke="white" stroke-width="3.1" stroke-linejoin="round"/>
+        <path d="M24 13.2V35.7" stroke="white" stroke-width="3.1" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <h2>流体云阅读</h2>
+    <small>FLUID CLOUD READ</small>
+    <div class="r-boot-bar"><i></i></div>
+    <button class="r-icon" id="bootSkip" type="button" style="position:absolute;right:22px;bottom:26px;width:auto;padding:0 14px;border-radius:999px;font-size:12px;font-weight:850">跳过</button>
+  </div>
+
+  <header class="r-top">
+    <a class="r-icon" href="index.html" aria-label="返回 Fluid Cloud">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </a>
+    <div class="r-brand">
+      <span class="r-logo">
+        <svg viewBox="0 0 48 48" fill="none"><path d="M10 12.5C15.2 9.8 20.4 9.9 24 13.2C27.6 9.9 32.8 9.8 38 12.5V35.2C32.8 32.5 27.6 32.4 24 35.7C20.4 32.4 15.2 32.5 10 35.2V12.5Z" stroke="white" stroke-width="3.1" stroke-linejoin="round"/><path d="M24 13.2V35.7" stroke="white" stroke-width="3.1" stroke-linecap="round"/></svg>
+      </span>
+      <span>Fluid Read<small>PUBLIC DOMAIN · OFFICIAL SEARCH</small></span>
+    </div>
+  </header>
+
+  <!-- 书城 -->
+  <section class="r-view on" id="view-home">
+    <div class="r-scroll">
+      <div class="r-kicker">TONIGHT’S READING</div>
+      <h1 class="r-h1">今晚想读点什么？</h1>
+      <button class="r-search" id="homeSearch" type="button" style="width:100%;text-align:left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <span style="color:var(--r-dim)">搜公版书、作者，或跳转晋江</span>
+      </button>
+
+      <div class="r-source-grid" style="margin-top:14px">
+        <button class="r-source ok" data-go="search" type="button">
+          <span class="ico">公</span><h3>公版书库</h3><p>Gutenberg 中文书与内置经典</p>
+        </button>
+        <button class="r-source warn" id="homeJjBtn" type="button">
+          <span class="ico">晋</span><h3>晋江搜索</h3><p>官方页面完成阅读与付费</p>
+        </button>
+      </div>
+
+      <div id="continueSlot"></div>
+
+      <div class="r-sec"><b>公版经典</b><button data-go="search" type="button">搜索更多</button></div>
+      <div class="r-grid" id="homeGrid"></div>
+
+      <div class="r-note">漫画与现代网文受版权保护。未取得官方 API/SDK 前，不接入盗版漫画站或小说解析源；可在“书源”页查看授权接入方式。</div>
+    </div>
+  </section>
+
+  <!-- 搜索 -->
+  <section class="r-view" id="view-search">
+    <div class="r-scroll">
+      <form class="r-search" id="searchForm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input id="searchInput" placeholder="搜书名 / 作者 / 关键词" autocomplete="off">
+        <button type="submit">搜索</button>
+      </form>
+      <div class="r-chips">
+        <button class="r-chip on" data-scope="public" type="button">公版书库</button>
+        <button class="r-chip" data-scope="jj" type="button">晋江官方</button>
+        <button class="r-chip" data-go="sources" type="button">漫画/授权源</button>
+      </div>
+      <div class="r-note" id="searchHint" style="margin-top:10px">搜索 Gutenberg 中文公版书与内置经典；晋江作品请切换晋江源。</div>
+
+      <div class="r-sec"><b>结果</b></div>
+      <div class="r-card" id="searchResults"></div>
+
+      <div class="r-jj">
+        <h3><span class="jj">晋</span>晋江文学城官方搜索</h3>
+        <p>晋江签约作品不在本应用内抓取正文。点击后携带关键词打开官方搜索页，登录、购买、阅读和评论均由晋江处理。</p>
+        <button class="r-btn primary" id="jjSearchBtn" type="button">用当前关键词打开晋江</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 书架 -->
+  <section class="r-view" id="view-shelf">
+    <div class="r-scroll">
+      <div class="r-kicker">MY LIBRARY</div>
+      <h1 class="r-h1">我的书架</h1>
+      <div id="shelfList"></div>
+    </div>
+  </section>
+
+  <!-- 书源 -->
+  <section class="r-view" id="view-sources">
+    <div class="r-scroll">
+      <div class="r-kicker">CONTENT SOURCES</div>
+      <h1 class="r-h1">书源与授权</h1>
+      <div id="sourceList"></div>
+    </div>
+  </section>
+
+  <nav class="r-tabbar">
+    <button class="r-tab on" data-tab="home" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>书城
+    </button>
+    <button class="r-tab" data-tab="search" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>搜索
+    </button>
+    <button class="r-tab" data-tab="shelf" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg>书架
+    </button>
+    <button class="r-tab" data-tab="sources" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>书源
+    </button>
+  </nav>
+
+  <!-- 详情 -->
+  <section class="r-overlay" id="detail">
+    <header class="r-top" style="position:relative;padding-top:calc(14px + env(safe-area-inset-top))">
+      <button class="r-icon" id="detailBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div class="r-brand"><span>书籍详情</span></div>
+    </header>
+    <div class="r-detail-scroll">
+      <div class="r-dhero">
+        <div class="r-cover c1" id="dCover"><b>书名</b></div>
+        <div class="r-dmeta">
+          <h2 id="dTitle">书名</h2>
+          <div class="author" id="dAuthor">作者</div>
+          <div class="r-badges"><span class="r-badge ok">合法来源</span><span class="r-badge" id="dBadge">公版</span></div>
+        </div>
+      </div>
+      <div class="r-card r-desc" id="dDesc"></div>
+      <div class="r-actions">
+        <button class="r-btn primary" id="readBtn" type="button">开始阅读</button>
+        <button class="r-btn ghost" id="shelfBtn" type="button">加入书架</button>
+      </div>
+      <div class="r-sec"><b>目录</b></div>
+      <div class="r-card" id="chapterList"></div>
+    </div>
+  </section>
+
+  <!-- 阅读器 -->
+  <section class="r-overlay" id="reader" data-theme="paper">
+    <div class="reader-top">
+      <div class="reader-bar">
+        <button class="r-icon" id="readerBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <div class="reader-title"><b id="rTitle">书名</b><small id="rChapter">章节</small></div>
+        <button class="r-icon" id="catalogBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.4" fill="currentColor"/><circle cx="4" cy="12" r="1.4" fill="currentColor"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></svg></button>
+      </div>
+    </div>
+    <div class="reader-scroll" id="readerScroll">
+      <article class="reader-inner" id="readerContent"></article>
+    </div>
+    <div class="reader-bottom">
+      <div class="reader-tools">
+        <div class="tool-group"><button id="fontMinus" type="button">A−</button><button id="fontPlus" type="button">A+</button></div>
+        <div class="tool-group">
+          <button class="theme-dot td-paper on" data-theme="paper" type="button" aria-label="米黄"></button>
+          <button class="theme-dot td-white" data-theme="white" type="button" aria-label="白色"></button>
+          <button class="theme-dot td-dark" data-theme="dark" type="button" aria-label="夜间"></button>
+        </div>
+        <div class="tool-group"><button id="prevChapter" type="button">上一回</button><button id="nextChapter" type="button">下一回</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 晋江确认 -->
+  <div class="r-mask" id="jjMask">
+    <div class="r-sheet">
+      <div class="r-handle"></div>
+      <h3>前往晋江官方搜索</h3>
+      <div class="r-kw" id="jjKw"></div>
+      <p>将打开晋江文学城官方搜索结果。登录、购买、阅读记录和评论由晋江官方处理，Fluid Read 不代填账号密码。</p>
+      <div class="r-sheet-actions">
+        <button class="r-btn primary" id="jjContinue" type="button">继续打开</button>
+        <div class="r-row2">
+          <button class="r-btn ghost" id="jjCopy" type="button">复制关键词</button>
+          <button class="r-btn gray" id="jjCancel" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 目录 -->
+  <div class="r-mask" id="catalogMask">
+    <div class="r-sheet">
+      <div class="r-handle"></div>
+      <h3>目录</h3>
+      <div id="catalogText" style="max-height:52vh;overflow-y:auto;margin-top:10px"></div>
+      <div class="r-sheet-actions"><button class="r-btn primary" id="catalogClose" type="button">继续阅读</button></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<script src="assets/read.js?v=read-v1"></script>
+</body>
+</html>
