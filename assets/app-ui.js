@@ -1888,7 +1888,7 @@
           '<div class="ncmimp-info"><b>' + esc(p.name || '未命名歌单') + '</b><small>' + (p.special ? '红心歌单 · ' : '') + (p.count || 0) + ' 首</small></div>' +
           '<span class="ncmimp-go">加入</span></div>';
       }).join('');
-      if (note) note.textContent = '只能加入你自己创建的网易云歌单；点一下歌单即可把当前歌曲加入。QQ 音乐歌单这次不做。';
+      if (note) note.textContent = '只能加入你自己创建的网易云歌单；点一下歌单即可把当前歌曲加入。QQ 歌曲请用歌曲菜单里的「加入 QQ 音乐歌单」。';
     }).catch(function (e) {
       var m = (e && e.message) || '读取歌单失败';
       if (/登录|未登录|失效/.test(m)) showNcmImpLogin(m);

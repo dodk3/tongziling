@@ -3,7 +3,7 @@
 一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和流体丝绸开机动画；**V12.0「2027 开篇」** 已上线网页版（Android V8 APK 直接加载线上站点，同步获得新功能）。
 
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f?style=for-the-badge)](https://dodk3.github.io/tongziling/)
-[![版本](https://img.shields.io/badge/version-13.1.0-6d7cff?style=for-the-badge)]()
+[![版本](https://img.shields.io/badge/version-13.2.0-6d7cff?style=for-the-badge)]()
 [![PWA](https://img.shields.io/badge/PWA-可安装-7c5cff?style=for-the-badge)]()
 
 > 项目仅用于前端交互、音频可视化和 Web 技术学习。仓库不存储、不上传任何受版权保护的音频文件；音乐接口与播放内容均来自第三方服务，版权归原平台和权利人所有。
@@ -41,6 +41,7 @@
 
 - 下载：[liutiyun-v8.11.0.apk](https://dodk3.github.io/tongziling/download/liutiyun-v8.11.0.apk)（旧版 [V8.10.0](https://dodk3.github.io/tongziling/download/liutiyun-v8.10.0.apk) 保留）
 - 覆盖安装：沿用原签名证书（SHA-256 `a05b2b27…d2098e`），可直接覆盖旧版；首次启动请允许通知权限，锁屏 / 控制中心媒体卡由系统接管。
+- V13.2.0「QQ 音乐歌单导入」：QQ 歌曲的「⋯ / 长按 / 右键」菜单新增「加入 QQ 音乐歌单」，弹层列出你 QQ 音乐账号的自建歌单，点一下即把当前歌曲写入（后端 4.2.1 新增 `/api/qq/playlist/add`，使用扫码登录的 cookie + g_tk 调用 music.musicasset.PlaylistDetailWrite/AddSonglist）；未登录 QQ 或登录过期会直接弹出 QQ 扫码登录；网易云歌曲继续走原来的「加入网易云歌单」。
 - V13.1.0「社区 2.0 + 社交」：社区页全面重做（动态流 / 歌手 / 关注 / 粉丝 / 通知 / 好友 / 宠物七个页签，卡片式动态、关注按钮、通知未读红点与全部已读、歌手认证后可直接被关注和私聊）；后端 `liutiyun-relay` 升级 4.2.0，新增 `/api/v4/social/*`、`/api/v4/artists`、`/api/v4/artist/apply`、`/api/v4/notifications*`、`/api/v4/classisland/*`（关注、私信、点赞均写通知）；新增 ClassIsland 课表联动上报脚本 `tools/classisland/fc-classisland.ps1`。
 - V13.0.0「Aurora UI 2.0」全新界面：新极光流体背景与配色 token、浮动胶囊底栏（选中态渐变高亮）、磨砂玻璃卡片与底部抽屉、胶囊按钮 / 输入框 / 分段选择、页面切换弹簧过渡；纯样式层 `assets/v13-ui.css`，不改动任何业务逻辑与后端播放器。
 - V12.0.1：网页端接入 APK V9.0.0 下载入口；Android 端新增 2×2 流体云胶囊与 4×1 歌词条桌面组件（共三件套），版本 9.0.0（versionCode 99）。
