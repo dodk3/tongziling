@@ -41,7 +41,7 @@ html[data-skin="std"] .tabbar button{color:#a1a1aa!important;border-radius:24px!
 html[data-skin="std"] .tabbar button.on{color:#2f7bf6!important;background:rgba(47,123,246,.10)!important;box-shadow:none!important}
 html[data-skin="std"] .tabbar button.on svg{opacity:1!important}
 /* Mini player */
-html[data-skin="std"] .mini{left:14px!important;right:14px!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;border-radius:24px!important;background:#ffffff!important;border:1px solid rgba(24,24,27,.07)!important;box-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 26px -16px rgba(16,24,40,.22)!important}
+html[data-skin="std"] .mini{border-radius:24px!important;background:#ffffff!important;border:1px solid rgba(24,24,27,.07)!important;box-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 26px -16px rgba(16,24,40,.22)!important}
 html[data-skin="std"] .mini b{color:#18181b!important} html[data-skin="std"] .mini small{color:#71717a!important}
 html[data-skin="std"] .mini .mplay{background:#2f7bf6!important;color:#ffffff!important}
 html[data-skin="std"] .mini .mbtn{color:#18181b!important}
@@ -203,7 +203,7 @@ html[data-skin="pro"] .tabbar button{color:rgba(241,246,247,.36)!important;borde
 html[data-skin="pro"] .tabbar button.on{color:#5fe3c0!important;background:rgba(95,227,192,.13)!important;box-shadow:none!important}
 html[data-skin="pro"] .tabbar button.on svg{opacity:1!important}
 /* Mini player */
-html[data-skin="pro"] .mini{left:14px!important;right:14px!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;border-radius:24px!important;background:#121821!important;border:1px solid rgba(255,255,255,.085)!important;box-shadow:none!important}
+html[data-skin="pro"] .mini{border-radius:24px!important;background:#121821!important;border:1px solid rgba(255,255,255,.085)!important;box-shadow:none!important}
 html[data-skin="pro"] .mini b{color:#f1f6f7!important} html[data-skin="pro"] .mini small{color:rgba(241,246,247,.52)!important}
 html[data-skin="pro"] .mini .mplay{background:#5fe3c0!important;color:#06130f!important}
 html[data-skin="pro"] .mini .mbtn{color:#f1f6f7!important}
