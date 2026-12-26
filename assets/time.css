@@ -6,7 +6,7 @@
 #timeCard .cap-home-fx i{position:absolute;border-radius:50%;filter:blur(30px);background:rgba(255,255,255,.2)}
 #timeCard .cap-home-fx i:nth-child(1){width:170px;height:96px;right:-40px;top:-34px}
 #timeCard .cap-home-fx i:nth-child(2){width:190px;height:90px;left:-60px;bottom:-58px;opacity:.45}
-#timeCard .cap-home-fx::after{content:"";position:absolute;right:34px;top:20px;width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 38% 36%,#fff6dc,#ffd89b);box-shadow:0 0 26px rgba(255,216,155,.55)}
+#timeCard .cap-home-fx::after{display:none}
 #timeCard .cap-home-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px;font-weight:800;letter-spacing:.12em;color:rgba(255,255,255,.7)}
 #timeCard .cap-home-top{position:relative;z-index:1}
 #timeCard .cap-home-date{flex:none;padding:4px 8px;border-radius:999px;background:rgba(24,18,58,.6);border:1px solid rgba(255,255,255,.14);letter-spacing:.02em;font-size:10.5px;color:#fff}
@@ -34,7 +34,7 @@ html[data-skin="pro"] .cap-ov{background:radial-gradient(900px 420px at 50% -160
 
 /* 时间轴主卡 */
 .cap-today{position:relative;overflow:hidden;isolation:isolate;border-radius:28px;padding:20px 20px 18px;color:#fff;background:linear-gradient(145deg,#241d3e 0%,#443678 52%,#d97d63 128%);box-shadow:0 24px 50px -28px rgba(58,44,116,.8);margin-bottom:14px}
-.cap-today::before{content:"";position:absolute;right:30px;top:28px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 38% 36%,#fff6dc,#ffd89b);box-shadow:0 0 36px rgba(255,216,155,.55);z-index:-1}
+.cap-today::before{content:"";position:absolute;right:28px;top:64px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 38% 36%,#fff6dc,#ffd89b);box-shadow:0 0 36px rgba(255,216,155,.55);z-index:-1}
 .cap-today::after{content:"";position:absolute;left:-12%;right:-12%;bottom:-52px;height:112px;border-radius:50% 50% 0 0/30px 30px 0 0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.14) 0 1.5px,transparent 1.5px 11px),linear-gradient(180deg,rgba(25,20,58,.5),rgba(15,12,38,.86));z-index:-1}
 .cap-today-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:rgba(255,255,255,.76)}
 .cap-today-top .cap-weather{flex:none;background:rgba(24,18,58,.66);border:1px solid rgba(255,255,255,.12);padding:4px 9px;border-radius:999px;letter-spacing:0;font-size:10.5px;color:#fff;white-space:nowrap}
