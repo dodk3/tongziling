@@ -1,12 +1,27 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light" data-read-skin="std">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#06070b">
   <title>Fluid Read · 流体云阅读</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2307080d'/%3E%3Cpath d='M16 18c7-3.5 13-3 16 .5 3-3.5 9-4 16-.5v28c-7-3.5-13-3-16 .5-3-3.5-9-4-16-.5z' fill='none' stroke='%237280ff' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M32 18.5V46.5' stroke='%233fd8c9' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>
+  /* 主题联动：标准版进来是清透白，Pro 进来（?skin=pro）是 Folia 墨蓝薄荷；右上角可手动切换并记住 */
+  (function () {
+    var h = document.documentElement;
+    try {
+      var q = new URLSearchParams(location.search);
+      var saved = localStorage.getItem('fluid_read_skin_v1') || '';
+      var skin = saved || (q.get('skin') === 'pro' ? 'pro' : 'std');
+      h.setAttribute('data-read-skin', skin);
+      h.setAttribute('data-theme', skin === 'pro' ? 'dark' : 'light');
+      var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', skin === 'pro' ? '#0b0f15' : '#f3f4f6');
+    } catch (e) {}
+  })();
+  </script>
   <link rel="stylesheet" href="assets/read.css?v=read-v1">
+  <link rel="stylesheet" href="assets/read-theme.css?v=read-v1">
 </head>
 <body>
 <div id="readApp">
@@ -35,6 +50,7 @@
       </span>
       <span>Fluid Read<small>PUBLIC DOMAIN · OFFICIAL SEARCH</small></span>
     </div>
+    <button class="r-icon" id="readSkinBtn" type="button" title="切换标准版 / Pro 外观" aria-label="切换标准版或 Pro 外观">◐</button>
   </header>
 
   <!-- 书城 -->
@@ -204,5 +220,20 @@
   <div id="toast"></div>
 </div>
 <script src="assets/read.js?v=read-v1"></script>
+<script>
+(function () {
+  var btn = document.getElementById('readSkinBtn');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var h = document.documentElement;
+    var next = h.getAttribute('data-read-skin') === 'pro' ? 'std' : 'pro';
+    h.setAttribute('data-read-skin', next);
+    h.setAttribute('data-theme', next === 'pro' ? 'dark' : 'light');
+    try { localStorage.setItem('fluid_read_skin_v1', next); } catch (e) {}
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', next === 'pro' ? '#0b0f15' : '#f3f4f6');
+    try { if (window.toast) toast(next === 'pro' ? '已切换为 Pro · Folia 深色' : '已切换为标准版 · 清透白'); } catch (e) {}
+  });
+})();
+</script>
 </body>
 </html>

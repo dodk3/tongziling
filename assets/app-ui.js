@@ -1638,9 +1638,9 @@
 
     rows.push('<div class="me-sec"><h4>服务</h4>' +
       '<div class="li" id="liNet"><div class="lt"><b>移动网络流畅度</b><small>' + netDescText() + '</small></div><span class="st ' + (netModeVal() !== 'off' ? 'on' : '') + '">' + netModeLabel() + '</span></div>' +
-      '<div class="li" id="liSrv"><div class="lt"><b>后端</b><small>' + (App.online()
-        ? esc(App.relay()) + (App.getBVer() ? ' · relay v' + esc(App.getBVer()) : (App.getBVer() === '' ? ' · 旧版（缺 QQ 扫码接口，更新 relay/server.js）' : ''))
-        : (App.cfg('relay') ? '填了地址但连不上（' + esc(App.cfg('relay')) + '）——这个地址不是Fluid Cloud 后端？' : '未连接（账号/社区仅本机，QQ 扫码不可用）')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '已连接' : '未连接') + '</span></div>' +
+      '<div class="li" id="liSrv"><div class="lt"><b>服务连接</b><small>' + (App.online()
+        ? '已连接 · 账号、社区与扫码服务正常'
+        : (App.cfg('relay') ? '连接异常 · 点此查看诊断与设置' : '未连接 · 账号/社区仅保存在本机')) + '</small></div><span class="st ' + (App.online() ? 'on' : '') + '">' + (App.online() ? '● 已连接' : '未连接') + '</span></div>' +
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
       '<div class="li" id="liLink"><div class="lt"><b>系统联动</b><small>' + (window.LiutiNative ? '自检 / 通知卡 / 控制中心磁贴 / 深度联动' : '网页 Media Session 状态 / 歌词行 / 联动说明') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '自检' : '查看') + '</span></div>' +
@@ -2206,10 +2206,31 @@
   }
 
   /* ================= 设置 ================= */
+  function maskRelay(u) {
+    try {
+      var x = new URL(u); var parts = x.hostname.split('.'); var head = parts[0] || '';
+      if (head.length > 7) head = head.slice(0, 6) + '…';
+      return x.protocol + '//' + head + '…' + parts.slice(-2).join('.');
+    } catch (e) { return u ? '地址格式异常' : '未配置'; }
+  }
   function openSettings() {
     $('#stRelay').value = App.relay();
     $('#stNcm').value = App.cfg('netease');
     $('#stQQ').value = App.cfg('qqMeta');
+    var diag = $('#stDiag');
+    if (diag) {
+      diag.innerHTML = '诊断：' + (App.online() ? '连接正常' : '未连接') + ' · 后端 <b>' + esc(maskRelay(App.relay())) + '</b>' +
+        (App.getBVer() ? ' · relay v' + esc(App.getBVer()) : '') +
+        ' <button type="button" id="stCopyRelay" style="height:26px;padding:0 10px;border-radius:9px;font-size:11px;margin-left:5px;border:1px solid var(--line);background:var(--card);color:var(--txt);cursor:pointer">复制完整地址</button>';
+      var cp = $('#stCopyRelay');
+      if (cp) cp.onclick = function () {
+        var txt = App.relay() || '';
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast('已复制后端地址'); }, function () { toast('复制失败，请手动长按输入框复制'); });
+          else { $('#stRelay').focus(); $('#stRelay').select(); document.execCommand('copy'); toast('已复制后端地址'); }
+        } catch (e) { toast('复制失败，请手动长按输入框复制'); }
+      };
+    }
     $('#settings').classList.add('on');
   }
 
