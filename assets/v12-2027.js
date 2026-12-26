@@ -80,15 +80,18 @@
     effectiveBr: function () { return this.tier(this.effective()).br; },
     /* 徽章文字：S.br 是实际码率（kbps 数值），与设置档位取较高可信者 */
     badge: function (actualBr, src) {
-      var t = this.tier(this.cfg.tier);
-      if (actualBr && actualBr >= 999) return '无损 FLAC';
-      if (this.cfg.tier === 'lossless') return actualBr && actualBr < 320 ? '较高' : '无损 FLAC';
-      if (this.cfg.tier === 'hires') return actualBr && actualBr >= 320 ? '极高' : t.name;
-      if (actualBr && actualBr >= 320) return 'HQ极高';
-      if (actualBr && actualBr >= 160) return '较高';
-      if (actualBr && actualBr > 0) return '标准';
-      if (src === 'qq') return '极高';
-      return t.name === '极高' ? 'HQ极高' : t.name;
+      /* 以当前选择/生效档位为准展示，实际码率只用于「取不到所选档位」时的降级提示 */
+      var eff = this.effective();
+      var br = actualBr || 0;
+      if (eff === 'hires') return 'Hi-Res';
+      if (eff === 'lossless') return (br > 0 && br < 320) ? '较高' : '无损 FLAC';
+      if (eff === 'extreme') {
+        if (br > 0 && br < 160) return '标准';
+        if (br > 0 && br < 256) return '较高';
+        return 'HQ极高';
+      }
+      if (eff === 'higher') return (br > 0 && br < 160) ? '标准' : '较高';
+      return '标准';
     },
     set: function (tier) {
       if (!TIERS.some(function (t) { return t.id === tier; })) return;
@@ -158,32 +161,54 @@
     });
   }
 
+  var qOutsideHandler = null;
+  function closeQualityPop() {
+    var p = document.getElementById('fcQPop');
+    if (p) p.parentNode && p.parentNode.removeChild(p);
+    if (qOutsideHandler) { document.removeEventListener('pointerdown', qOutsideHandler, true); qOutsideHandler = null; }
+  }
+  /* 播放页音质徽章 → 轻量小卡片（VoiceHub 式，就地切换，不做大弹层） */
   function openQualitySheet() {
+    if (document.getElementById('fcQPop')) { closeQualityPop(); return; }
+    var anchor = document.querySelector('#pBadges [data-badge="q"]');
     var cur = Q.cfg.tier;
-    var html = '<div class="fc12-h"><b>音质选择</b><span>对当前歌曲生效 · 逐曲记忆</span></div>' +
-      TIERS.map(function (t) {
-        return '<button type="button" class="fc12-opt' + (t.id === cur ? ' on' : '') + (t.dis ? ' dis' : '') + '" data-fc-q="' + t.id + '">' +
-          '<span class="fc12-ot"><b>' + t.name + (t.tag ? ' <em>' + t.tag + '</em>' : '') + '</b><span>' + t.label + ' · ' + t.sub + '</span></span>' +
-          '<span class="fc12-rd"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span></button>';
-      }).join('') +
-      '<div class="fc12-sep"></div>' +
-      '<div class="fc12-row"><div><b>Wi-Fi 下自动选最高音质</b><small>连上 Wi-Fi 尝试无损，切到流量回到所选档位</small></div><button type="button" class="fc12-sw' + (Q.cfg.autoWifi ? ' on' : '') + '" data-fc-tg="autoWifi"></button></div>' +
-      '<div class="fc12-row"><div><b>弱网 / 移动数据自动降到「较高」</b><small>海上弱网时优先 192k，保证不断流</small></div><button type="button" class="fc12-sw' + (Q.cfg.autoWeak ? ' on' : '') + '" data-fc-tg="autoWeak"></button></div>' +
-      '<div class="fc12-row"><div><b>下载音质跟随当前选择</b><small>离线缓存与在线播放同一档位</small></div><button type="button" class="fc12-sw' + (Q.cfg.dlFollow ? ' on' : '') + '" data-fc-tg="dlFollow"></button></div>' +
-      '<div class="fc12-note">当前生效：' + Q.tier(Q.effective()).name + '（' + Q.tier(Q.effective()).label + '）。不支持的档位会自动降级为最高可用档位，不报错；QQ 音乐档位由音源与会员状态决定。</div>';
-    var m = openSheet(html);
-    m.addEventListener('click', function (e) {
-      var opt = e.target.closest('.fc12-opt[data-fc-q]');
-      if (opt) {
-        Q.set(opt.getAttribute('data-fc-q'));
-        $$('.fc12-opt', m).forEach(function (x) { x.classList.toggle('on', x === opt); });
-        var note = $('.fc12-note', m); if (note) note.textContent = '当前生效：' + Q.tier(Q.effective()).name + '（' + Q.tier(Q.effective()).label + '）。重新播放或切换歌曲后按新档位取流。';
-        try { App.emit && App.emit('meta', App.S); } catch (er) {}
-        return;
-      }
-      var tg = e.target.closest('[data-fc-tg]');
-      if (tg) { Q.toggle(tg.getAttribute('data-fc-tg')); tg.classList.toggle('on', Q.cfg[tg.getAttribute('data-fc-tg')]); }
+    var rows = [
+      { id: 'standard', name: '标准', spec: '128k' },
+      { id: 'higher',   name: '较高', spec: '192k' },
+      { id: 'extreme',  name: '极高', spec: '320k' },
+      { id: 'lossless', name: '无损', spec: 'FLAC' }
+    ];
+    var pop = document.createElement('div');
+    pop.id = 'fcQPop'; pop.className = 'fc12-qpop'; pop.setAttribute('role', 'menu');
+    pop.innerHTML = '<div class="fc12-qh">音质</div>' + rows.map(function (t) {
+      var on = t.id === cur;
+      return '<button type="button" class="fc12-qopt' + (on ? ' on' : '') + '" role="menuitemradio" aria-checked="' + on + '" data-fc-q="' + t.id + '">' +
+        '<span class="qck"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>' +
+        '<b>' + t.name + '</b><small>' + t.spec + '</small></button>';
+    }).join('');
+    document.body.appendChild(pop);
+    var r = anchor ? anchor.getBoundingClientRect() : null;
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = r ? Math.min(Math.max(8, r.left + r.width / 2 - pw / 2), window.innerWidth - pw - 8) : (window.innerWidth - pw) / 2;
+    var top = r ? Math.max(8, r.top - ph - 10) : 120;
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    requestAnimationFrame(function () { pop.classList.add('on'); });
+    pop.addEventListener('click', function (e) {
+      var opt = e.target.closest('.fc12-qopt[data-fc-q]');
+      if (!opt) return;
+      e.stopPropagation();
+      Q.set(opt.getAttribute('data-fc-q'));
+      try { App.emit && App.emit('meta', App.S); } catch (er) {}
+      closeQualityPop();
     });
+    qOutsideHandler = function (e) {
+      var p = document.getElementById('fcQPop');
+      if (!p) return;
+      if (p.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('#pBadges [data-badge="q"]')) return;
+      closeQualityPop();
+    };
+    setTimeout(function () { document.addEventListener('pointerdown', qOutsideHandler, true); }, 0);
   }
 
   /* ============ 挂载：歌词快捷栏加「样」按钮 ============ */
@@ -213,7 +238,7 @@
       openQualitySheet();
     }
   }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeSheet(); closeQualityPop(); } });
 
   function boot() {
     mountLyricBtn();
