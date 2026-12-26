@@ -70,7 +70,6 @@ html[data-skin="std"] .sheet .panel{background:#ffffff!important;border:1px soli
 html[data-skin="std"] .sheet .ph b,html[data-skin="std"] .sheet .ph{color:#18181b!important}
 html[data-skin="std"] .sheet .x{background:rgba(24,24,27,.045)!important;color:#18181b!important}
 html[data-skin="std"] .tiny,html[data-skin="std"] .authNote,html[data-skin="std"] .loginNote{color:#71717a!important}
-html[data-skin="std"] #toast{background:#18181b!important;color:#f3f4f6!important;border-radius:99px!important}
 /* Detail */
 html[data-skin="std"] .detail{background:#f3f4f6!important;color:#18181b!important}
 html[data-skin="std"] .dt-hero{background:#ffffff!important;border-bottom:1px solid rgba(24,24,27,.07)!important}
@@ -398,3 +397,31 @@ html[data-skin="pro"] .fc12-qopt.on{background:rgba(95,227,192,.12);color:#5fe3c
 html[data-skin="pro"] .fc12-qopt.on small{color:#5fe3c0}
 html[data-skin="pro"] .fc12-qopt.on .qck{background:#5fe3c0;border-color:#5fe3c0;color:#06130f}
 html[data-skin="std"] .fc12-qpop{background:#fff}
+
+/* ===== 浅色/深色浮层统一：toast、旧徽章提示、歌词样式面板不再出现黑块 ===== */
+html[data-skin="std"] #toast{background:#ffffff!important;color:#18181b!important;border:1px solid rgba(24,24,27,.08)!important;box-shadow:0 12px 30px -14px rgba(16,24,40,.3)!important;border-radius:99px!important;font-weight:600!important}
+html[data-skin="std"] .fc12-toast{top:calc(74px + env(safe-area-inset-top))!important;background:rgba(255,255,255,.97)!important;color:#18181b!important;border:1px solid rgba(24,24,27,.08)!important;box-shadow:0 12px 30px -14px rgba(16,24,40,.3)!important;font-weight:700!important}
+html[data-skin="std"] .fc12-toast i{background:#2f7bf6!important;color:#ffffff!important}
+html[data-skin="std"] .badge-tip{background:#ffffff!important;border:1px solid rgba(24,24,27,.08)!important;box-shadow:0 14px 34px -14px rgba(16,24,40,.32)!important;color:#18181b!important;border-radius:14px!important}
+html[data-skin="std"] .badge-tip b{color:#18181b!important}
+html[data-skin="std"] .badge-tip p{color:#71717a!important}
+html[data-skin="std"] .fc12-sheet{background:#ffffff!important;color:#18181b!important;border:1px solid rgba(24,24,27,.08)!important;box-shadow:0 -18px 50px -20px rgba(16,24,40,.28)!important}
+html[data-skin="std"] .fc12-grab{background:rgba(24,24,27,.16)!important}
+html[data-skin="std"] .fc12-h span,html[data-skin="std"] .fc12-ot span,html[data-skin="std"] .fc12-note,html[data-skin="std"] .fc12-row small{color:#71717a!important}
+html[data-skin="std"] .fc12-opt{border:1px solid rgba(24,24,27,.07)!important;background:#f7f8fa!important;color:#18181b!important}
+html[data-skin="std"] .fc12-opt.on{border-color:rgba(47,123,246,.45)!important;background:rgba(47,123,246,.08)!important}
+html[data-skin="std"] .fc12-rd{border-color:rgba(24,24,27,.2)!important}
+html[data-skin="std"] .fc12-opt.on .fc12-rd{background:#2f7bf6!important;border-color:#2f7bf6!important;color:#fff!important}
+html[data-skin="std"] .fc12-sep{background:rgba(24,24,27,.07)!important}
+html[data-skin="std"] .fc12-sw{background:rgba(24,24,27,.14)!important}
+html[data-skin="std"] .fc12-sw.on{background:#2f7bf6!important}
+html[data-skin="std"] .fc12-ot b em{background:#2f7bf6!important;color:#fff!important}
+html[data-skin="pro"] .fc12-toast{top:calc(74px + env(safe-area-inset-top))!important;background:rgba(20,29,39,.96)!important;color:#f1f6f7!important;border:1px solid rgba(95,227,192,.35)!important;box-shadow:0 16px 40px -16px rgba(0,0,0,.8)!important}
+html[data-skin="pro"] .fc12-toast i{background:#5fe3c0!important;color:#06130f!important}
+html[data-skin="pro"] .badge-tip{background:#141d27!important;border:1px solid rgba(255,255,255,.09)!important;color:#f1f6f7!important;border-radius:14px!important}
+html[data-skin="pro"] .badge-tip b{color:#f1f6f7!important}
+html[data-skin="pro"] .badge-tip p{color:rgba(241,246,247,.55)!important}
+html[data-skin="pro"] .fc12-sheet{background:#0f141c!important;color:#f1f6f7!important;border:1px solid rgba(255,255,255,.085)!important}
+html[data-skin="pro"] .fc12-opt{border:1px solid rgba(255,255,255,.085)!important;background:#141d27!important;color:#f1f6f7!important}
+html[data-skin="pro"] .fc12-opt.on{border-color:rgba(95,227,192,.5)!important;background:rgba(95,227,192,.1)!important}
+html[data-skin="pro"] .fc12-ot b em{background:#5fe3c0!important;color:#06130f!important}
