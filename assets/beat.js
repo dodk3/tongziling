@@ -1576,7 +1576,7 @@
     $$('[data-testsnd]').forEach(function (b) { b.onclick = function () { unlockHit(); settings.hit = true; saveSettings(); syncSettingsUI(); playHit(b.getAttribute('data-testsnd')); }; });
     $('#setReset').onclick = function () { settings = { hit: true, vol: 85, offset: 0 }; saveSettings(); syncSettingsUI(); toast('已恢复默认音效与延时'); };
     // 选歌
-    $('#selBack').onclick = function () { closeSearch(); showView('lobby'); renderProfile(); renderLobbyRecent(); };
+    $('#selBack').onclick = function () { closeSearch(); openSearch(state.lastQuery || '嘘月 ヨルシカ'); };
     $('#openSearch').onclick = function () { unlockHit(); openSearch(state.lastQuery || '嘘月 ヨルシカ'); };
     $$('#srcTabs button').forEach(function (b) {
       b.onclick = function () {
@@ -1637,7 +1637,8 @@
     loadHitBuffers();
     bindUI();
     renderProfile(); renderLobbyRecent(); syncSettingsUI();
-    $('#vLobby').classList.add('on');
+    // 直接进入音游：选歌界面（无最近记录时自动打开搜索），不再经过实验室介绍页
+    enterSelect('recent');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
