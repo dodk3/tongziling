@@ -288,7 +288,7 @@
   var state = {
     view: 'lobby', src: 'all', listMode: 'recent', list: [], selIndex: 0, selDiff: 'IN',
     layerList: [], layerOpen: false, lastQuery: '', results: { ncm: [], qq: [] }, query: '', searching: false, searchTok: 0,
-    ready: null, readyTok: 0, prepLoading: false, recent: readRecent()
+    ready: null, readyTok: 0, prepLoading: false, recent: readRecent(), lobbyIdx: 0
   };
   var DIFFS = {
     EZ: { key: 'EZ', cls: 'ez', name: 'EZ', sub: '轻松 · 入门' },
@@ -310,9 +310,13 @@
     return '访客';
   }
   function renderProfile() {
-    var n = $('#profName'); if (n) n.textContent = profileName();
+    var nm = profileName();
+    var n = $('#profName'); if (n) n.textContent = nm;
     var r = rksValue();
     var e = $('#profRks'); if (e) e.textContent = r > 0 ? ('RKS ' + r.toFixed(2)) : 'RKS --';
+    var ln = $('#lobbyName'); if (ln) ln.textContent = nm;
+    var la = $('#lobbyAv'); if (la) la.textContent = (nm || 'F').charAt(0).toUpperCase();
+    var lr = $('#lobbyRks'); if (lr) lr.textContent = r > 0 ? r.toFixed(2) : '--';
   }
   function renderProfileModal() {
     var box = $('#profileBody'); if (!box) return;
@@ -353,9 +357,62 @@
   }
   function openProfile() { if (preview.active) stopPreview(); renderProfileModal(); $('#profileModal').classList.add('on'); }
   function closeProfile() { $('#profileModal').classList.remove('on'); }
+  var LOBBY_CARDS = [
+    { key: 'recent', title: '最近游玩', sub: 'RECENT PLAY · FLUID BEAT' },
+    { key: 'search', title: '双源曲库', sub: 'NETEASE + QQ · SEARCH TO CHART' },
+    { key: 'fav', title: '我的收藏', sub: 'MY FAVORITES · SINGLE COLLECTION' }
+  ];
+  function lobbyOpenSearch() {
+    unlockHit();
+    enterSelect('search');
+    openSearch(state.lastQuery || '');
+  }
+  function shiftLobby(delta) {
+    var n = LOBBY_CARDS.length;
+    state.lobbyIdx = ((state.lobbyIdx + delta) % n + n) % n;
+    renderLobbyRecent();
+  }
+  function lobbyAction(idx) {
+    var c = LOBBY_CARDS[idx]; if (!c) return;
+    unlockHit();
+    if (c.key === 'recent') {
+      if (readRecent().length) enterSelect('recent'); else lobbyOpenSearch();
+    } else if (c.key === 'search') {
+      lobbyOpenSearch();
+    } else if (c.key === 'fav') {
+      state.listMode = 'fav'; state.src = 'fav'; state.list = readFavs(); state.selIndex = 0;
+      state.results = { ncm: [], qq: [] }; state.layerList = []; state.layerOpen = false;
+      showView('select'); renderSelect();
+      if (state.list.length) { state.selDiff = defaultDiff(selectedSong()); renderSelectRight(); }
+      else { toast('还没有收藏 · 在选歌页点「收藏」'); renderSelectRight(); }
+    }
+  }
   function renderLobbyRecent() {
     state.recent = readRecent();
-    var m = $('#lobbyRecentMeta'); if (m) m.textContent = state.recent.length ? ('最近 ' + state.recent.length + ' 首 · 继续上次的谱面') : '还没有记录';
+    renderProfile();
+    var n = LOBBY_CARDS.length;
+    if (state.lobbyIdx < 0 || state.lobbyIdx >= n) state.lobbyIdx = 0;
+    var idx = state.lobbyIdx, c = LOBBY_CARDS[idx], favs = readFavs();
+    var title = $('#lobbyCardTitle'), sub = $('#lobbyCardSub'), art = $('#lobbyArt'), stats = $('#lobbyCardStats'), main = $('#lobbyMain');
+    if (!c || !title) return;
+    title.textContent = c.title; sub.textContent = c.sub;
+    var cover = '', nums;
+    if (c.key === 'recent') { cover = state.recent[0] && state.recent[0].cover || ''; nums = [state.recent.length + ' 首', '最近游玩', '即点即打']; }
+    else if (c.key === 'fav') { cover = favs[0] && favs[0].cover || ''; nums = [favs.length + ' 首', '我的收藏', '本地保存']; }
+    else { nums = ['网易云', 'QQ 音乐', '双源搜歌']; }
+    if (art) {
+      art.className = 'fb-ch-art art' + idx;
+      art.style.backgroundImage = cover ? 'url("' + String(cover).replace(/"/g, '%22') + '")' : '';
+    }
+    if (stats) stats.innerHTML = nums.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('');
+    if (main) main.setAttribute('aria-label', '进入 ' + c.title);
+    var l1 = $('#lobbySideL1'), r1 = $('#lobbySideR1'), r2 = $('#lobbySideR2'), r3 = $('#lobbySideR3');
+    if (l1) l1.textContent = LOBBY_CARDS[(idx - 1 + n) % n].title;
+    if (r1) r1.textContent = LOBBY_CARDS[(idx + 1) % n].title;
+    if (r2) r2.textContent = LOBBY_CARDS[(idx + 2) % n].title;
+    if (r3) r3.textContent = 'Chapter 7';
+    var dots = $$('#lobbyDots i');
+    dots.forEach(function (d, i) { d.classList.toggle('on', i === idx); });
   }
 
   /* ================= 双源搜索 ================= */
@@ -466,6 +523,7 @@
   }
   function showView(v) {
     state.view = v;
+    var app = $('#beatApp'); if (app) app.classList.toggle('lobby-mode', v === 'lobby');
     if (v !== 'select' && preview.active) stopPreview();
     ['lobby', 'select', 'ready'].forEach(function (k) {
       var el = $('#v' + k.charAt(0).toUpperCase() + k.slice(1));
@@ -529,7 +587,11 @@
       if (img) { img.classList.remove('on'); img.removeAttribute('src'); }
       $('#selName').textContent = '—'; $('#selArtist').textContent = '—'; $('#selSource').textContent = 'WAITING FOR A SONG';
       $('#selBadge').textContent = 'NETEASE / QQ';
-      $('#selDiffs').innerHTML = ''; $('#selDiffName').textContent = 'EZ 1.0 →'; $('#selBest').textContent = '选择难度后现场打谱';
+      $('#selDiffs').innerHTML = '';
+      var scb0 = $('#selScoreBig'); if (scb0) scb0.textContent = '-------';
+      var sca0 = $('#selAccBig'); if (sca0) sca0.textContent = '--.--%';
+      var scr0 = $('#selRankBig'); if (scr0) scr0.textContent = '—';
+      $('#selDiffName').textContent = 'EZ 1.0 →'; $('#selBest').textContent = '选择难度后现场打谱';
       var fbtn0 = $('#selFav'); if (fbtn0) { fbtn0.classList.remove('on'); fbtn0.textContent = '☆ 收藏'; fbtn0.setAttribute('aria-pressed', 'false'); }
       if (preview.active) stopPreview(); else syncPreviewBtn();
       return;
@@ -546,13 +608,18 @@
     $('#selBadge').textContent = s.src === 'qq' ? 'QQ MUSIC' : 'NETEASE CLOUD';
     $('#selDiffs').innerHTML = DIFF_KEYS.map(function (d) {
       var best = bestFor(s, d), lock = !isUnlocked(s, d);
-
-      return '<button type="button" class="bt-db ' + DIFFS[d].cls + (d === state.selDiff ? ' on' : '') + (lock ? ' lock' : '') + '" data-diff="' + d + '"><b>' + d + (lock ? ' 🔒' : '') + '</b><small>' + (best && best.level ? 'Lv.' + best.level.toFixed(1) : (lock ? '未解锁' : 'AI')) + '</small></button>';
+      var lv = best && best.level ? best.level : (s.constMap && s.constMap[d] != null ? Number(s.constMap[d]) : null);
+      var num = lock ? '—' : (lv != null && isFinite(lv) ? lv.toFixed(1) : '--');
+      return '<button type="button" class="bt-db ' + DIFFS[d].cls + (d === state.selDiff ? ' on' : '') + (lock ? ' lock' : '') + '" data-diff="' + d + '" aria-label="' + d + ' ' + num + '"><b>' + num + '</b><small>' + d + (lock ? ' · 锁' : '') + '</small></button>';
     }).join('');
     var bd = DIFFS[state.selDiff];
     $('#selDiffName').textContent = state.selDiff + ' · ' + bd.sub;
     var bestSel = bestFor(s, state.selDiff);
     $('#selBest').textContent = bestSel ? ('最高分 ' + padScore(bestSel.score) + ' · ' + gradeOf(bestSel.score, bestSel).label + (bestSel.level ? ' · Lv.' + bestSel.level.toFixed(1) : '')) : '尚未游玩 · 点击开始现场 AI 打谱';
+    var scb = $('#selScoreBig'), sca = $('#selAccBig'), scr = $('#selRankBig');
+    if (scb) scb.textContent = bestSel ? padScore(bestSel.score) : '-------';
+    if (sca) sca.textContent = bestSel && bestSel.acc != null ? (bestSel.acc * 100).toFixed(2) + '%' : '--.--%';
+    if (scr) scr.textContent = bestSel ? (bestSel.grade || gradeOf(bestSel.score, bestSel).label) : '—';
     var fbtn = $('#selFav'); if (fbtn) { var favOn = isFavSong(s); fbtn.classList.toggle('on', favOn); fbtn.setAttribute('aria-pressed', favOn ? 'true' : 'false'); fbtn.textContent = favOn ? '★ 已收藏' : '☆ 收藏'; }
     syncPreviewBtn();
   }
@@ -1796,13 +1863,22 @@
       var td = (n.t + n.dur - t) / APPROACH * (H * .92);
       var hx = cx0 + nx0 * hd, hy = cy0 + ny0 * hd, tx = cx0 + nx0 * td, ty = cy0 + ny0 * td;
       c.save();
-      c.strokeStyle = n.holding ? 'rgba(150,245,255,.96)' : 'rgba(94,230,208,.82)';
-      c.shadowColor = '#5ee6d0'; c.shadowBlur = 10 * sBlur; c.lineCap = 'round';
-      c.lineWidth = 12 * s; c.beginPath(); c.moveTo(hx, hy); c.lineTo(tx, ty); c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,.7)'; c.shadowBlur = 0; c.lineWidth = 2 * s;
-      c.beginPath(); c.moveTo(hx, hy); c.lineTo(tx, ty); c.stroke();
-      // 尾端小横杠
-      c.save(); c.translate(tx, ty); c.rotate(lp0.ang); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(-15 * s, -2.5 * s, 30 * s, 5 * s); c.restore();
+      // 官方 Hold：淡蓝渐变长条 + 白描边（靠近判定线最亮，尾端渐隐）
+      var bw = 9 * s;
+      var hg = c.createLinearGradient(hx, hy, tx, ty);
+      hg.addColorStop(0, n.holding ? 'rgba(214,249,255,.96)' : 'rgba(150,235,255,.9)');
+      hg.addColorStop(.55, 'rgba(96,205,255,.42)');
+      hg.addColorStop(1, 'rgba(96,205,255,.05)');
+      c.shadowColor = '#54cbff'; c.shadowBlur = (G.lite ? 0 : 12 * sBlur);
+      c.beginPath();
+      c.moveTo(hx + dx0 * bw, hy + dy0 * bw); c.lineTo(tx + dx0 * bw, ty + dy0 * bw);
+      c.lineTo(tx - dx0 * bw, ty - dy0 * bw); c.lineTo(hx - dx0 * bw, hy - dy0 * bw); c.closePath();
+      c.fillStyle = hg; c.fill();
+      c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,.88)'; c.lineWidth = 1.7 * s; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2.2 * s; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(hx + dx0 * (bw - 3.5 * s), hy + dy0 * (bw - 3.5 * s)); c.lineTo(tx + dx0 * (bw - 3.5 * s), ty + dy0 * (bw - 3.5 * s)); c.stroke();
+      // 尾端横杠
+      c.save(); c.translate(tx, ty); c.rotate(lp0.ang); c.fillStyle = 'rgba(255,255,255,.82)'; c.fillRect(-14 * s, -1.6 * s, 28 * s, 3.2 * s); c.restore();
       c.restore();
     }
     for (i = 0; i < G.notes.length; i++) {
@@ -1816,20 +1892,32 @@
       c.save();
       c.translate(p.x, p.y); c.rotate(p.ang);
       if (n.type === 'tap' || n.type === 'hold') {
-        c.shadowColor = '#45c8ff'; c.shadowBlur = 14 * s * sBlur; c.fillStyle = '#45c8ff';
-        rr(c, -22 * s, -6.5 * s, 44 * s, 13 * s, 4 * s); c.fill();
-        c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.88)';
-        rr(c, -15 * s, -2.5 * s, 30 * s, 5 * s, 2 * s); c.fill();
+        // 官方 Tap / Hold 头：蓝白胶囊渐变 + 白描边 + 高光
+        var tg = c.createLinearGradient(0, -7 * s, 0, 7 * s);
+        tg.addColorStop(0, '#e4fcff'); tg.addColorStop(.48, '#74d9ff'); tg.addColorStop(1, '#2299e6');
+        c.shadowColor = '#54cbff'; c.shadowBlur = 12 * s * sBlur;
+        c.fillStyle = tg; rr(c, -24 * s, -7 * s, 48 * s, 14 * s, 7 * s); c.fill();
+        c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 1.8 * s; c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.55)'; rr(c, -16 * s, -3.9 * s, 32 * s, 3 * s, 1.5 * s); c.fill();
       } else if (n.type === 'drag') {
-        c.shadowColor = '#ffd84a'; c.shadowBlur = 12 * s * sBlur; c.fillStyle = '#ffd84a';
-        c.rotate(Math.PI / 4); c.fillRect(-8.5 * s, -8.5 * s, 17 * s, 17 * s);
-        c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(-4 * s, -4 * s, 8 * s, 8 * s);
+        // 官方 Drag：带白描边的黄色菱形
+        c.rotate(Math.PI / 4);
+        var dg = c.createLinearGradient(-8 * s, -8 * s, 8 * s, 8 * s);
+        dg.addColorStop(0, '#fff7c2'); dg.addColorStop(1, '#ffd84d');
+        c.shadowColor = '#ffd84a'; c.shadowBlur = 10 * s * sBlur;
+        c.fillStyle = dg; c.beginPath(); c.rect(-7.5 * s, -7.5 * s, 15 * s, 15 * s); c.fill();
+        c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 1.7 * s; c.stroke();
       } else if (n.type === 'flick') {
-        c.shadowColor = '#ff4f6e'; c.shadowBlur = 14 * s * sBlur; c.fillStyle = '#ff4f6e';
-        rr(c, -24 * s, -6.5 * s, 48 * s, 13 * s, 4 * s); c.fill();
-        c.shadowBlur = 0; c.strokeStyle = '#fff'; c.lineWidth = 2.4 * s; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(-13 * s, 3 * s); c.lineTo(-3 * s, -3 * s); c.lineTo(7 * s, 3 * s); c.stroke();
-        c.beginPath(); c.moveTo(-5 * s, 3.5 * s); c.lineTo(5 * s, -3 * s); c.lineTo(15 * s, 3.5 * s); c.stroke();
+        // 官方 Flick：红白胶囊 + 白色双箭头
+        var fg = c.createLinearGradient(0, -7 * s, 0, 7 * s);
+        fg.addColorStop(0, '#ffd9e0'); fg.addColorStop(.5, '#ff6a82'); fg.addColorStop(1, '#e52446');
+        c.shadowColor = '#ff4f6e'; c.shadowBlur = 12 * s * sBlur;
+        c.fillStyle = fg; rr(c, -24 * s, -7 * s, 48 * s, 14 * s, 7 * s); c.fill();
+        c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 1.8 * s; c.stroke();
+        c.fillStyle = '#fff';
+        c.beginPath(); c.moveTo(-16 * s, 0); c.lineTo(-9 * s, -4.2 * s); c.lineTo(-9 * s, 4.2 * s); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(16 * s, 0); c.lineTo(9 * s, -4.2 * s); c.lineTo(9 * s, 4.2 * s); c.closePath(); c.fill();
+        c.save(); c.rotate(Math.PI / 4); c.fillRect(-2.3 * s, -2.3 * s, 4.6 * s, 4.6 * s); c.restore();
       }
       c.restore();
     }
@@ -1858,16 +1946,27 @@
       } else if (f.kind === 'holdend') {
         c.globalAlpha = a * .85; c.strokeStyle = '#9af4ff'; c.shadowColor = '#9af4ff'; c.shadowBlur = 12 * sBlur; c.lineWidth = 2 * s;
         var hs = (9 + 26 * k) * s; c.strokeRect(-hs, -hs * .45, hs * 2, hs * .9);
-      } else {
-        // 方形命中特效（官方单线四键方形反馈）
-        var sq = (26 + 130 * k) * s, sq2 = (13 + 46 * k) * s;
-        c.globalAlpha = a * .9; c.fillStyle = f.res === 'perfect' ? 'rgba(255,255,255,.16)' : (f.res === 'good' ? 'rgba(95,190,255,.16)' : 'rgba(160,170,190,.14)');
-        c.fillRect(-sq / 2, -sq / 2, sq, sq);
-        c.strokeStyle = f.res === 'perfect' ? '#fff' : (f.res === 'good' ? '#8fd4ff' : '#b8c0d0');
-        c.shadowColor = c.strokeStyle; c.shadowBlur = 12 * sBlur; c.lineWidth = 2.2 * s;
+      } else if (f.res === 'perfect') {
+        // 官方命中反馈：金色旋转方框 + 圆弧 + 碎粒
+        var sq = (24 + 104 * k) * s;
+        c.globalAlpha = a; c.rotate(Math.PI / 4 + k * 1.15);
+        c.strokeStyle = '#fff1bd'; c.shadowColor = '#ffe08a'; c.shadowBlur = 12 * sBlur; c.lineWidth = 2 * s;
         c.strokeRect(-sq / 2, -sq / 2, sq, sq);
-        c.globalAlpha = a * .8; c.lineWidth = 1.6 * s;
-        c.strokeRect(-sq2 / 2, -sq2 / 2, sq2, sq2);
+        c.shadowBlur = 0; c.globalAlpha = a * .9; c.lineWidth = 2.2 * s;
+        var arcR = (17 + 44 * k) * s;
+        c.beginPath(); c.arc(0, 0, arcR, -2.6, -0.6); c.stroke();
+        c.beginPath(); c.arc(0, 0, arcR * .86, 0.55, 2.55); c.stroke();
+        c.fillStyle = '#fff6cf';
+        for (var pi = 0; pi < 4; pi++) {
+          var pa = pi * 1.5708 + k * 2.2 + 0.4, pr = (16 + 62 * k) * s;
+          c.beginPath(); c.arc(Math.cos(pa) * pr, Math.sin(pa) * pr, 1.7 * s * (1 - k * .5), 0, 6.283); c.fill();
+        }
+      } else {
+        // Good / Bad 蓝色或灰色方框反馈
+        var sq3 = (22 + 84 * k) * s;
+        c.globalAlpha = a * .85; c.strokeStyle = f.res === 'good' ? '#8fd4ff' : '#b8c0d0';
+        c.shadowColor = c.strokeStyle; c.shadowBlur = 10 * sBlur; c.lineWidth = 2 * s;
+        c.strokeRect(-sq3 / 2, -sq3 / 2, sq3, sq3);
       }
       c.restore();
     }
@@ -2178,19 +2277,30 @@
   /* ================= 事件绑定 ================= */
   function bindUI() {
     canvas = $('#beatCanvas');
-    // 大厅
-    $('#lobbyPlay').onclick = function () { unlockHit(); enterSelect('recent'); };
-    $('#lobbySearch').onclick = function () { unlockHit(); enterSelect('search'); openSearch(state.lastQuery || '嘘月 ヨルシカ'); };
-    $$('.bt-ch').forEach(function (b) {
-      b.onclick = function () {
-        unlockHit();
-        var k = b.getAttribute('data-open');
-        if (k === 'search') { enterSelect('search'); openSearch(state.lastQuery || '嘘月 ヨルシカ'); }
-        else if (k === 'recent') enterSelect('recent');
-        else if (k === 'pec') { enterSelect('recent'); toast('在打谱报告页选择 .pec 文件导入'); }
-        else if (k === 'practice') openSettings();
-      };
+    // 大厅（官方章节主界面）
+    var lm = $('#lobbyMain'); if (lm) lm.onclick = function () { lobbyAction(state.lobbyIdx); };
+    var lf = $('#lobbyFolder'), lmenu = $('#lobbyMenu');
+    if (lf) lf.onclick = function () { lobbyOpenSearch(); };
+    if (lmenu) lmenu.onclick = function () { lobbyOpenSearch(); };
+    var ls = $('#lobbySettings'); if (ls) ls.onclick = function () { unlockHit(); openSettings(); };
+    var lp = $('#lobbyProfileBtn'); if (lp) lp.onclick = function () { openProfile(); };
+    $$('.fb-ch.side').forEach(function (b) {
+      b.onclick = function () { shiftLobby(Number(b.getAttribute('data-card')) || 1); };
     });
+    $$('#lobbyDots i').forEach(function (d, i) {
+      d.onclick = function () { state.lobbyIdx = i; renderLobbyRecent(); };
+    });
+    var lob = $('#fbLobby');
+    if (lob) {
+      var sw = null;
+      lob.addEventListener('touchstart', function (e) { sw = e.touches && e.touches[0] ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+      lob.addEventListener('touchend', function (e) {
+        if (!sw || !e.changedTouches || !e.changedTouches[0]) { sw = null; return; }
+        var dx = e.changedTouches[0].clientX - sw.x, dy = e.changedTouches[0].clientY - sw.y;
+        if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.4) shiftLobby(dx < 0 ? 1 : -1);
+        sw = null;
+      }, { passive: true });
+    }
     // 设置
     $('#btnSettings').onclick = openSettings;
     $('#btnSettings2').onclick = openSettings;
@@ -2299,8 +2409,9 @@
     loadHitBuffers();
     bindUI();
     renderProfile(); renderLobbyRecent(); syncSettingsUI(); syncEntryRotate();
-    // 直接进入音游：选歌界面（无最近记录时自动打开搜索），不再经过实验室介绍页；竖屏手机先由横屏门拦截
-    enterSelect('recent');
+    // 官方 1:1：先进入章节主界面（Phigros 主界面），点 PLAY 再进选歌；竖屏手机由横屏门拦截
+    showView('lobby');
+    renderLobbyRecent();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 

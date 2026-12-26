@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <style>html,body{margin:0;padding:0;background:#0b0c10;overscroll-behavior:none}</style>
-<link rel="stylesheet" href="assets/beat.css?v=166">
+<link rel="stylesheet" href="assets/beat.css?v=167">
 </head>
 <body>
 <audio id="audio" preload="auto"></audio>
@@ -26,47 +26,41 @@
     <a class="bt-back" href="index.html" aria-label="返回 Fluid Cloud">‹</a>
     <div class="bt-brand"><b>FLUID BEAT</b><small>音游 · 非官方同人</small></div>
     <div class="bt-hdright">
-      <span class="bt-ver">v15 · OFFICIAL ENGINE</span>
+      <span class="bt-ver">v16 · PHIGROS 1:1</span>
       <button type="button" id="btnSettings" class="bt-ico" aria-label="音效与偏移设置">⚙</button>
       <button type="button" class="bt-profile" id="btnProfile" aria-label="打开个人主页"><span class="bt-avatar">F</span><span><b id="profName">访客</b><small id="profRks">RKS --</small></span></button>
     </div>
   </header>
 
   <main class="bt-main">
-    <!-- 01 章节主界面 -->
-    <section id="vLobby" class="bt-view on">
-      <div class="bt-lobby">
-        <div class="bt-lobby-left">
-          <div class="bt-kicker"><i></i> CHAPTER 01 · ONLINE</div>
-          <h1>FLUID<br>BEAT</h1>
-          <p>网易云 / QQ 双源搜歌 · AI 四难度现场打谱 · 官方判定与计分 · Phigros 同源打击音效。非官方同人，不内置官方音频、曲绘与付费谱面。</p>
-          <div class="bt-lobbybtns">
-            <button type="button" id="lobbyPlay" class="bt-cta"><i>▷</i><span><b>PLAY</b><small>进入章节 · 选择歌曲</small></span></button>
-            <button type="button" id="lobbySearch" class="bt-ghost">搜索歌曲</button>
-          </div>
-          <div class="bt-lobbystats">
-            <div><small>谱面来源</small><b>.pec 优先 / AI 补缺</b></div>
-            <div><small>打击音效</small><b>Phira 同源</b></div>
-            <div><small>游玩</small><b>横屏 16:9</b></div>
-          </div>
+    <!-- 01 官方 1:1 章节主界面 -->
+    <section id="vLobby" class="bt-view">
+      <div class="fb-lobby" id="fbLobby">
+        <div class="fb-lobby-bg" aria-hidden="true"><i class="g1"></i><i class="g2"></i></div>
+        <button type="button" class="fb-corner tl" id="lobbyFolder" aria-label="搜索曲库"><i class="folder"></i></button>
+        <button type="button" class="fb-lob-prof" id="lobbyProfileBtn" aria-label="个人主页">
+          <span class="av" id="lobbyAv">F</span><span class="pn" id="lobbyName">访客</span>
+          <span class="rks"><small>RKS</small><b id="lobbyRks">--</b></span>
+        </button>
+        <button type="button" class="fb-corner tr" id="lobbySettings" aria-label="设置"><i class="gear"></i></button>
+        <div class="fb-chap">
+          <button type="button" class="fb-ch side l2" data-card="-2" aria-label="上一章节"><span>Phigros</span></button>
+          <button type="button" class="fb-ch side l1" data-card="-1" aria-label="上一章节"><span id="lobbySideL1">Legacy</span></button>
+          <button type="button" class="fb-ch main" id="lobbyMain" aria-label="进入当前章节">
+            <div class="fb-ch-art" id="lobbyArt"></div>
+            <div class="fb-ch-shade"></div>
+            <div class="fb-ch-title" id="lobbyCardTitle">双源曲库</div>
+            <div class="fb-ch-sub" id="lobbyCardSub">SINGLE COLLECTION · FLUID BEAT</div>
+            <div class="fb-ch-stats" id="lobbyCardStats"></div>
+            <span class="fb-ch-play"><i>▷</i> PLAY</span>
+          </button>
+          <button type="button" class="fb-ch side r1" data-card="1" aria-label="下一章节"><span id="lobbySideR1">Chapter 5</span></button>
+          <button type="button" class="fb-ch side r2" data-card="2" aria-label="下一章节"><span id="lobbySideR2">Chapter 6</span></button>
+          <button type="button" class="fb-ch side r3" data-card="3" aria-label="下一章节"><span id="lobbySideR3">Chapter 7</span></button>
         </div>
-        <div class="bt-lobby-art" aria-hidden="true">
-          <div class="ba ba1"></div><div class="ba ba2"></div><div class="ba ba3"></div><div class="ba ba4"></div>
-          <span>PHIGROS-LIKE<br>RHYTHM ENGINE</span>
-        </div>
-      </div>
-
-      <div class="bt-lobby-ch">
-        <div class="bt-ch-head">
-          <div><div class="bt-kicker">CHAPTERS</div><h2>章节</h2></div>
-          <span class="bt-fine">官方 .pec 本地导入优先；AI 四难度谱面全程标注「AI 生成 · 非官方」。</span>
-        </div>
-        <div class="bt-chs">
-          <button type="button" class="bt-ch on" data-open="search"><i>01</i><b>双源曲库</b><small>网易云 + QQ · 搜索即打</small></button>
-          <button type="button" class="bt-ch" data-open="recent"><i>02</i><b>最近游玩</b><small id="lobbyRecentMeta">还没有记录</small></button>
-          <button type="button" class="bt-ch" data-open="pec"><i>03</i><b>导入 .pec 谱面</b><small>官方格式 · 本地解析</small></button>
-          <button type="button" class="bt-ch" data-open="practice"><i>04</i><b>音效与校准</b><small>打击音效音量 / 谱面延时</small></button>
-        </div>
+        <div class="fb-dots" id="lobbyDots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+        <a href="index.html" class="fb-home">‹ Fluid Cloud</a>
+        <button type="button" class="fb-lobby-menu" id="lobbyMenu" aria-label="搜索歌曲">⌕</button>
       </div>
     </section>
 
@@ -97,7 +91,11 @@
               <img id="selCover" alt="">
               <div class="bt-cover-fallback" id="selCoverFb"><span>FLUID<br>BEAT</span></div>
               <div class="bt-cover-badge" id="selBadge">NETEASE / QQ</div>
-              <div class="bt-diffs" id="selDiffs"></div>
+              <div class="bt-cover-cdesign">Chart Design · Fluid AI<br>非官方</div>
+            </div>
+            <div class="bt-cover-below">
+              <div class="bt-diffbar" id="selDiffs"></div>
+              <div class="bt-scoreline"><b id="selScoreBig">-------</b><small id="selAccBig">--.--%</small><em id="selRankBig">—</em></div>
             </div>
             <div class="bt-songmeta">
               <div class="bt-kicker" id="selSource">WAITING FOR A SONG</div>
@@ -260,7 +258,7 @@
 
 <div class="bt-toast" id="btToast"></div>
 
-<script src="assets/app-core.js?v=166"></script>
-<script src="assets/beat.js?v=166"></script>
+<script src="assets/app-core.js?v=167"></script>
+<script src="assets/beat.js?v=167"></script>
 </body>
 </html>

@@ -606,3 +606,154 @@
   .bt-settest { margin-top: 8px; }
   .bt-setcred { margin-top: 6px; }
 }
+
+/* ===== V16 · 官方 Phigros 1:1 重制：章节主界面 / 选歌 / HUD ===== */
+#beatApp.lobby-mode .bt-hd { display: none; }
+#beatApp.lobby-mode .bt-bg { display: none; }
+#beatApp.lobby-mode { background: #0d0e11; }
+#beatApp.lobby-mode .bt-main { min-height: 100dvh; }
+.fb-lobby { --u: min(1vw, 1.7778vh); position: relative; width: 100%; height: 100dvh; overflow: hidden; background: radial-gradient(120% 120% at 70% 30%, #34373c 0%, #1a1b1f 58%, #0d0e11 100%); color: #f4f4f5; font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; user-select: none; touch-action: pan-y; }
+.fb-lobby-bg { position: absolute; inset: -8%; background: radial-gradient(circle at 54% 62%, rgba(255,255,255,.15), transparent 46%), linear-gradient(120deg, #14161b, #2b2f37 48%, #15171b); filter: blur(calc(var(--u) * 1.6)); transform: scale(1.05); }
+.fb-lobby-bg::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.15) calc(var(--u) * .11), transparent calc(var(--u) * .12)); background-size: calc(var(--u) * 1.5) calc(var(--u) * 1.5); opacity: .42; }
+.fb-lobby-bg .g1 { position: absolute; width: 48%; height: 130%; right: 4%; top: -15%; background: linear-gradient(160deg, rgba(84,203,255,.1), transparent 60%); transform: rotate(-18deg); }
+.fb-lobby-bg .g2 { position: absolute; width: 34%; height: 120%; left: 16%; top: -10%; background: linear-gradient(180deg, rgba(255,225,74,.06), transparent 70%); transform: rotate(-14deg); }
+.fb-corner { position: absolute; top: calc(var(--u) * 2.7); width: calc(var(--u) * 6.2); height: calc(var(--u) * 5.4); border: calc(var(--u) * .2) solid rgba(255,255,255,.85); background: rgba(8,8,10,.46); color: #fff; display: grid; place-items: center; z-index: 4; padding: 0; }
+.fb-corner.tl { left: calc(var(--u) * 2.2); transform: skewX(-8deg); }
+.fb-corner.tr { right: calc(var(--u) * 2.2); transform: skewX(8deg); }
+.fb-corner::after { content: ""; position: absolute; top: calc(var(--u) * -.3); width: calc(var(--u) * .34); height: 118%; background: #fff; }
+.fb-corner.tl::after { right: calc(var(--u) * -1.2); }
+.fb-corner.tr::after { left: calc(var(--u) * -1.2); }
+.fb-corner .folder { width: calc(var(--u) * 2.9); height: calc(var(--u) * 1.8); border: calc(var(--u) * .24) solid #fff; border-radius: calc(var(--u) * .25); position: relative; display: block; }
+.fb-corner .folder::before { content: ""; position: absolute; left: calc(var(--u) * -.24); top: calc(var(--u) * -.62); width: calc(var(--u) * 1.4); height: calc(var(--u) * .5); border: calc(var(--u) * .24) solid #fff; border-bottom: 0; border-radius: calc(var(--u) * .2) calc(var(--u) * .2) 0 0; }
+.fb-corner .gear { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); border: calc(var(--u) * .28) dashed #fff; border-radius: 50%; position: relative; display: block; }
+.fb-corner .gear::after { content: ""; position: absolute; inset: calc(var(--u) * .7); border-radius: 50%; background: #fff; }
+.fb-lob-prof { position: absolute; left: 50%; top: calc(var(--u) * 2.5); transform: translateX(-50%) skewX(-8deg); display: flex; align-items: center; gap: calc(var(--u) * .9); background: rgba(244,244,245,.94); color: #0b0c0f; padding: calc(var(--u) * .5) calc(var(--u) * 1.9) calc(var(--u) * .5) calc(var(--u) * .6); min-width: calc(var(--u) * 27); height: calc(var(--u) * 4.8); font-weight: 700; z-index: 4; box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgba(0,0,0,.4); border: 0; white-space: nowrap; }
+.fb-lob-prof .av { width: calc(var(--u) * 3.7); height: calc(var(--u) * 3.7); background: conic-gradient(from 210deg, #3fc0ff, #7b6cff, #ff4fd8, #ffd84a, #3fc0ff); display: grid; place-items: center; font: 900 calc(var(--u) * 1.9)/1 "Saira Condensed", sans-serif; color: #fff; transform: skewX(8deg); text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.fb-lob-prof .pn { font-size: calc(var(--u) * 1.95); transform: skewX(8deg); letter-spacing: .01em; max-width: calc(var(--u) * 16); overflow: hidden; text-overflow: ellipsis; }
+.fb-lob-prof .rks { margin-left: auto; font-family: "Saira Condensed", "Space Grotesk", sans-serif; font-size: calc(var(--u) * 2.5); font-weight: 800; transform: skewX(8deg); letter-spacing: .02em; display: flex; align-items: baseline; gap: calc(var(--u) * .45); }
+.fb-lob-prof .rks small { font: 600 calc(var(--u) * 1) "Space Grotesk", sans-serif; color: #6b6d76; }
+.fb-lob-prof .rks b { font: inherit; }
+.fb-chap { position: absolute; inset: 0; }
+.fb-ch { border: 0; color: #fff; font-family: inherit; padding: 0; overflow: hidden; }
+.fb-ch.side { position: absolute; top: calc(var(--u) * 5.4); width: calc(var(--u) * 8.2); height: calc(var(--u) * 45); border: calc(var(--u) * .14) solid rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 4) rgba(0,0,0,.45); background: linear-gradient(180deg, #262a35, #3f4452); }
+.fb-ch.side span { font: 700 calc(var(--u) * 2.5)/1 "Space Grotesk", "Saira Condensed", sans-serif; letter-spacing: .05em; color: rgba(255,255,255,.72); white-space: nowrap; transform: rotate(-90deg); display: block; max-width: calc(var(--u) * 40); overflow: hidden; text-overflow: ellipsis; }
+.fb-ch.side::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.25), transparent 40%, rgba(0,0,0,.5)); pointer-events: none; }
+.fb-ch.side.l1 { left: calc(50% - var(--u) * 26.5); transform: rotate(-4deg) skewY(-3deg); z-index: 1; background: linear-gradient(180deg, #2b252e, #53413a); }
+.fb-ch.side.l2 { left: calc(50% - var(--u) * 36); transform: rotate(-4deg) skewY(-3deg); z-index: 1; opacity: .8; }
+.fb-ch.side.r1 { right: calc(50% - var(--u) * 26.5); transform: rotate(3deg) skewY(2deg); z-index: 1; background: linear-gradient(180deg, #17283e, #1d4c68); }
+.fb-ch.side.r2 { right: calc(50% - var(--u) * 36); transform: rotate(4deg) skewY(3deg); z-index: 1; opacity: .8; background: linear-gradient(180deg, #2a2337, #764937); }
+.fb-ch.side.r3 { right: calc(50% - var(--u) * 45); transform: rotate(5deg) skewY(3deg); z-index: 1; opacity: .62; }
+.fb-ch.main { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 40); height: calc(var(--u) * 47); transform: translate(-50%, -50%) rotate(-1.2deg); border: calc(var(--u) * .22) solid rgba(255,255,255,.55); box-shadow: 0 calc(var(--u) * 2.6) calc(var(--u) * 5) rgba(0,0,0,.68); z-index: 3; background: #0b1220; text-align: left; display: block; }
+.fb-ch-art { position: absolute; inset: 0; background-size: cover; background-position: center; background-image: radial-gradient(circle at 73% 25%, #fff6c8 0 7%, transparent 10%), radial-gradient(circle at 18% 78%, rgba(255,99,150,.62) 0 22%, transparent 46%), radial-gradient(circle at 58% 72%, rgba(255,181,96,.45) 0 20%, transparent 44%), linear-gradient(150deg, #071326 0%, #0f3760 28%, #1e7096 46%, #d87562 74%, #ffd375 100%); }
+.fb-ch-art::before { content: ""; position: absolute; inset: -16%; background: repeating-linear-gradient(116deg, transparent 0 7.5%, rgba(255,255,255,.22) 7.7% 8.1%, transparent 8.3% 15%); mix-blend-mode: screen; transform: rotate(-7deg); opacity: .8; }
+.fb-ch-art.art1 { background-image: radial-gradient(circle at 74% 27%, #fff7dc 0 8%, transparent 11%), radial-gradient(circle at 20% 24%, #fff 0 .35%, transparent .5%), radial-gradient(circle at 32% 14%, #fff 0 .28%, transparent .42%), radial-gradient(circle at 48% 32%, #fff 0 .3%, transparent .45%), radial-gradient(circle at 44% 62%, rgba(255,145,120,.55) 0 18%, transparent 42%), linear-gradient(165deg, #061120 0%, #0b2743 32%, #174a70 54%, #b36b66 78%, #ffcf88 100%); }
+.fb-ch-art.art2 { background-image: radial-gradient(circle at 26% 24%, #fff3b0 0 9%, transparent 13%), radial-gradient(circle at 74% 30%, rgba(255,255,255,.8) 0 6%, transparent 16%), linear-gradient(150deg, #0d4f58 0%, #1f8a86 34%, #8fd0a4 56%, #ffe17c 82%, #ffb45e 100%); }
+.fb-ch-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,11,.55) 0%, transparent 28%, transparent 58%, rgba(5,7,11,.75) 100%); }
+.fb-ch-title { position: absolute; left: calc(var(--u) * 2.4); top: calc(var(--u) * 2.1); font-size: calc(var(--u) * 2.3); font-weight: 800; text-shadow: 0 calc(var(--u) * .15) calc(var(--u) * .7) rgba(0,0,0,.75); letter-spacing: .02em; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fb-ch-sub { position: absolute; left: calc(var(--u) * 2.4); top: calc(var(--u) * 5.15); font: 600 calc(var(--u) * 1) "Space Grotesk", sans-serif; letter-spacing: .14em; opacity: .76; text-shadow: 0 1px 4px rgba(0,0,0,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 78%; }
+.fb-ch-stats { position: absolute; left: calc(var(--u) * 2.4); bottom: calc(var(--u) * 2.2); display: flex; gap: calc(var(--u) * 1.2); font: 600 calc(var(--u) * 1.35) "Space Grotesk", sans-serif; text-shadow: 0 1px 4px rgba(0,0,0,.8); z-index: 2; }
+.fb-ch-stats span { display: inline-flex; align-items: center; gap: calc(var(--u) * .45); white-space: nowrap; }
+.fb-ch-stats span::before { content: ""; width: calc(var(--u) * .95); height: calc(var(--u) * .95); border: calc(var(--u) * .16) solid rgba(255,255,255,.8); display: block; }
+.fb-ch-play { position: absolute; right: calc(var(--u) * 1.7); bottom: calc(var(--u) * 2.2); width: calc(var(--u) * 16.4); height: calc(var(--u) * 5.6); background: #f4f4f5; color: #0c0d10; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * .8); font: 700 calc(var(--u) * 2.05)/1 "Space Grotesk", sans-serif; letter-spacing: .1em; transform: skewX(-9deg); clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%); z-index: 3; }
+.fb-ch-play i { font-style: normal; font-size: calc(var(--u) * 2.2); }
+.fb-dots { position: absolute; left: 50%; bottom: calc(var(--u) * 2.2); transform: translateX(-50%); display: flex; gap: calc(var(--u) * .65); z-index: 4; }
+.fb-dots i { width: calc(var(--u) * .7); height: calc(var(--u) * .7); border-radius: 50%; background: rgba(255,255,255,.3); display: block; transition: .2s; }
+.fb-dots i.on { background: #fff; width: calc(var(--u) * 2.1); border-radius: 99px; }
+.fb-lobby-menu { position: absolute; right: calc(var(--u) * 2.2); bottom: calc(var(--u) * 2.2); width: calc(var(--u) * 4.8); height: calc(var(--u) * 4.2); border: calc(var(--u) * .2) solid rgba(255,255,255,.85); background: rgba(8,8,10,.45); color: #fff; display: grid; place-items: center; z-index: 4; font-size: calc(var(--u) * 2.2); transform: skewX(-8deg); padding: 0; }
+.fb-home { position: absolute; left: calc(var(--u) * 2.6); bottom: calc(var(--u) * 2.4); z-index: 4; font-size: calc(var(--u) * 1.45); color: rgba(255,255,255,.7); letter-spacing: .02em; padding: calc(var(--u) * .5) calc(var(--u) * .8); border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.25); }
+.fb-lobby-foot { position: absolute; right: calc(var(--u) * 8.2); bottom: calc(var(--u) * 3); z-index: 4; font: 600 calc(var(--u) * .95) "Space Grotesk", monospace; letter-spacing: .12em; color: rgba(255,255,255,.42); pointer-events: none; }
+
+/* 选歌页：官方倾斜曲绘 + 曲绘下方四难度色块 + 成绩线 */
+#vSelect .bt-selright { justify-content: center; align-items: center; padding: 8px 28px 16px 20px; }
+#vSelect .bt-cover-wrap { width: min(290px, 100%); max-width: 300px; margin: 0 auto 0 auto; transform: rotate(-3deg); box-shadow: 10px 12px 0 rgba(0,0,0,.4); }
+#vSelect .bt-cover-cdesign { position: absolute; right: 10px; bottom: 10px; text-align: right; font: 600 8px/1.55 "Space Grotesk", monospace; letter-spacing: .06em; color: rgba(255,255,255,.76); text-shadow: 0 1px 4px rgba(0,0,0,.85); }
+.bt-cover-below { width: min(320px, 100%); max-width: 340px; margin-top: 14px; }
+.bt-diffbar { display: flex; gap: 4px; justify-content: center; }
+.bt-diffbar .bt-db { flex: 1; min-width: 0; border: 0; padding: 6px 6px 5px; background: rgba(255,255,255,.1); color: #fff; transform: skewX(-8deg); border-bottom: 3px solid #fff; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.bt-diffbar .bt-db > * { transform: skewX(8deg); display: block; }
+.bt-diffbar .bt-db b { font: 900 21px/1 "Saira Condensed", "Space Grotesk", sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.bt-diffbar .bt-db small { font: 800 9.5px/1 "Space Grotesk", sans-serif; letter-spacing: .12em; opacity: .85; }
+.bt-diffbar .bt-db.ez { border-bottom-color: var(--ez); } .bt-diffbar .bt-db.ez b { color: var(--ez); }
+.bt-diffbar .bt-db.hd { border-bottom-color: var(--hd); } .bt-diffbar .bt-db.hd b { color: var(--hd); }
+.bt-diffbar .bt-db.in { border-bottom-color: var(--in); } .bt-diffbar .bt-db.in b { color: var(--in); }
+.bt-diffbar .bt-db.at { border-bottom-color: #c9a2ff; } .bt-diffbar .bt-db.at b { color: #c9a2ff; }
+.bt-diffbar .bt-db.on { background: #f4f4f5; color: #0b0c10; }
+.bt-diffbar .bt-db.on b, .bt-diffbar .bt-db.on small { color: #0b0c10; }
+.bt-diffbar .bt-db.lock { opacity: .5; }
+.bt-scoreline { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 8px; font-family: "Space Grotesk", "Saira Condensed", sans-serif; }
+.bt-scoreline b { font: 800 16px/1 "Saira Condensed", sans-serif; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.bt-scoreline small { font: 600 10px/1 "Space Grotesk", monospace; color: #b7bfcd; }
+.bt-scoreline em { font: 900 17px/1 "Saira Condensed", sans-serif; font-style: normal; color: #ffe08a; margin-left: 2px; }
+#vSelect .bt-songmeta { margin-top: 9px; text-align: center; width: min(330px, 100%); }
+#vSelect .bt-songmeta h2 { font-size: 23px; margin: 2px 0 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vSelect .bt-songmeta small { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vSelect .bt-prevbtn, #vSelect .bt-favbtn { width: min(320px, 100%); }
+#vSelect .bt-prevbtn { margin-top: 6px; padding: 5px 10px; font-size: 11px; }
+#vSelect .bt-favbtn { margin-top: 4px; padding: 5px 10px; font-size: 11px; }
+#vSelect .bt-selstart { margin-top: 6px; gap: 10px; }
+#vSelect .bt-playbtn { width: 64px; height: 44px; }
+#vSelect .bt-playbtn i { font-size: 25px; }
+#vSelect .bt-selstart b { font-size: 13px; }
+#vSelect .bt-selstart small { font-size: 10px; }
+#vSelect .bt-selright .bt-diffs { display: none; }
+
+/* 游玩 HUD：官方布局（暂停左上 / COMBO 顶部 / 分数右上 / 曲名左下 / 底部进度条，不显示实时 ACC） */
+#gameOv .bt-hud-top { position: absolute; inset: 0; display: block; pointer-events: none; }
+#gameOv .bt-pause { position: absolute; left: 14px; top: 10px; pointer-events: auto; }
+#gameOv .bt-hudscore { position: absolute; right: 18px; top: 8px; margin: 0; }
+#gameOv .bt-hudscore small { display: none; }
+#gameOv .bt-hudscore b { font-size: clamp(28px, 4.6vw, 44px); }
+#gameOv .bt-hudsong { position: absolute; left: 16px; bottom: 12px; max-width: 46%; padding: 0; }
+#gameOv .bt-hudsong b { font-size: 12px; }
+#gameOv .bt-hudsong small { font-size: 9.5px; color: rgba(255,255,255,.72); }
+#gameOv .bt-prog { top: auto; bottom: 0; height: 2px; }
+#gameOv .bt-hud-combo { top: 12%; }
+#gameOv .bt-hud-combo small { font-size: 8px; letter-spacing: .22em; color: rgba(255,255,255,.65); }
+
+/* 手机横屏小屏：新选歌结构紧凑两列 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .fb-lobby { height: 100dvh; }
+  #beatApp.lobby-mode .bt-main { min-height: 100dvh; }
+  #vSelect .bt-selright { display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: "cover meta" "cover prev" "below fav" "below start"; column-gap: 10px; row-gap: 5px; align-content: start; padding: 8px 12px 6px 6px; overflow: hidden; }
+  #vSelect .bt-cover-wrap { grid-area: cover; width: 104px; height: 104px; max-width: none; margin: 0; align-self: start; }
+  #vSelect .bt-cover-cdesign { font-size: 6px; right: 5px; bottom: 5px; }
+  #vSelect .bt-cover-below { grid-area: below; width: 104px; max-width: none; margin: 0; align-self: start; }
+  .bt-diffbar { gap: 2px; }
+  .bt-diffbar .bt-db { padding: 3px 2px 2px; border-bottom-width: 2px; transform: skewX(-6deg); }
+  .bt-diffbar .bt-db > * { transform: skewX(6deg); }
+  .bt-diffbar .bt-db b { font-size: 14px; }
+  .bt-diffbar .bt-db small { font-size: 7px; letter-spacing: .04em; }
+  .bt-scoreline { margin-top: 4px; gap: 4px; }
+  .bt-scoreline b { font-size: 11px; }
+  .bt-scoreline small { font-size: 8px; }
+  .bt-scoreline em { font-size: 11px; }
+  #vSelect .bt-songmeta { grid-area: meta; margin: 0; text-align: left; width: auto; }
+  #vSelect .bt-songmeta h2 { font-size: 16px; margin: 0; }
+  #vSelect .bt-songmeta small { font-size: 9.5px; }
+  #vSelect .bt-prevbtn { grid-area: prev; width: auto; margin: 0; padding: 3px 7px; font-size: 9.5px; height: 24px; }
+  #vSelect .bt-favbtn { grid-area: fav; width: auto; margin: 0; padding: 3px 7px; font-size: 9.5px; height: 24px; justify-self: start; }
+  #vSelect .bt-selstart { grid-area: start; margin: 0; justify-content: flex-start; gap: 8px; align-self: end; }
+  #vSelect .bt-playbtn { width: 54px; height: 34px; }
+  #vSelect .bt-playbtn i { font-size: 19px; }
+  #vSelect .bt-selstart b { font-size: 11px; }
+  #vSelect .bt-selstart small { font-size: 8.5px; }
+}
+
+/* V16 patch · 侧栏竖排文字完整显示 / 手机选歌难度条整行 */
+.fb-ch.side span { width: max-content; max-width: none; overflow: visible; text-overflow: clip; }
+@media (orientation: landscape) and (max-height: 520px) {
+  #vSelect .bt-selright { grid-template-columns: 108px minmax(0, 1fr); grid-template-areas: "cover meta" "cover prev" "diff diff" "score score" "fav start"; align-content: center; row-gap: 5px; padding: 6px 12px 4px 6px; }
+  #vSelect .bt-cover-wrap { grid-area: cover; width: 104px; height: 104px; }
+  #vSelect .bt-cover-below { display: contents; }
+  #selDiffs { grid-area: diff; width: 100%; min-width: 0; }
+  .bt-diffbar { flex: 1; min-width: 0; }
+  .bt-diffbar .bt-db { padding: 3px 2px 2px; }
+  .bt-diffbar .bt-db b { font-size: 15px; }
+  .bt-diffbar .bt-db small { font-size: 7.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .bt-scoreline { grid-area: score; display: flex; justify-content: flex-end; width: 100%; margin: 0; gap: 5px; }
+  .bt-scoreline b { font-size: 11px; }
+  .bt-scoreline small { font-size: 9px; }
+  .bt-scoreline em { font-size: 12px; }
+  #vSelect .bt-favbtn { grid-area: fav; align-self: center; }
+  #vSelect .bt-selstart { grid-area: start; align-self: center; justify-content: flex-end; }
+}
