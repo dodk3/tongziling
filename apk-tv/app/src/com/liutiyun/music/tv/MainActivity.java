@@ -25,7 +25,7 @@ import android.widget.Toast;
 /** Fluid Cloud TV：客厅大屏 WebView 壳，加载标准版浅色 1920×1080 TV 界面（?tv=1）。 */
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "https://dodk3.github.io/tongziling/?tv=1&v=153";
+    private static final String START_URL = "https://dodk3.github.io/tongziling/?tv=1";
     private static final String JS_BACK_STATE =
         "(function(){try{var p=document.getElementById('fcQPop');" +
         "var pl=document.getElementById('player');" +
