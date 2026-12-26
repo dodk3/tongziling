@@ -271,7 +271,7 @@
 .bt-prog { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,.16); }
 .bt-prog i { display: block; height: 100%; width: 0; background: #fff; box-shadow: 0 0 12px rgba(255,255,255,.8); }
 .bt-hud-top { position: absolute; top: 10px; left: 14px; right: 16px; display: flex; align-items: flex-start; gap: 12px; }
-.bt-pause { pointer-events: auto; width: 42px; height: 42px; border: 0; background: rgba(8,10,16,.5); border: 1px solid rgba(255,255,255,.35); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.bt-pause { pointer-events: auto; width: 42px; height: 42px; border: 0; background: rgba(8,10,16,.5); border: 1px solid rgba(255,255,255,.35); display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; }
 .bt-pause i { display: block; width: 4px; height: 15px; background: #fff; transform: skewX(-10deg); }
 .bt-pause.armed { background: #fff; }
 .bt-pause.armed i { background: #0b0c10; }
