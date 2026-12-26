@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="dark" data-skin="std">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -16,8 +16,8 @@
 <link rel="preconnect" href="https://zm.wwoyun.cn" crossorigin>
 <link rel="preconnect" href="https://api.vkeys.cn" crossorigin>
 <link rel="preconnect" href="https://p1.music.126.net" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=148">
-<link rel="stylesheet" href="assets/v4.css?v=148">
+<link rel="stylesheet" href="assets/app.css?v=149">
+<link rel="stylesheet" href="assets/v4.css?v=149">
 <style>
 /* 首屏骨架兜底：外部样式未加载完成/偶发失败时，页面也不裸排堆叠 */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -40,10 +40,10 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
 .sp-in{display:flex;flex-direction:column;align-items:center;gap:22px}
 @keyframes splashAuto{0%,62%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 </style>
-<link rel="stylesheet" href="assets/wide.css?v=148">
-<link rel="stylesheet" href="assets/boot.css?v=148">
-<link rel="stylesheet" href="assets/fx.css?v=148">
-<link rel="stylesheet" href="assets/v6.css?v=148">
+<link rel="stylesheet" href="assets/wide.css?v=149">
+<link rel="stylesheet" href="assets/boot.css?v=149">
+<link rel="stylesheet" href="assets/fx.css?v=149">
+<link rel="stylesheet" href="assets/v6.css?v=149">
 <script>
 /* 外部样式偶发加载失败时自动重拉一次，兜底避免裸排 */
 (function(){
@@ -57,7 +57,7 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
       Array.prototype.forEach.call(document.styleSheets,function(s){
         if(s.href && s.href.indexOf('data:')!==0){
           var n=0;try{n=s.cssRules.length}catch(e){}
-          if(n===0)retry(s.href.split('?')[0]+'?v=148');
+          if(n===0)retry(s.href.split('?')[0]+'?v=149');
         }
       });
     },400);
@@ -74,7 +74,7 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
   h.setAttribute('data-skin','pro');
   if(!document.querySelector('link[href^="assets/pro.css"]')){
     var l = document.createElement('link');
-    l.rel='stylesheet'; l.href='assets/pro.css?v=148';
+    l.rel='stylesheet'; l.href='assets/pro.css?v=149';
     document.head.appendChild(l);
   }
   document.addEventListener('DOMContentLoaded', function(){
@@ -84,25 +84,26 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
   });
 })();
 </script>
-  <link rel="stylesheet" href="assets/v7.css?v=148">
-  <link rel="stylesheet" href="assets/vh.css?v=148">
-  <link rel="stylesheet" href="assets/v8.css?v=148">
-  <link rel="stylesheet" href="assets/v9.css?v=148">
-  <link rel="stylesheet" href="assets/v11-lyric.css?v=148">
-<link rel="stylesheet" href="assets/vendor/amll-core.css?v=148">
-<link rel="stylesheet" href="assets/amll-bridge.css?v=148">
-  <link rel="stylesheet" href="assets/v11-player.css?v=148">
-  <link rel="stylesheet" href="assets/v11-browse.css?v=148">
-  <link rel="stylesheet" href="assets/v11-video.css?v=148">
-  <link rel="stylesheet" href="assets/auth.css?v=148">
-  <link rel="stylesheet" href="assets/v12-cinema.css?v=148">
-  <link rel="stylesheet" href="assets/v113-boot.css?v=148">
-  <link rel="stylesheet" href="assets/v115.css?v=148">
-<link rel="stylesheet" href="assets/v12-boot.css?v=148">
-<link rel="stylesheet" href="assets/v12-2027.css?v=148">
-<link rel="stylesheet" href="assets/v13-ui.css?v=148">
-<link rel="stylesheet" href="assets/v14-social.css?v=148">
-  <link rel="stylesheet" href="assets/v12-link.css?v=148">
+  <link rel="stylesheet" href="assets/v7.css?v=149">
+  <link rel="stylesheet" href="assets/vh.css?v=149">
+  <link rel="stylesheet" href="assets/v8.css?v=149">
+  <link rel="stylesheet" href="assets/v9.css?v=149">
+  <link rel="stylesheet" href="assets/v11-lyric.css?v=149">
+<link rel="stylesheet" href="assets/vendor/amll-core.css?v=149">
+<link rel="stylesheet" href="assets/amll-bridge.css?v=149">
+  <link rel="stylesheet" href="assets/v11-player.css?v=149">
+  <link rel="stylesheet" href="assets/v11-browse.css?v=149">
+  <link rel="stylesheet" href="assets/v11-video.css?v=149">
+  <link rel="stylesheet" href="assets/auth.css?v=149">
+  <link rel="stylesheet" href="assets/v12-cinema.css?v=149">
+  <link rel="stylesheet" href="assets/v113-boot.css?v=149">
+  <link rel="stylesheet" href="assets/v115.css?v=149">
+<link rel="stylesheet" href="assets/v12-boot.css?v=149">
+<link rel="stylesheet" href="assets/v12-2027.css?v=149">
+<link rel="stylesheet" href="assets/v13-ui.css?v=149">
+<link rel="stylesheet" href="assets/v14-social.css?v=149">
+  <link rel="stylesheet" href="assets/v12-link.css?v=149">
+<link rel="stylesheet" href="assets/v16.css?v=149">
 </head>
 <body>
 
@@ -520,24 +521,24 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
 </div>
 
 <audio id="audio" preload="metadata"></audio>
-<script src="assets/v12-boot.js?v=148"></script>
-<script src="assets/fx.js?v=148"></script>
-<script src="assets/app-core.js?v=148"></script>
-<script src="assets/app-ui.js?v=148"></script>
-<script src="assets/v6.js?v=148"></script>
-  <script src="assets/v7.js?v=148"></script>
-<script src="assets/cloud.js?v=148"></script>
-<script src="assets/room.js?v=148"></script>
-<script src="assets/log.js?v=148"></script>
-<script src="assets/v9.js?v=148"></script>
-<script src="assets/vendor/amll-core.js?v=148"></script>
-<script src="assets/amll-bridge.js?v=148"></script>
-<script src="assets/v11-lyric.js?v=148"></script>
-<script src="assets/v11-player.js?v=148"></script>
-<script src="assets/v11-video.js?v=148"></script>
-<script src="assets/v12-cinema.js?v=148"></script>
-<script src="assets/v12-2027.js?v=148"></script>
-<script src="assets/v14-social.js?v=148"></script>
-<script src="assets/v15-qqimport.js?v=148"></script>
+<script src="assets/v12-boot.js?v=149"></script>
+<script src="assets/fx.js?v=149"></script>
+<script src="assets/app-core.js?v=149"></script>
+<script src="assets/app-ui.js?v=149"></script>
+<script src="assets/v6.js?v=149"></script>
+  <script src="assets/v7.js?v=149"></script>
+<script src="assets/cloud.js?v=149"></script>
+<script src="assets/room.js?v=149"></script>
+<script src="assets/log.js?v=149"></script>
+<script src="assets/v9.js?v=149"></script>
+<script src="assets/vendor/amll-core.js?v=149"></script>
+<script src="assets/amll-bridge.js?v=149"></script>
+<script src="assets/v11-lyric.js?v=149"></script>
+<script src="assets/v11-player.js?v=149"></script>
+<script src="assets/v11-video.js?v=149"></script>
+<script src="assets/v12-cinema.js?v=149"></script>
+<script src="assets/v12-2027.js?v=149"></script>
+<script src="assets/v14-social.js?v=149"></script>
+<script src="assets/v15-qqimport.js?v=149"></script>
 </body>
 </html>

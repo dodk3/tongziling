@@ -6,7 +6,7 @@ import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 src = (root / 'index.html').read_text(encoding='utf-8')
 out = src
-out = out.replace('<html lang="zh-CN" data-theme="dark">',
+out = out.replace('<html lang="zh-CN" data-theme="dark" data-skin="std">',
                   '<html lang="zh-CN" data-theme="dark" data-skin="pro">', 1)
 out = re.sub(r'<title>Fluid Cloud[^<]*</title>', '<title>Fluid Cloud Pro · 沉浸</title>', out, count=1)
 out = out.replace('<meta name="build" content="', '<meta name="build" content="pro-', 1)
