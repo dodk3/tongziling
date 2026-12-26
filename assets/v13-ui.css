@@ -1,0 +1,78 @@
+/* Fluid Cloud V13 · Aurora UI 2.0 全新视觉层（纯样式覆盖，不改任何业务逻辑） */
+:root{
+  --acc:#7c6cff; --acc2:#4ad6ff; --acc-soft:rgba(124,108,255,.16);
+  --card:rgba(22,24,34,.62); --line:rgba(255,255,255,.08);
+  --dim2:rgba(255,255,255,.52); --bg:#07080d;
+  --fc-radius:22px; --fc-glow:0 18px 50px -24px rgba(124,108,255,.55);
+}
+html,body{background:var(--bg)!important}
+body{
+  background:
+    radial-gradient(120% 70% at 12% -8%, rgba(124,108,255,.38), transparent 60%),
+    radial-gradient(90% 55% at 100% 0%, rgba(74,214,255,.22), transparent 62%),
+    radial-gradient(80% 60% at 50% 110%, rgba(255,120,190,.16), transparent 60%),
+    var(--bg)!important;
+  background-attachment:fixed!important;
+  color:#eef0ff; letter-spacing:.1px;
+  -webkit-font-smoothing:antialiased;
+}
+/* 通用卡片 / 面板：更通透的磨砂玻璃 */
+.card,.panel,.sheet,.sec,.item,.pet-card{
+  background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025))!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:var(--fc-radius)!important;
+  backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
+  box-shadow:0 14px 40px -26px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.09)!important;
+}
+.sheet{border-radius:28px 28px 0 0!important;background:rgba(15,16,24,.9)!important}
+.mask{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:rgba(4,5,10,.5)!important}
+/* 按钮 */
+.btn-primary{
+  border-radius:999px!important;padding:12px 22px!important;font-weight:800!important;
+  background:linear-gradient(120deg,var(--acc),#9b8bff 45%,var(--acc2))!important;
+  box-shadow:0 10px 30px -12px rgba(124,108,255,.8), inset 0 1px 0 rgba(255,255,255,.35)!important;
+  transition:transform .16s cubic-bezier(.3,1.4,.5,1),box-shadow .2s!important;
+}
+.btn-primary:active{transform:scale(.96)}
+.btn-ghost{border-radius:999px!important;border:1px solid rgba(255,255,255,.14)!important;background:rgba(255,255,255,.04)!important}
+/* 底部导航：悬浮胶囊 */
+.tabbar{
+  left:12px!important;right:12px!important;bottom:10px!important;
+  border:1px solid rgba(255,255,255,.1)!important;border-radius:26px!important;
+  background:rgba(16,17,26,.72)!important;backdrop-filter:blur(28px) saturate(160%);-webkit-backdrop-filter:blur(28px) saturate(160%);
+  box-shadow:0 22px 50px -18px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.1)!important;
+  padding:7px 7px calc(7px + env(safe-area-inset-bottom))!important;gap:0!important;
+}
+.tabbar button{border-radius:19px!important;transition:.24s cubic-bezier(.3,1.3,.5,1)!important}
+.tabbar button.on{
+  color:#fff!important;
+  background:linear-gradient(135deg,rgba(124,108,255,.55),rgba(74,214,255,.35))!important;
+  box-shadow:0 8px 22px -10px rgba(124,108,255,.9), inset 0 1px 0 rgba(255,255,255,.25)!important;
+}
+.tabbar button.on svg{opacity:1!important}
+/* 输入框 / 胶囊标签 */
+.field input,.field textarea,.ls-val,input[type=text],input[type=email],input[type=search]{
+  border-radius:16px!important;background:rgba(255,255,255,.05)!important;
+  border:1px solid rgba(255,255,255,.1)!important;color:#fff!important;
+  transition:border-color .2s,box-shadow .2s!important;
+}
+.field input:focus,.field textarea:focus,input:focus{
+  border-color:rgba(124,108,255,.75)!important;box-shadow:0 0 0 4px rgba(124,108,255,.18)!important;outline:0!important;
+}
+.ls-btn,.seg,.hbtn,.ib{border-radius:999px!important}
+/* 分段选择 */
+.seg{border-radius:999px!important;background:rgba(255,255,255,.05)!important;padding:4px!important}
+.seg-btn{border-radius:999px!important}
+.seg-btn.on{background:linear-gradient(120deg,var(--acc),var(--acc2))!important;color:#fff!important;box-shadow:0 6px 18px -8px rgba(124,108,255,.8)!important}
+/* 视图切换更顺滑 */
+.view{transition:opacity .32s cubic-bezier(.2,.8,.2,1),transform .32s cubic-bezier(.2,.8,.2,1)!important;transform:translateY(14px) scale(.995)!important}
+.view.on{transform:none!important}
+/* 滚动条、点击反馈、文字层级 */
+::-webkit-scrollbar{width:0;height:0}
+.sec,.ls-label{font-weight:800!important;letter-spacing:.4px}
+.sk{background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.12),rgba(255,255,255,.05))!important;border-radius:14px!important}
+button{-webkit-tap-highlight-color:transparent}
+button:active{filter:brightness(1.08)}
+/* 首页大标题更醒目 */
+h1,h2,.h1,.title{letter-spacing:.5px}
+@media (prefers-reduced-motion: reduce){.view,.btn-primary,.tabbar button{transition:none!important}}
