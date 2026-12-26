@@ -1,0 +1,384 @@
+/* Fluid Beat · 音游实验室 — 全部样式以 .bt- / #beatApp 限定，避免污染 Fluid Cloud 首页 */
+#beatApp, #gameOv, .bt-toast {
+  --ink: #0b0d12;
+  --mute: #6b7280;
+  --line: #e9ebef;
+  --soft: #f5f6f8;
+  --cyan: #2fb8f7;
+  --cyan2: #8fe3ff;
+  --red: #ff476a;
+  --yellow: #ffd84a;
+  font-family: "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#beatApp {
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 520px at 82% -10%, rgba(47,184,247,.11), transparent 62%),
+    radial-gradient(900px 480px at 0% 4%, rgba(255,71,106,.07), transparent 60%),
+    #fff;
+}
+
+/* 顶部导航 */
+#beatApp .bt-hd {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px;
+  background: rgba(255,255,255,.86);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid var(--line);
+}
+#beatApp .bt-back {
+  width: 38px; height: 38px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 50%;
+  background: #fff; color: var(--ink); text-decoration: none;
+  font-size: 26px; line-height: 1; padding-bottom: 4px;
+}
+#beatApp .bt-back:hover { border-color: var(--ink); }
+#beatApp .bt-brand { display: flex; align-items: baseline; gap: 9px; text-decoration: none; color: var(--ink); flex: none; white-space: nowrap; }
+#beatApp .bt-brand b { font-size: 17px; letter-spacing: -.02em; font-weight: 800; white-space: nowrap; }
+#beatApp .bt-brand small { font-size: 11px; color: var(--mute); letter-spacing: .08em; }
+#beatApp .bt-srcstat { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#beatApp .bt-srcstat span {
+  font-size: 11px; padding: 4px 9px; border-radius: 999px;
+  background: var(--soft); color: #4b5563; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+#beatApp .bt-srcstat span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #a3a9b3; }
+#beatApp .bt-srcstat span.ok::before { background: #18c67a; }
+#beatApp .bt-srcstat span.trial::before { background: var(--yellow); }
+
+#beatApp .bt-main { max-width: 880px; margin: 0 auto; padding: 0 20px 96px; }
+#beatApp .bt-view { display: none; }
+#beatApp .bt-view.on { display: block; animation: btFade .28s ease; }
+@keyframes btFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* 大厅 Hero */
+#beatApp .bt-hero { padding: 46px 0 26px; }
+#beatApp .bt-kicker {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 11px; letter-spacing: .16em; font-weight: 700; color: #4b5563;
+  border: 1px solid var(--line); background: rgba(255,255,255,.7);
+  padding: 6px 12px; border-radius: 999px;
+}
+#beatApp .bt-kicker i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 4px rgba(47,184,247,.18); }
+#beatApp .bt-hero h1 {
+  margin: 20px 0 14px;
+  font-size: clamp(34px, 6.6vw, 62px); line-height: 1.06; letter-spacing: -.045em; font-weight: 900;
+}
+#beatApp .bt-hero h1 span { color: transparent; -webkit-text-stroke: 1.6px var(--ink); text-stroke: 1.6px var(--ink); }
+#beatApp .bt-hero p { margin: 0; max-width: 560px; color: #4b5563; font-size: 15px; line-height: 1.75; }
+#beatApp .bt-herobot { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+
+#beatApp .bt-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 22px;
+  border: 1px solid var(--ink); border-radius: 999px;
+  background: #fff; color: var(--ink);
+  font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+#beatApp .bt-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(11,13,18,.10); }
+#beatApp .bt-btn:active { transform: scale(.98); }
+#beatApp .bt-btn.bt-btn-ink { background: var(--ink); color: #fff; }
+#beatApp .bt-btn[disabled] { opacity: .45; pointer-events: none; }
+
+/* 搜索 */
+#beatApp .bt-search {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 7px 7px 18px;
+  border: 1.5px solid var(--ink); border-radius: 20px; background: #fff;
+  box-shadow: 0 10px 30px rgba(11,13,18,.06);
+  margin-top: 8px;
+}
+#beatApp .bt-search-ico { font-size: 22px; line-height: 1; color: var(--ink); transform: rotate(-15deg); opacity: .75; }
+#beatApp .bt-search input {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+  font: inherit; font-size: 16px; color: var(--ink); padding: 10px 2px;
+  -webkit-appearance: none; appearance: none;
+}
+#beatApp .bt-search input::placeholder { color: #9aa0aa; }
+#beatApp .bt-search-btn {
+  flex: none; height: 42px; padding: 0 20px; border: 0; border-radius: 14px;
+  background: var(--ink); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+#beatApp .bt-search-btn[disabled] { opacity: .55; }
+
+#beatApp .bt-filters { display: flex; gap: 8px; margin: 16px 0 0; flex-wrap: wrap; }
+#beatApp .bt-filters button {
+  border: 1px solid var(--line); background: #fff; color: #374151;
+  border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+#beatApp .bt-filters button em { font-style: normal; font-weight: 400; color: var(--mute); font-size: 11px; margin-left: 3px; }
+#beatApp .bt-filters button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+#beatApp .bt-filters button.on em { color: rgba(255,255,255,.6); }
+
+#beatApp .bt-quick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+#beatApp .bt-quick > span { font-size: 12px; color: var(--mute); margin-right: 2px; }
+#beatApp .bt-quick button {
+  border: 1px dashed #cfd3da; background: transparent; color: #4b5563;
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer;
+}
+#beatApp .bt-quick button:hover { border-style: solid; border-color: var(--ink); color: var(--ink); }
+
+#beatApp .bt-sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 34px 0 12px; }
+#beatApp .bt-sechead h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; font-weight: 800; }
+#beatApp .bt-sechead span { font-size: 12px; color: var(--mute); text-align: right; }
+
+/* 结果列表 */
+#beatApp .bt-results { display: flex; flex-direction: column; gap: 8px; }
+#beatApp .bt-row {
+  display: flex; align-items: center; gap: 13px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: #fff;
+  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+#beatApp .bt-row:hover { border-color: var(--ink); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(11,13,18,.06); }
+#beatApp .bt-cover {
+  width: 52px; height: 52px; flex: none; border-radius: 12px; overflow: hidden;
+  background: linear-gradient(135deg, #eef1f5, #dfe4ea); display: grid; place-items: center;
+  color: #9aa0aa; font-size: 18px;
+}
+#beatApp .bt-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#beatApp .bt-rowmain { flex: 1; min-width: 0; }
+#beatApp .bt-rowname { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#beatApp .bt-rowname b { overflow: hidden; text-overflow: ellipsis; }
+#beatApp .bt-tag {
+  flex: none; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; letter-spacing: .02em;
+  background: #fff0f3; color: #e11d48; border: 1px solid #ffd5de;
+}
+#beatApp .bt-tag.qq { background: #eef7ff; color: #0b7fd4; border-color: #c9e8ff; }
+#beatApp .bt-rowsub { margin-top: 4px; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#beatApp .bt-rowdur { flex: none; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+#beatApp .bt-rowgo {
+  flex: none; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ink);
+  background: #fff; color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+#beatApp .bt-rowgo:hover { background: var(--ink); color: #fff; }
+
+#beatApp .bt-empty { padding: 34px 16px; text-align: center; color: var(--mute); font-size: 13px; line-height: 1.8; border: 1px dashed var(--line); border-radius: 16px; }
+#beatApp .bt-empty b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+#beatApp .bt-skel { height: 74px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(90deg, #f7f8fa 25%, #eef0f3 37%, #f7f8fa 63%); background-size: 400% 100%; animation: btSkel 1.2s ease infinite; }
+@keyframes btSkel { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+#beatApp .bt-err { padding: 14px 16px; border-radius: 14px; background: #fff6f7; border: 1px solid #ffd9df; color: #b4233c; font-size: 13px; }
+
+/* 键型说明 */
+#beatApp .bt-howgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#beatApp .bt-how { border: 1px solid var(--line); border-radius: 16px; padding: 15px; background: #fff; }
+#beatApp .bt-how b { display: block; margin: 12px 0 4px; font-size: 13px; }
+#beatApp .bt-how small { display: block; color: var(--mute); font-size: 12px; line-height: 1.6; }
+#beatApp .bt-ky { display: block; width: 42px; height: 13px; border-radius: 999px; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #cfd3da; position: relative; }
+#beatApp .bt-ky-tap { background: linear-gradient(180deg, #b9efff, #2fb8f7); }
+#beatApp .bt-ky-drag { width: 13px; height: 13px; border-radius: 3px; transform: rotate(45deg); background: var(--yellow); margin-left: 14px; }
+#beatApp .bt-ky-hold { background: linear-gradient(90deg, #2fb8f7, #b9efff); width: 50px; height: 9px; }
+#beatApp .bt-ky-flick { background: linear-gradient(180deg, #ffb3c2, #ff476a); }
+
+/* 打谱准备页 */
+#beatApp .bt-linkback { margin: 22px 0 14px; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--mute); cursor: pointer; padding: 6px 0; }
+#beatApp .bt-linkback:hover { color: var(--ink); }
+#beatApp .bt-ready {
+  border: 1px solid var(--line); border-radius: 26px; background: #fff; overflow: hidden;
+  box-shadow: 0 18px 50px rgba(11,13,18,.07);
+}
+#beatApp .bt-ready-top {
+  display: flex; gap: 20px; align-items: center; padding: 24px;
+  background: linear-gradient(180deg, #fafbfc, #fff);
+  border-bottom: 1px solid var(--line);
+}
+#beatApp .bt-ready-cover { width: 128px; height: 128px; flex: none; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, #eef1f5, #dde2e9); display: grid; place-items: center; color: #9aa0aa; font-size: 30px; box-shadow: 0 14px 34px rgba(11,13,18,.16); }
+#beatApp .bt-ready-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#beatApp .bt-readymeta { flex: 1; min-width: 0; }
+#beatApp .bt-readyname { font-size: clamp(22px, 4vw, 32px); font-weight: 900; letter-spacing: -.03em; line-height: 1.15; }
+#beatApp .bt-readyartist { margin-top: 5px; color: var(--mute); font-size: 14px; }
+#beatApp .bt-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+#beatApp .bt-badge { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: var(--soft); color: #374151; border: 1px solid var(--line); }
+#beatApp .bt-badge.cyan { background: #eaf8ff; color: #0577b5; border-color: #bfe9ff; }
+#beatApp .bt-badge.warn { background: #fff9e3; color: #946200; border-color: #ffe6a3; }
+#beatApp .bt-badge.good { background: #ecfdf3; color: #067647; border-color: #bbf0d0; }
+
+#beatApp .bt-ready-body { padding: 22px 24px 26px; }
+#beatApp .bt-opt { margin-bottom: 18px; }
+#beatApp .bt-opt > label { display: block; font-size: 11px; letter-spacing: .12em; font-weight: 800; color: var(--mute); margin-bottom: 9px; }
+#beatApp .bt-seg { display: flex; gap: 8px; flex-wrap: wrap; }
+#beatApp .bt-seg button {
+  border: 1px solid var(--line); background: #fff; color: #374151; border-radius: 12px;
+  padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-align: left;
+}
+#beatApp .bt-seg button small { display: block; font-size: 10px; font-weight: 400; color: var(--mute); margin-top: 2px; }
+#beatApp .bt-seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+#beatApp .bt-seg button.on small { color: rgba(255,255,255,.65); }
+#beatApp .bt-seg .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+#beatApp .bt-statgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 20px; }
+#beatApp .bt-stat { background: var(--soft); border-radius: 14px; padding: 12px 14px; }
+#beatApp .bt-stat small { display: block; font-size: 10px; color: var(--mute); letter-spacing: .08em; margin-bottom: 3px; }
+#beatApp .bt-stat b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#beatApp .bt-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#beatApp .bt-actions .bt-btn-ink { flex: 1; min-width: 200px; min-height: 54px; font-size: 16px; }
+#beatApp .bt-hint { font-size: 12px; color: var(--mute); line-height: 1.6; margin-top: 14px; }
+
+#beatApp .bt-loading { padding: 50px 24px; text-align: center; }
+#beatApp .bt-spin { width: 44px; height: 44px; margin: 0 auto 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); animation: btSpin .8s linear infinite; }
+@keyframes btSpin { to { transform: rotate(360deg); } }
+#beatApp .bt-loading b { display: block; font-size: 17px; margin-bottom: 6px; }
+#beatApp .bt-loading p { margin: 0; color: var(--mute); font-size: 13px; line-height: 1.7; }
+#beatApp .bt-loading .step { margin-top: 14px; display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+#beatApp .bt-loading .step span { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: var(--soft); color: #6b7280; }
+#beatApp .bt-loading .step span.on { background: var(--ink); color: #fff; }
+#beatApp .bt-readyerr { padding: 42px 24px; text-align: center; }
+#beatApp .bt-readyerr b { display: block; font-size: 18px; margin-bottom: 8px; }
+#beatApp .bt-readyerr p { margin: 0 auto 20px; max-width: 420px; color: var(--mute); font-size: 13px; line-height: 1.7; }
+
+/* ============ 游玩舞台 ============ */
+.bt-game {
+  position: fixed; inset: 0; z-index: 99990;
+  display: none; background: #05070b; color: #fff; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.bt-game.on { display: block; }
+#beatCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.bt-hud { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.bt-prog { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,.16); }
+.bt-prog i { display: block; height: 100%; width: 0%; background: #fff; box-shadow: 0 0 12px rgba(255,255,255,.8); transition: width .08s linear; }
+.bt-hud-top { position: absolute; top: 14px; left: 16px; right: 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.bt-pause {
+  pointer-events: auto; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.28); background: rgba(8,10,16,.42); backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; padding: 0;
+}
+.bt-pause i { width: 4px; height: 15px; border-radius: 2px; background: #fff; display: block; }
+.bt-combo { position: absolute; left: 50%; top: 0; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 16px rgba(0,0,0,.45); }
+.bt-combo b { display: block; font-size: clamp(34px, 7vw, 54px); line-height: .95; font-weight: 900; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.bt-combo small { font-size: 9px; letter-spacing: .28em; opacity: .75; font-weight: 700; }
+.bt-combo.pop b { animation: btCombo .22s ease; }
+@keyframes btCombo { 0% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.bt-score { font-size: clamp(22px, 4.4vw, 34px); font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; text-shadow: 0 2px 14px rgba(0,0,0,.4); margin-top: 4px; }
+
+.bt-hud-bot { position: absolute; left: 20px; right: 20px; bottom: 20px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.bt-hudsong { max-width: 62%; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+.bt-hudsong b { display: block; font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-hudsong small { display: block; margin-top: 3px; font-size: 10px; letter-spacing: .14em; opacity: .8; }
+.bt-acc { text-align: right; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+.bt-acc small { display: block; font-size: 9px; letter-spacing: .2em; opacity: .72; }
+.bt-acc b { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+.bt-tip {
+  position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 999px; background: rgba(8,10,16,.52); border: 1px solid rgba(255,255,255,.16);
+  font-size: 12px; color: rgba(255,255,255,.9); white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  transition: opacity .5s ease; backdrop-filter: blur(8px);
+}
+.bt-tip.hide { opacity: 0; }
+
+.bt-sheet-wrap {
+  position: absolute; inset: 0; z-index: 6;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+  background: rgba(4,6,10,.58); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.bt-sheet-wrap.on { display: flex; animation: btFade .22s ease; }
+.bt-sheet {
+  width: min(440px, 100%); max-height: 92vh; overflow: auto;
+  background: #fff; color: #0b0d12; border-radius: 28px; padding: 26px 24px;
+  box-shadow: 0 30px 80px rgba(0,0,0,.45);
+}
+.bt-sheet .bt-kicker { border-color: #e9ebef; }
+.bt-sheet h3 { margin: 16px 0 6px; font-size: 26px; letter-spacing: -.03em; font-weight: 900; }
+.bt-sheet p { margin: 0 0 20px; color: #6b7280; font-size: 13px; line-height: 1.7; }
+.bt-sheetbtns { display: flex; flex-direction: column; gap: 8px; }
+.bt-sheetbtns .bt-btn { width: 100%; }
+.bt-sheet .bt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border: 1px solid #0b0d12; border-radius: 999px; background: #fff; color: #0b0d12; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.bt-sheet .bt-btn.bt-btn-ink { background: #0b0d12; color: #fff; }
+
+/* 结算页 */
+.bt-result-sheet { width: min(500px, 100%); padding: 26px 24px 22px; }
+.bt-res-top { display: flex; align-items: center; gap: 18px; }
+.bt-rank {
+  width: 92px; height: 92px; flex: none; border-radius: 50%;
+  display: grid; place-items: center; background: #0b0d12; color: #fff;
+  font-size: 44px; font-weight: 900; letter-spacing: -.04em; box-shadow: 0 12px 30px rgba(11,13,18,.25);
+}
+.bt-rank.phi { background: #fff; color: #0b0d12; border: 2px solid #0b0d12; }
+.bt-rank.v { background: linear-gradient(135deg, #2fb8f7, #0b7fd4); }
+.bt-rank.s { background: linear-gradient(135deg, #ffd84a, #ff9d2e); color: #221a00; }
+.bt-res-top h3 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
+.bt-res-top .bt-resartist { font-size: 12px; color: #6b7280; }
+.bt-res-flags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.bt-res-flags span { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: #f5f6f8; border: 1px solid #e9ebef; }
+.bt-res-flags span.hot { background: #0b0d12; color: #fff; border-color: #0b0d12; }
+.bt-res-score { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 4px; }
+.bt-res-score b { font-size: 44px; letter-spacing: -.04em; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.bt-res-score span { font-size: 13px; color: #6b7280; }
+.bt-res-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 20px; }
+.bt-res-grid div { background: #f5f6f8; border-radius: 14px; padding: 11px 10px; text-align: center; }
+.bt-res-grid small { display: block; font-size: 10px; color: #6b7280; letter-spacing: .06em; margin-bottom: 3px; }
+.bt-res-grid b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.bt-res-judges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 20px; font-size: 11px; text-align: center; }
+.bt-res-judges div { padding: 8px 4px; border-radius: 10px; background: #fff; border: 1px solid #e9ebef; }
+.bt-res-judges b { display: block; font-size: 15px; margin-bottom: 1px; }
+.bt-res-judges .p b { color: #0577b5; }
+.bt-res-judges .g b { color: #067647; }
+.bt-res-judges .b b { color: #b45309; }
+.bt-res-judges .m b { color: #b4233c; }
+.bt-res-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.bt-res-actions .bt-btn { flex: 1; min-width: 120px; }
+
+.bt-toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 16px); z-index: 100000;
+  padding: 10px 18px; border-radius: 999px; background: #0b0d12; color: #fff;
+  font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease; max-width: 88vw; text-align: center;
+  box-shadow: 0 12px 30px rgba(0,0,0,.25);
+}
+.bt-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ============ 首页入口卡（index / pro） ============ */
+.beat-home {
+  display: block; position: relative; overflow: hidden;
+  margin: 14px 0; padding: 18px 20px;
+  border-radius: 22px; background: #fff; color: #0b0d12; text-decoration: none;
+  border: 1px solid #e7eaf0; box-shadow: 0 12px 34px rgba(11,13,18,.08);
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.beat-home:hover { transform: translateY(-2px); box-shadow: 0 18px 44px rgba(11,13,18,.14); }
+.beat-home .bh-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.beat-home .bh-k { font-size: 10px; letter-spacing: .16em; font-weight: 800; color: #6b7280; }
+.beat-home .bh-badge { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: #0b0d12; color: #fff; letter-spacing: .06em; }
+.beat-home .bh-main { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.beat-home b { display: block; font-size: 18px; font-weight: 900; letter-spacing: -.03em; line-height: 1.25; }
+.beat-home small { display: block; margin-top: 6px; font-size: 12px; color: #6b7280; line-height: 1.55; }
+.beat-home .bh-go { flex: none; display: inline-flex; align-items: center; height: 38px; padding: 0 15px; border-radius: 999px; background: #0b0d12; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.beat-home .bh-dots { display: flex; gap: 5px; margin-top: 14px; }
+.beat-home .bh-dots i { height: 4px; border-radius: 999px; display: block; width: 26px; background: #2fb8f7; }
+.beat-home .bh-dots i:nth-child(2) { width: 10px; background: #ffd84a; }
+.beat-home .bh-dots i:nth-child(3) { width: 10px; background: #ff476a; }
+.beat-home .bh-dots i:nth-child(4) { width: 46px; background: #e5e7eb; }
+
+@media (max-width: 680px) {
+  #beatApp .bt-hd { padding: 10px 12px; gap: 8px; }
+  #beatApp .bt-brand small { display: none; }
+  #beatApp .bt-brand b { font-size: 15px; }
+  #beatApp .bt-back { width: 34px; height: 34px; font-size: 23px; }
+  #beatApp .bt-srcstat { gap: 4px; flex-wrap: nowrap; }
+  #beatApp .bt-srcstat span { font-size: 10px; padding: 3px 7px; }
+  #beatApp .bt-main { padding: 0 14px 80px; }
+  #beatApp .bt-hero { padding: 30px 0 20px; }
+  #beatApp .bt-howgrid { grid-template-columns: repeat(2, 1fr); }
+  #beatApp .bt-ready-top { flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; }
+  #beatApp .bt-ready-cover { width: 96px; height: 96px; border-radius: 18px; }
+  #beatApp .bt-ready-body { padding: 18px 18px 22px; }
+  #beatApp .bt-statgrid { grid-template-columns: repeat(2, 1fr); }
+  #beatApp .bt-rowdur { display: none; }
+  #beatApp .bt-tip { bottom: 86px; font-size: 11px; }
+  .bt-sheet { padding: 22px 18px; border-radius: 24px; }
+  .bt-res-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .bt-res-score b { font-size: 36px; }
+  .beat-home .bh-main { align-items: flex-start; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #beatApp .bt-view.on, .bt-sheet-wrap.on { animation: none; }
+}

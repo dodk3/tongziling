@@ -10,6 +10,8 @@ mkdir -p "$PRO/assets"
 cp "$ROOT"/assets/*.css "$ROOT"/assets/*.js "$PRO/assets/"
 mkdir -p "$PRO/download" && cp "$ROOT"/download/*.apk "$PRO/download/" 2>/dev/null || true
 cp "$ROOT/pro.html" "$PRO/index.html"
+# Fluid Beat 独立页面也同步到 Pro 仓库（共用 assets/beat.*）
+[ -f "$ROOT/beat.html" ] && cp "$ROOT/beat.html" "$PRO/beat.html"
 touch "$PRO/.nojekyll"
 
 cd "$PRO"

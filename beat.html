@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Fluid Beat · 音游实验室</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<style>html,body{margin:0;padding:0;background:#fff}</style>
+<link rel="stylesheet" href="assets/beat.css?v=161">
+</head>
+<body>
+<audio id="audio" preload="auto"></audio>
+
+<div id="beatApp" class="bt-app">
+  <header class="bt-hd">
+    <a class="bt-back" href="index.html" aria-label="返回 Fluid Cloud">‹</a>
+    <a class="bt-brand" href="index.html"><b>Fluid Beat</b><small>音游实验室</small></a>
+    <div class="bt-srcstat" id="srcStat"></div>
+  </header>
+
+  <main class="bt-main">
+    <!-- 大厅 / 双源搜索 -->
+    <section id="vSearch" class="bt-view on">
+      <div class="bt-hero">
+        <div class="bt-kicker"><i></i> PHIGROS-STYLE RHYTHM LAB</div>
+        <h1>把整个曲库，<br>变成<span>能打的谱面。</span></h1>
+        <p>直接搜索网易云音乐与 QQ 音乐双源歌曲。AI 按节奏自动打谱，白色判定线、四色音符、垂直下落与组合键型。</p>
+        <div class="bt-herobot">
+          <button class="bt-btn bt-btn-ink" id="heroGo">开始搜歌</button>
+          <a class="bt-btn" href="#howto">键型说明</a>
+        </div>
+      </div>
+
+      <form class="bt-search" id="btSearchForm" autocomplete="off">
+        <span class="bt-search-ico" aria-hidden="true">⌕</span>
+        <input id="btInput" type="search" placeholder="搜歌名、歌手，例如：嘘月 ヨルシカ" enterkeyhint="search">
+        <button type="submit" class="bt-search-btn" id="btSearchBtn">搜双源</button>
+      </form>
+
+      <div class="bt-filters" id="btFilters" role="tablist">
+        <button type="button" class="on" data-src="all">双源 <em>网易云 + QQ</em></button>
+        <button type="button" data-src="netease">网易云</button>
+        <button type="button" data-src="qq">QQ 音乐</button>
+      </div>
+
+      <div class="bt-quick" id="btQuick">
+        <span>试试</span>
+        <button type="button" data-q="嘘月 ヨルシカ">嘘月 · ヨルシカ</button>
+        <button type="button" data-q="花に亡霊 ヨルシカ">花に亡霊</button>
+        <button type="button" data-q="Dancin Aaron Smith">Dancin</button>
+        <button type="button" data-q="晴天 周杰伦">晴天</button>
+        <button type="button" data-q="光年之外 邓紫棋">光年之外</button>
+      </div>
+
+      <div class="bt-sechead">
+        <h2 id="resTitle">双源曲库</h2>
+        <span id="resMeta">搜索一首歌，AI 现场生成 Phigros 式谱面</span>
+      </div>
+      <div class="bt-results" id="btResults"></div>
+
+      <section class="bt-howto" id="howto">
+        <div class="bt-sechead"><h2>键型说明</h2><span>和 Phigros 一样的判定语言</span></div>
+        <div class="bt-howgrid">
+          <div class="bt-how"><span class="bt-ky bt-ky-tap"></span><b>Tap · 蓝键</b><small>音符落到判定线时点击，支持双押 / 多押。</small></div>
+          <div class="bt-how"><span class="bt-ky bt-ky-drag"></span><b>Drag · 黄键</b><small>菱形音符滑到线附近自动判定，适合链式排布。</small></div>
+          <div class="bt-how"><span class="bt-ky bt-ky-hold"></span><b>Hold · 长条</b><small>按住不松手，直到蓝色光束结束；可叠 Drag 链。</small></div>
+          <div class="bt-how"><span class="bt-ky bt-ky-flick"></span><b>Flick · 红键</b><small>红白音符到线时划一下或点击，可连打。</small></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 打谱准备页 -->
+    <section id="vReady" class="bt-view">
+      <button class="bt-linkback" id="readyBack" type="button">‹ 返回搜歌</button>
+      <div id="readyBody"></div>
+    </section>
+  </main>
+</div>
+
+<!-- 游玩舞台 -->
+<div id="gameOv" class="bt-game" aria-hidden="true">
+  <canvas id="beatCanvas"></canvas>
+  <div class="bt-hud">
+    <div class="bt-prog"><i id="hudProg"></i></div>
+    <div class="bt-hud-top">
+      <button class="bt-pause" id="btnPause" aria-label="暂停"><i></i><i></i></button>
+      <div class="bt-combo"><b id="hudCombo">0</b><small>COMBO</small></div>
+      <div class="bt-score" id="hudScore">0000000</div>
+    </div>
+    <div class="bt-hud-bot">
+      <div class="bt-hudsong"><b id="hudSong">—</b><small id="hudDiff">—</small></div>
+      <div class="bt-acc"><small>ACC</small><b id="hudAcc">100.00%</b></div>
+    </div>
+    <div class="bt-tip" id="hudTip">音符落到白线时点击 · Hold 长按不松手 · 空格 / 点击屏幕均可击打</div>
+  </div>
+
+  <div class="bt-sheet-wrap" id="pauseWrap">
+    <div class="bt-sheet bt-pause-sheet">
+      <div class="bt-kicker"><i></i> PAUSED</div>
+      <h3>暂停中</h3>
+      <p id="pauseSub">休息一下，节奏等你回来。</p>
+      <div class="bt-sheetbtns">
+        <button class="bt-btn bt-btn-ink" id="btnResume" type="button">继续游玩</button>
+        <button class="bt-btn" id="btnRestart" type="button">重新开始</button>
+        <button class="bt-btn" id="btnQuit" type="button">退出谱面</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bt-sheet-wrap" id="resultWrap">
+    <div class="bt-sheet bt-result-sheet" id="resultCard"></div>
+  </div>
+</div>
+
+<div class="bt-toast" id="btToast"></div>
+
+<script src="assets/app-core.js?v=161"></script>
+<script src="assets/beat.js?v=161"></script>
+</body>
+</html>
