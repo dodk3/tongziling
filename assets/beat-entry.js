@@ -11,9 +11,9 @@
     a.href = 'beat.html';
     a.setAttribute('aria-label', '进入 Fluid Beat 音游');
     a.innerHTML =
-      '<div class="bh-top"><span class="bh-k">FLUID BEAT · 音游</span><span class="bh-badge">V16</span></div>' +
+      '<div class="bh-top"><span class="bh-k">FLUID BEAT · 音游</span><span class="bh-badge">V17</span></div>' +
       '<div class="bh-main"><div><b>把整个曲库，变成能打的谱。</b>' +
-      '<small>网易云 / QQ 音乐双源搜歌 · Phigros 官方规则 1:1 · AI 四难度打谱 · 同源打击音效 · 先横屏再开打</small></div>' +
+      '<small>本地音频 + 真实 .pec 谱面导入 · 网易云 / QQ 音乐双源搜歌 · Phigros 官方规则 1:1 · 同源打击音效 · 先横屏再开打</small></div>' +
       '<span class="bh-go">进入音游 →</span></div>' +
       '<div class="bh-dots"><i></i><i></i><i></i><i></i></div>';
     a.addEventListener('click', function () { try { sessionStorage.setItem('fc_enter_beat', '1'); } catch (e) {} });

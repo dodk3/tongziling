@@ -4,7 +4,7 @@
    - 打击音效：TeamFlos/Phira 默认资源 click/drag/flick（assets/beat-hit-*.ogg），WebAudio 低延迟解码播放，GPL-3.0 来源标注
    - 官方规则：Perfect ±80ms / Good ±80~160ms / Bad ±160~180ms；Drag ±100ms 只出 P/Miss；Flick ±140ms 只出 P/Miss
      ACC=(P+0.65G)/N；Score=round(900000*ACC+100000*MaxCombo/N)；Bad/Miss 0 分
-   - 官方 .pec 本地导入优先，否则 AI 四难度现场打谱并标「AI 生成 · 非官方」；试听 TRIAL 不计定数、不记成绩
+   - 本地 .pec 导入优先，否则 AI 四难度现场打谱并标「AI 生成 · 非官方」；试听 TRIAL 不计定数、不记成绩
    只保存谱面与成绩，不缓存/导出/分发音频。 */
 (function () {
   'use strict';
@@ -161,6 +161,15 @@
     if (preview.active && preview.key === k && !force) return; // 已经在播这首，不打断
     if (preview.active && preview.key === k && force) { stopPreview(); return; }
     stopPreview();
+    if (s.src === 'local' && s.localUrl) {
+      preview.tok++;
+      preview.key = k; preview.active = true;
+      try { previewAudio.pause(); } catch (e) {}
+      previewAudio.src = s.localUrl; previewAudio.currentTime = 0; previewAudio.volume = 0.9;
+      var lp = previewAudio.play(); if (lp && lp.catch) lp.catch(function () { stopPreview(); toast('点击试听按钮再播放本地音频'); });
+      var pb = $('#selPreview'); if (pb) pb.classList.add('playing');
+      return;
+    }
     if (!App || !App.songURL) return;
     var tok = ++preview.tok;
     preview.key = k; preview.active = true;
@@ -196,6 +205,7 @@
     return Array.isArray(a) ? a.filter(function (x) { return x && x.name && x.src; }).slice(0, 12) : [];
   }
   function remember(song) {
+    if (!song || song.src === 'local') return readRecent(); // 本地文件 objectURL 刷新即失效，不写入最近
     var item = { id: song.id, mid: song.mid || '', src: song.src, name: song.name, artist: song.artist || '', album: song.album || '', cover: song.cover || '', dur: song.dur || 0, vip: !!song.vip };
     var list = readRecent().filter(function (x) { return !(x.src === item.src && String(x.id) === String(item.id)); });
     list.unshift(item); list = list.slice(0, 12);
@@ -416,7 +426,7 @@
   }
 
   /* ================= 双源搜索 ================= */
-  function srcLabel(src) { return src === 'qq' ? 'QQ 音乐' : '网易云'; }
+  function srcLabel(src) { return src === 'qq' ? 'QQ 音乐' : src === 'local' ? '本地音频' : '网易云'; }
   function layerQuery(q) {
     q = String(q == null ? ($('#searchInput') ? $('#searchInput').value : '') : q).trim();
     if (!q) { toast('输入歌名或歌手再搜'); return; }
@@ -764,24 +774,55 @@
       [{ b: 0, type: 'flick' }, { b: 0.5, type: 'tap' }, { b: 0.75, type: 'tap' }, { b: 1, type: 'drag' }, { b: 1.5, type: 'tap' }, { b: 1.75, type: 'flick' }, { b: 2, type: 'tap' }, { b: 2.25, type: 'tap' }, { b: 2.5, type: 'drag' }, { b: 3, type: 'flick' }, { b: 3.25, type: 'tap' }, { b: 3.5, type: 'drag' }]
     ]
   };
+  // PEC / RPE 缓动编号（1=Linear, 2=OutSine … 与 Phira 文档一致）
+  function pecEase(type, t) {
+    t = clamp(t, 0, 1);
+    switch (Number(type) || 1) {
+      case 2: return Math.sin(t * Math.PI / 2);
+      case 3: return 1 - Math.cos(t * Math.PI / 2);
+      case 4: return 1 - (1 - t) * (1 - t);
+      case 5: return t * t;
+      case 6: return -(Math.cos(Math.PI * t) - 1) / 2;
+      case 7: return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      case 8: return 1 - Math.pow(1 - t, 3);
+      case 9: return t * t * t;
+      case 10: return 1 - Math.pow(1 - t, 4);
+      case 11: return t * t * t * t;
+      case 12: return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      case 13: return t < .5 ? 8 * Math.pow(t, 4) : 1 - Math.pow(-2 * t + 2, 4) / 2;
+      case 14: return 1 - Math.pow(1 - t, 5);
+      case 15: return Math.pow(t, 5);
+      case 16: return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      case 17: return t <= 0 ? 0 : Math.pow(2, 10 * t - 10);
+      case 18: return Math.sqrt(Math.max(0, 1 - Math.pow(t - 1, 2)));
+      case 19: return 1 - Math.sqrt(Math.max(0, 1 - t * t));
+      case 20: return 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
+      case 21: return 2.70158 * t * t * t - 1.70158 * t * t;
+      case 22: return t < .5 ? (1 - Math.sqrt(Math.max(0, 1 - 4 * t * t))) / 2 : (Math.sqrt(Math.max(0, 1 - Math.pow(-2 * t + 2, 2))) + 1) / 2;
+      case 24: return t <= 0 ? 0 : (t >= 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - .75) * (2 * Math.PI / 3)) + 1);
+      case 25: return t <= 0 ? 0 : (t >= 1 ? 1 : -Math.pow(2, 10 * t - 10) * Math.sin((t * 10 - 10.75) * (2 * Math.PI / 3)));
+      case 26: { var x = t; if (x < 1 / 2.75) return 7.5625 * x * x; if (x < 2 / 2.75) { x -= 1.5 / 2.75; return 7.5625 * x * x + .75; } if (x < 2.5 / 2.75) { x -= 2.25 / 2.75; return 7.5625 * x * x + .9375; } x -= 2.625 / 2.75; return 7.5625 * x * x + .984375; }
+      case 27: return 1 - pecEase(26, 1 - t);
+      case 28: return t < .5 ? (1 - pecEase(26, 1 - 2 * t)) / 2 : (1 + pecEase(26, 2 * t - 1)) / 2;
+      case 29: return t <= 0 ? 0 : (t >= 1 ? 1 : (t < .5 ? -Math.pow(2, 20 * t - 10) * Math.sin((20 * t - 11.125) * (2 * Math.PI / 4.5)) / 2 : Math.pow(2, -20 * t + 10) * Math.sin((20 * t - 11.125) * (2 * Math.PI / 4.5)) / 2 + 1));
+      default: return t;
+    }
+  }
   function interpKeys(keys, t) {
     if (!keys || !keys.length) return [0.5, 0.79, 0, 0.84, 1];
     if (t <= keys[0][0]) return keys[0].slice(1);
     var last = keys[keys.length - 1];
     if (t >= last[0]) return last.slice(1);
-    for (var i = 0; i < keys.length - 1; i++) {
-      if (t >= keys[i][0] && t <= keys[i + 1][0]) {
-        var a = keys[i], b = keys[i + 1], u = (t - a[0]) / Math.max(0.0001, b[0] - a[0]);
-        u = u * u * (3 - 2 * u); // 缓入缓出，判定线更接近官方手写缓动
-        var len = Math.max(a.length, b.length), out = [];
-        for (var k = 1; k < len; k++) {
-          var av = a[k] == null ? 1 : a[k], bv = b[k] == null ? 1 : b[k];
-          out.push(av + (bv - av) * u);
-        }
-        return out;
-      }
-    }
-    return last.slice(1);
+    var lo = 0, hi = keys.length - 1;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (keys[mid][0] <= t) lo = mid; else hi = mid; }
+    var a = keys[lo], b = keys[hi], rawU = (t - a[0]) / Math.max(0.0001, b[0] - a[0]);
+    var smooth = rawU * rawU * (3 - 2 * rawU); // AI 谱沿用缓入缓出
+    var hasEase = a.length > 6 && a[6] != null;
+    var uxy = hasEase ? pecEase(a[6], rawU) : smooth;
+    var urot = hasEase && a[7] != null ? pecEase(a[7], rawU) : smooth;
+    var ua = hasEase && a[8] != null ? pecEase(a[8], rawU) : (hasEase ? uxy : smooth);
+    function lv(k, u) { var av = a[k] == null ? 1 : a[k], bv = b[k] == null ? 1 : b[k]; return av + (bv - av) * u; }
+    return [lv(1, uxy), lv(2, uxy), lv(3, urot), lv(4, uxy), lv(5, ua)];
   }
   // 各难度副判定线的登场小节（与 buildChart 的排键窗口保持一致）
   var LINE_FROM = { EZ: [0], HD: [0, 2], IN: [0, 2, 4], AT: [0, 2, 4, 6] };
@@ -1121,35 +1162,85 @@
     return { diff: diffKey, notes: notes, lines: buildLines(diffKey, endT, salt, bpm), endT: endT, count: notes.length, level: lv, source: 'ai', ai: true, trial: !!rd.trial, density: density };
   }
 
-  /* ================= .pec 官方谱面本地导入 ================= */
+  /* ================= .pec 本地谱面导入（真实 PEC 文本 + 官方 JSON） ================= */
   function toNum(v, d) { var n = Number(v); return isFinite(n) ? n : d; }
+  function trackLerp(a, b, f) {
+    if (Array.isArray(a)) { var out = []; for (var i = 0; i < a.length; i++) out.push(a[i] + ((b[i] == null ? a[i] : b[i]) - a[i]) * f); return out; }
+    return a + (b - a) * f;
+  }
+  // PEC 通道：events 已换算成秒；instant 为瞬时事件，其余按 ease 从当前值缓动到目标值
+  function pecTrack(events, defVal) {
+    var evs = (events || []).slice().sort(function (a, b) { return a.s - b.s || (a.inst ? -1 : 1); });
+    var segs = [], cur = defVal, prev = 0;
+    for (var i = 0; i < evs.length; i++) {
+      var ev = evs[i], st = Math.max(0, ev.s), en = ev.inst ? st : Math.max(st, ev.e);
+      if (st > prev + 0.0005) segs.push({ s: prev, e: st, v0: cur, v1: cur, ease: 1 });
+      if (ev.inst) {
+        cur = ev.to; if (st > prev) prev = st;
+      } else if (ev.s < 0 && ev.e > 0) {
+        // 负偏移事件：先求出 0 秒时的缓动值，再从 0 秒继续到终点
+        var rawD = Math.max(0.0001, ev.e - ev.s), v0 = trackLerp(cur, ev.to, pecEase(ev.ease, (0 - ev.s) / rawD));
+        if (en > 0.0005) segs.push({ s: 0, e: en, v0: v0, v1: ev.to, ease: Number(ev.ease) || 1 });
+        cur = ev.to; if (en > prev) prev = en;
+      } else {
+        if (st < prev) st = prev;
+        if (en > st + 0.0005) segs.push({ s: st, e: en, v0: cur, v1: ev.to, ease: Number(ev.ease) || 1 });
+        cur = ev.to; if (en > prev) prev = en;
+      }
+    }
+    return { segs: segs, tail: prev, val: cur };
+  }
+  function trackVal(track, t) {
+    if (track == null) return 0;
+    if (typeof track !== 'object' || !track.segs) return track;
+    var segs = track.segs;
+    if (!segs.length) return track.val;
+    if (t <= segs[0].s) return segs[0].v0;
+    var last = segs[segs.length - 1];
+    if (t >= last.e) return last.v1;
+    var lo = 0, hi = segs.length - 1, idx = 0;
+    while (lo <= hi) { var mid = (lo + hi) >> 1; if (segs[mid].s <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
+    var g = segs[idx];
+    if (t <= g.s) return g.v0;
+    if (t >= g.e) return g.v1;
+    var f = pecEase(g.ease, (t - g.s) / Math.max(0.0001, g.e - g.s));
+    return trackLerp(g.v0, g.v1, f);
+  }
   function parsePec(text, rd, diffKey) {
-    var raw = String(text || '').trim();
+    var raw = String(text || '').replace(/^\uFEFF/, '').trim();
+    if (!raw) throw new Error('谱面文件是空的');
+    if (raw.charAt(0) === '{' || raw.charAt(0) === '[') return parsePecJson(raw, rd, diffKey);
+    return parsePecText(raw, rd, diffKey);
+  }
+  // 官方 JSON（formatVersion 1/3 的 judgeLineList，精简兼容旧导入）
+  function parsePecJson(raw, rd, diffKey) {
     var obj = null;
     try { obj = JSON.parse(raw); } catch (e) {
       var i = raw.indexOf('{');
       if (i >= 0) { try { obj = JSON.parse(raw.slice(i)); } catch (e2) { obj = null; } }
     }
-    if (!obj) throw new Error('不是可解析的 .pec JSON（官方新版可能经过加密/压缩）');
+    if (!obj) throw new Error('不是可解析的 PEC 文本或 JSON 谱面');
+    if (!obj.judgeLineList && obj.chart && obj.chart.judgeLineList) obj = obj.chart;
     var bpm = toNum(obj.BPM, toNum(obj.bpm, 120));
     var linesRaw = obj.judgeLineList || [];
-    if (!linesRaw.length) throw new Error('没有 judgeLineList');
+    if (!linesRaw.length) throw new Error('JSON 里没有 judgeLineList（PEC 纯文本请直接选 .pec 文件）');
     var offset = toNum(obj.offset, 0);
     var lines = [], notes = [], maxT = 0, maxX = 0;
-    linesRaw.forEach(function (ln) { (ln.Notes || []).forEach(function (nt) { var px = Math.abs(toNum(nt.positionX, 0)); if (px > maxX) maxX = px; }); });
+    linesRaw.forEach(function (ln) { (ln.Notes || []).concat(ln.notesAbove || [], ln.notesBelow || []).forEach(function (nt) { var px = Math.abs(toNum(nt.positionX, 0)); if (px > maxX) maxX = px; }); });
     linesRaw.slice(0, 4).forEach(function (ln, li) {
       var lb = toNum(ln.bpm, bpm) || bpm, lbBeat = 60 / lb;
       var pose = li === 0 ? { x: .5, y: .79, ang: 0, span: .84 } : li === 1 ? { x: .5, y: .36, ang: -.16, span: .68 } : li === 2 ? { x: .5, y: .57, ang: -.48, span: .66 } : { x: .63, y: .56, ang: -1.24, span: .58 };
-      lines.push({ keys: [[0, pose.x, pose.y, pose.ang, pose.span, 1], [1e6, pose.x, pose.y, pose.ang, pose.span, 1]] });
-      (ln.Notes || []).forEach(function (nt) {
+      lines.push({ keys: [[0, pose.x, pose.y, pose.ang, pose.span, 1], [1e6, pose.x, pose.y, pose.ang, pose.span, 1]], base: 1 });
+      var list = (ln.Notes || []).concat(ln.notesAbove || [], ln.notesBelow || []);
+      list.forEach(function (nt) {
         var ty = Number(nt.type);
         var type = ty === 2 ? 'drag' : ty === 3 ? 'hold' : ty === 4 ? 'flick' : 'tap';
-        var t = offset + toNum(nt.beat, 0) * lbBeat;
+        var t = offset + toNum(nt.beat, toNum(nt.time, 0)) * lbBeat;
         var dur = type === 'hold' ? Math.max(0.15, toNum(nt.holdTime, 0) * lbBeat) : 0;
         if (t < 0 || t > (rd.dur || 600) - 0.05) return;
         var px = toNum(nt.positionX, 0);
         var u = maxX > 1.5 ? clamp(.5 + px / (maxX * 2) * .8, .08, .92) : clamp(.5 + px * .38, .08, .92);
-        notes.push({ type: type, t: Math.round(t * 1000) / 1000, dur: Math.round(dur * 1000) / 1000, line: li, u: Math.round(u * 1000) / 1000, judged: false, done: false, result: null, holding: false });
+        notes.push({ type: type, t: Math.round(t * 1000) / 1000, dur: Math.round(dur * 1000) / 1000, line: li, u: Math.round(u * 1000) / 1000, below: false, judged: false, done: false, result: null, holding: false });
         maxT = Math.max(maxT, t + dur);
       });
     });
@@ -1157,6 +1248,120 @@
     notes.sort(function (a, b) { return a.t - b.t || a.line - b.line || a.u - b.u; });
     var endT = Math.min(rd.dur || 600, Math.max(4, Math.ceil(maxT + 1.2)));
     return { diff: diffKey, notes: notes, lines: lines.concat(buildLines(diffKey, endT).slice(lines.length)), endT: endT, count: notes.length, level: rd.constMap ? rd.constMap[diffKey] : 1, source: 'pec', ai: false, trial: !!rd.trial };
+  }
+  // PEC 纯文本：offset 首行、bp 多 BPM、cp/cm/d、ca/cf 判定线轨迹、n1~n4 音符、#/& 倍率
+  function parsePecText(raw, rd, diffKey) {
+    var srcLines = raw.split(/\r?\n/);
+    var offsetMs = 0, offsetRead = false;
+    var bpmRaw = [], evMap = {}, noteRaw = [], pending = null;
+    var numRe = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+    function ensureEv(li) {
+      li = Math.max(0, Math.min(63, li | 0));
+      if (!evMap[li]) evMap[li] = { pos: [], rot: [], alpha: [] };
+      return evMap[li];
+    }
+    for (var i = 0; i < srcLines.length; i++) {
+      var ln = srcLines[i].replace(/^\uFEFF/, '').trim();
+      if (!ln) continue;
+      if (!offsetRead && numRe.test(ln)) { offsetMs = Number(ln); offsetRead = true; continue; }
+      if (ln.charAt(0) === '#') { if (pending) { var sv = parseFloat(ln.slice(1).trim()); if (isFinite(sv)) pending.spd = sv; } continue; }
+      if (ln.charAt(0) === '&') { if (pending) { var wv = parseFloat(ln.slice(1).trim()); if (isFinite(wv)) pending.w = wv; } continue; }
+      var tok = ln.split(/\s+/);
+      var cmd = tok[0];
+      if (cmd === 'bp') {
+        var bbeat = toNum(tok[1], 0), bbpm = toNum(tok[2], 0);
+        if (bbpm > 0) bpmRaw.push({ beat: bbeat, bpm: bbpm });
+      } else if (cmd === 'cp' || cmd === 'cd' || cmd === 'ca') {
+        var li = parseInt(tok[1], 10); if (!isFinite(li) || li < 0) continue;
+        var beat = toNum(tok[2], 0), ev = ensureEv(li);
+        if (cmd === 'cp') ev.pos.push({ s: beat, e: beat, to: [toNum(tok[3], 1024), toNum(tok[4], 700)], ease: 1, inst: true });
+        else if (cmd === 'cd') ev.rot.push({ s: beat, e: beat, to: toNum(tok[3], 0), ease: 1, inst: true });
+        else ev.alpha.push({ s: beat, e: beat, to: toNum(tok[3], 255), ease: 1, inst: true });
+      } else if (cmd === 'cm' || cmd === 'cr' || cmd === 'cf') {
+        var cli = parseInt(tok[1], 10); if (!isFinite(cli) || cli < 0) continue;
+        var cs = toNum(tok[2], 0), ce = toNum(tok[3], cs), cev = ensureEv(cli);
+        if (cmd === 'cm') cev.pos.push({ s: cs, e: ce, to: [toNum(tok[4], 1024), toNum(tok[5], 700)], ease: toNum(tok[6], 1), inst: false });
+        else if (cmd === 'cr') cev.rot.push({ s: cs, e: ce, to: toNum(tok[4], 0), ease: toNum(tok[5], 1), inst: false });
+        else cev.alpha.push({ s: cs, e: ce, to: toNum(tok[4], 255), ease: 1, inst: false });
+      } else if (cmd === 'cv') {
+        // 流速事件只做兼容读取：本引擎按时间伸缩轨道，不影响判定时刻
+      } else if (/^n[1-4]$/.test(cmd)) {
+        if (tok.length < 6) continue;
+        var kind = cmd.charAt(1), nli = parseInt(tok[1], 10);
+        if (!isFinite(nli) || nli < 0) continue;
+        var sB, eB, nx, aboveRaw, fakeRaw;
+        if (kind === '2') { sB = toNum(tok[2], 0); eB = toNum(tok[3], sB); nx = toNum(tok[4], 0); aboveRaw = tok[5]; fakeRaw = tok[6]; }
+        else { sB = toNum(tok[2], 0); eB = sB; nx = toNum(tok[3], 0); aboveRaw = tok[4]; fakeRaw = tok[5]; }
+        var aboveN = parseInt(aboveRaw, 10); if (!isFinite(aboveN)) aboveN = 1;
+        var spec = { line: nli, kind: kind, sBeat: sB, eBeat: eB, x: nx, above: aboveN, fake: parseInt(fakeRaw, 10) === 1, spd: 1, w: 1 };
+        noteRaw.push(spec); pending = spec;
+      }
+      // 其它未知指令忽略，保持对导出器扩展的兼容
+    }
+    if (!noteRaw.length) throw new Error('没有找到 PEC 音符行（n1/n2/n3/n4），请确认文件是 PEC 文本');
+    // 多 BPM 拍→秒换算
+    var bpmMap = {};
+    bpmRaw.forEach(function (x) { var k = Math.round(x.beat * 1e6) / 1e6; if (isFinite(k) && x.bpm > 0) bpmMap[k] = x.bpm; });
+    var bpmKeys = Object.keys(bpmMap).map(Number).sort(function (a, b) { return a - b; });
+    if (!bpmKeys.length) { bpmMap[0] = 120; bpmKeys = [0]; }
+    if (!Object.prototype.hasOwnProperty.call(bpmMap, 0)) { bpmMap[0] = bpmMap[bpmKeys[0]]; bpmKeys.push(0); bpmKeys.sort(function (a, b) { return a - b; }); }
+    var bpSegs = [], bpSec = 0, bpPrev = bpmKeys[0], bpBpm = bpmMap[bpmKeys[0]];
+    for (var bi = 0; bi < bpmKeys.length; bi++) {
+      var bkB = bpmKeys[bi]; if (bkB > bpPrev) { bpSegs.push({ beat: bpPrev, sec: bpSec, bpm: bpBpm }); bpSec += (bkB - bpPrev) * 60 / bpBpm; bpPrev = bkB; }
+      bpBpm = bpmMap[bkB];
+    }
+    bpSegs.push({ beat: bpPrev, sec: bpSec, bpm: bpBpm });
+    function beatToSec(b) {
+      if (b <= bpSegs[0].beat) return (b - bpSegs[0].beat) * 60 / bpSegs[0].bpm;
+      var lo = 0, hi = bpSegs.length - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (bpSegs[mid].beat <= b) lo = mid; else hi = mid; }
+      var sg = bpSegs[lo]; return sg.sec + (b - sg.beat) * 60 / sg.bpm;
+    }
+    var offsetSec = (offsetMs - 175) / 1000; // PEC 首行毫秒偏移，Phira 同源算法减 175ms
+    function tAt(beat) { return beatToSec(beat) + offsetSec; }
+    function mkTrack(evs, defVal, conv) {
+      var arr = (evs || []).map(function (ev) {
+        return { s: tAt(ev.s), e: ev.inst ? tAt(ev.s) : tAt(ev.e), to: conv(ev.to), ease: ev.ease || 1, inst: !!ev.inst };
+      });
+      return pecTrack(arr, defVal);
+    }
+    // 音符
+    var notes = [], maxT = 0, maxLine = 0;
+    var durLim = (rd.dur || 600) - 0.03;
+    noteRaw.forEach(function (sp) {
+      if (sp.line > maxLine) maxLine = sp.line;
+      if (sp.fake) return; // 假音符不计分、不判定，与官方规则一致，导入时过滤
+      var type = sp.kind === '1' ? 'tap' : sp.kind === '2' ? 'hold' : sp.kind === '3' ? 'flick' : 'drag';
+      var t0 = tAt(sp.sBeat), t1 = tAt(sp.eBeat);
+      if (!isFinite(t0)) return;
+      if (t0 < -0.08) {
+        if (type === 'hold' && t1 < 0) return;
+        t0 = 0;
+      }
+      if (t0 > durLim) return;
+      var dur = 0;
+      if (type === 'hold') { t1 = Math.min(t1, durLim); dur = Math.max(0.05, t1 - t0); }
+      var u = clamp(0.5 + sp.x / 2048, 0, 1);
+      notes.push({ type: type, t: Math.round(t0 * 1000) / 1000, dur: Math.round(dur * 1000) / 1000, line: sp.line, u: Math.round(u * 10000) / 10000, below: sp.above !== 1, judged: false, done: false, result: null, holding: false });
+      if (t0 + dur > maxT) maxT = t0 + dur;
+    });
+    if (!notes.length) throw new Error('谱面里没有可用的真音符（可能全是假音符或超出曲长）');
+    notes.sort(function (a, b) { return a.t - b.t || a.line - b.line || a.u - b.u; });
+    Object.keys(evMap).forEach(function (k) { if (Number(k) > maxLine) maxLine = Number(k); });
+    var endT = Math.min(rd.dur || 600, Math.max(4, Math.ceil(maxT + 1.5)));
+    // 判定线：每条线独立 pos / rot / alpha 轨迹，坐标系 PEC 2048×1400 → 归一化舞台
+    var lines = [];
+    for (var li = 0; li <= maxLine; li++) {
+      var ev = evMap[li] || { pos: [], rot: [], alpha: [] };
+      var tracks = {
+        pos: mkTrack(ev.pos, [0.5, 0.5], function (v) { return [v[0] / 2048, 1 - v[1] / 1400]; }),
+        rot: mkTrack(ev.rot, 0, function (v) { return v * Math.PI / 180; }),
+        alpha: mkTrack(ev.alpha, 1, function (v) { return v < 0 ? 0 : clamp(v / 255, 0, 1); })
+      };
+      lines.push({ keys: [], tracks: tracks, span: 1, base: 1 });
+    }
+    var speedTag = noteRaw.filter(function (n) { return n.spd !== 1 || n.w !== 1; }).length;
+    return { diff: diffKey, notes: notes, lines: lines, endT: endT, count: notes.length, level: rd.constMap ? rd.constMap[diffKey] : 1, source: 'pec', format: 'pec', ai: false, trial: !!rd.trial, bpm: bpSegs[0] ? bpSegs[0].bpm : 120, fakeSkipped: noteRaw.length - notes.length, speedTag: speedTag };
   }
 
   /* ================= 准备页 / 打谱报告 ================= */
@@ -1190,7 +1395,7 @@
     DIFF_KEYS.forEach(function (d) { rd.charts[d] = buildChart(rd, d, endT, rd.density || 'std', rd.seedSalt || 0); });
     if (rd.pecImport && rd.pecImport.diff) rd.charts[rd.pecImport.diff] = rd.pecImport.chart;
     // 锁定状态可能因成绩变化：重新判断当前难度
-    if (!rd.trial && !isUnlocked(rd.song, rd.diff, rd) && !rd.pecImport) rd.diff = defaultDiff(rd.song, rd);
+    if (!rd.trial && !rd.localAudio && !isUnlocked(rd.song, rd.diff, rd) && !rd.pecImport) rd.diff = defaultDiff(rd.song, rd);
   }
   function getChart(rd, diff) { return rd.charts[diff]; }
   function cancelReady() {
@@ -1219,11 +1424,13 @@
     state.ready = null;
     showView('ready');
     renderReadyLoading('正在准备《' + (song.name || '歌曲') + '》…');
-    if (!App) { toast('App 未加载，请刷新'); return; }
+    var isLocal = song && song.src === 'local' && song.localUrl;
+    if (!App && !isLocal) { toast('App 未加载，请刷新'); return; }
     unlockHit();
-    var rd = { song: song, url: '', trial: false, cap: 0, dur: 0, analysis: null, charts: {}, diff: preferredDiff || 'IN', len: 'full', constMap: {}, pecImport: null, loading: true, coverErr: false, density: 'std', seedSalt: 0 };
+    var rd = { song: song, url: '', trial: false, cap: 0, dur: 0, analysis: null, charts: {}, diff: preferredDiff || 'IN', len: 'full', constMap: {}, pecImport: null, loading: true, coverErr: false, density: 'std', seedSalt: 0, localAudio: !!isLocal };
     state.ready = rd;
-    App.songURL(song).then(function (u) {
+    var urlP = isLocal ? Promise.resolve({ url: song.localUrl, trial: false, cap: 0 }) : App.songURL(song);
+    urlP.then(function (u) {
       if (my !== state.readyTok) return;
       if (!u || !u.url) throw new Error('没有取到播放地址');
       rd.url = u.url;
@@ -1243,7 +1450,7 @@
           if (my !== state.readyTok) return;
           rd.analysis = an || fallbackAnalysis('音频分析失败');
           rd.constMap = buildConstMap(rd);
-          rd.diff = (rd.trial ? (preferredDiff || 'IN') : (preferredDiff && isUnlocked(song, preferredDiff, rd) ? preferredDiff : defaultDiff(song, rd)));
+          rd.diff = (rd.trial ? (preferredDiff || 'IN') : (preferredDiff && (rd.localAudio || isUnlocked(song, preferredDiff, rd)) ? preferredDiff : defaultDiff(song, rd)));
           rebuildReadyCharts();
           rd.loading = false;
           // 封面 CORS 预载（失败不影响游玩）
@@ -1280,13 +1487,13 @@
     var bpmTxt = an.ok ? (an.bpm + ' BPM') : ('降级 120 BPM · ' + esc(an.why || '未分析'));
     var confTxt = an.ok ? ('拍点置信度 ' + Math.round((an.conf || 0) * 100) + '%') : '固定网格 · 可正常游玩';
     var badges = '<span class="bt-rbadge' + (an.ok ? '' : ' ai') + '">' + (an.ok ? 'AI 节奏分析 · 真实拍点' : 'AI 降级打谱 · 固定网格') + '</span> ' +
-      (rd.charts[rd.diff] && rd.charts[rd.diff].ai ? '<span class="bt-rbadge ai">AI 生成 · 非官方</span> ' : '<span class="bt-rbadge">官方 .pec · 本地导入</span> ') +
+      (rd.charts[rd.diff] && rd.charts[rd.diff].ai ? '<span class="bt-rbadge ai">AI 生成 · 非官方</span> ' : '<span class="bt-rbadge">本地 .pec · 真实解析</span> ') +
       (rd.trial ? '<span class="bt-pill trial">TRIAL 试听 ' + Math.round(chartLen(rd, 'cap')) + 's · 不计定数 · 不记成绩</span>' : '');
     var rows = DIFF_KEYS.map(function (d) {
       var ch = getChart(rd, d); if (!ch) return '';
-      var lock = !rd.trial && !isUnlocked(s, d, rd) && !(rd.pecImport && rd.pecImport.diff === d);
+      var lock = !rd.trial && !rd.localAudio && !isUnlocked(s, d, rd) && !(rd.pecImport && rd.pecImport.diff === d);
       var on = rd.diff === d;
-      var srcTag = ch.ai ? 'AI 生成 · 非官方' : '官方 .pec · 本地导入';
+      var srcTag = ch.ai ? 'AI 生成 · 非官方' : '本地 .pec · 真实解析';
       return '<div class="bt-diffrow' + (on ? ' on' : '') + '">' +
         '<div class="dl ' + DIFFS[d].cls + '">' + d + '</div>' +
         '<div class="dm"><b>' + esc(ch.level.toFixed(1)) + ' <span style="font:700 11px Space Grotesk,monospace;color:#8b93a3">定数约 · ' + ch.count + ' notes</span></b>' +
@@ -1310,7 +1517,7 @@
     var densChips = ['soft', 'std', 'hard'].map(function (k) {
       return '<button type="button" class="bt-chip' + ((rd.density || 'std') === k ? ' on' : '') + '" data-rdens="' + k + '">' + DENSITY[k].label + '</button>';
     }).join('');
-    var statLine = cur ? ('当前 ' + rd.diff + ' · ' + cur.count + ' notes · ' + chartStat(cur) + (cur.ai ? ' · 密度 ' + DENSITY[rd.density || 'std'].label + (rd.seedSalt ? ' · 重打谱 #' + rd.seedSalt : '') : ' · 官方 .pec')) : '';
+    var statLine = cur ? ('当前 ' + rd.diff + ' · ' + cur.count + ' notes · ' + chartStat(cur) + (cur.ai ? ' · 密度 ' + DENSITY[rd.density || 'std'].label + (rd.seedSalt ? ' · 重打谱 #' + rd.seedSalt : '') : ' · 本地 .pec')) : '';
     var box = $('#readyBody');
     box.innerHTML =
       '<button type="button" class="bt-backlink" id="readyBack">‹ 返回选歌</button>' +
@@ -1331,13 +1538,13 @@
           '</div>' +
         '</div>' +
         '<div>' +
+          '<div class="bt-pecbox" style="margin-top:0;margin-bottom:12px"><b>本地谱面 .pec（真实 PEC 文本解析）</b><small>支持 cp/cm/cd/cr/ca/cf 判定线事件、多 BPM、n1~n4 全部键型、背面下落、假音符过滤与缓动；旧版 JSON（judgeLineList/Notes）也兼容。音乐从选歌页「本地音频」选，或在当前歌曲上直接替换 ' + rd.diff + ' 谱面；解析失败不会改动 AI 谱。</small>' +
+            '<input type="file" id="pecFile" accept=".pec,.txt,.json,application/json,text/plain"><div class="bt-fine" id="pecMsg">' + (rd.pecImport ? ('已载入 ' + (rd.pecImport.chart.format === 'pec' ? 'PEC 文本' : 'JSON') + ' · ' + rd.pecImport.chart.count + ' notes' + (rd.pecImport.chart.fakeSkipped ? '（跳过 ' + rd.pecImport.chart.fakeSkipped + ' 假音符）' : '') + ' · 覆盖 ' + rd.pecImport.diff) : '未导入，使用 AI 生成 · 非官方谱面') + '</div></div>' +
           '<div class="bt-panel"><h3>游玩长度</h3><div class="bt-lenrow">' + lenChips + '</div>' +
             '<div class="bt-rnote">' + (rd.trial ? '试听片段仅生成对应试听长度的谱面，不会记录最佳成绩与 RKS。' : '长度只截取谱面，不改变原曲速度；全曲谱面最长 600 秒。') + '</div></div>' +
           '<div class="bt-panel" style="margin-top:14px"><h3>判定与计分</h3>' +
             '<div class="bt-rnote">Perfect ±80ms · Good ±160ms · Bad ±180ms · Drag 自动 ±100ms · Flick ±140ms<br>ACC=(P+0.65G)/N · Score=900000×ACC+100000×MaxCombo/N · Bad/Miss 0 分</div>' +
             '<div class="bt-rnote">打击音效：Phira 同源 Tap / Drag / Flick 采样，WebAudio 低延迟播放；可在暂停或大厅右上角 ⚙ 调节音量与谱面延时。</div></div>' +
-          '<div class="bt-pecbox"><b>官方 .pec 谱面（本地导入优先）</b><small>选一个 .pec 文件替换当前 ' + rd.diff + ' 谱面；解析失败不会改动 AI 谱。</small>' +
-            '<input type="file" id="pecFile" accept=".pec,.json,application/json,text/plain"><div class="bt-fine" id="pecMsg">' + (rd.pecImport ? ('已载入 .pec · ' + rd.pecImport.chart.count + ' notes · 覆盖 ' + rd.pecImport.diff) : '未导入，使用 AI 生成 · 非官方谱面') + '</div></div>' +
         '</div>' +
       '</div>';
     bindReadyCancel();
@@ -1346,7 +1553,7 @@
         var k = b.getAttribute('data-rdens');
         if (rd.density === k) return;
         rd.density = k;
-        if (rd.pecImport && rd.pecImport.diff === rd.diff) toast('当前难度正在使用官方 .pec 谱，密度仅影响 AI 谱');
+        if (rd.pecImport && rd.pecImport.diff === rd.diff) toast('当前难度正在使用本地 .pec 谱，密度仅影响 AI 谱');
         rebuildReadyCharts(); renderReady();
       };
     });
@@ -1370,7 +1577,7 @@
     $$('#readyBody [data-rdiff]').forEach(function (b) {
       b.onclick = function () {
         var d = b.getAttribute('data-rdiff');
-        if (!rd.trial && !isUnlocked(s, d, rd) && !(rd.pecImport && rd.pecImport.diff === d)) { toast(lockHint(d)); return; }
+        if (!rd.trial && !rd.localAudio && !isUnlocked(s, d, rd) && !(rd.pecImport && rd.pecImport.diff === d)) { toast(lockHint(d)); return; }
         rd.diff = d; renderReady();
       };
     });
@@ -1392,7 +1599,7 @@
           rd.pecImport = { diff: rd.diff, chart: chart };
           rd.charts[rd.diff] = chart;
           renderReady();
-          toast('已载入官方 .pec · ' + chart.count + ' notes');
+          toast('已载入本地 .pec · ' + chart.count + ' notes');
         } catch (e) {
           if (msg) msg.textContent = '导入失败：' + ((e && e.message) || '格式不支持') + '（仍使用 AI 谱）';
           toast('导入失败：' + ((e && e.message) || '格式不支持'));
@@ -1542,6 +1749,10 @@
     } catch (e) { G.bg = null; }
   }
   function poseAt(line, t) {
+    if (line && line.tracks) {
+      var pos = trackVal(line.tracks.pos, t), rot = trackVal(line.tracks.rot, t), al = trackVal(line.tracks.alpha, t);
+      return { x: pos[0], y: pos[1], ang: rot, span: line.span == null ? 1 : line.span, a: al };
+    }
     var v = interpKeys(line.keys, t);
     return { x: v[0], y: v[1], ang: v[2], span: v[3], a: v[4] == null ? 1 : v[4] };
   }
@@ -1596,6 +1807,7 @@
   }
   function startGame(rd, diff, lenKey, chart) {
     cancelAnimationFrame(G.raf);
+    var _t = document.getElementById('btToast'); if (_t) _t.classList.remove('on');
     G.active = true; G.playing = false; G.paused = false; G.ended = false; G.finished = false;
     G.rd = rd; G.diff = diff; G.len = lenKey; G.chart = chart;
     G.notes = cloneNotes(chart.notes); G.lines = chart.lines; G.total = G.notes.length;
@@ -1700,6 +1912,7 @@
     var len = lp.span * G.W, dx = Math.cos(lp.ang), dy = Math.sin(lp.ang), nx = Math.sin(lp.ang), ny = -Math.cos(lp.ang);
     var cx = lp.x * G.W + dx * (n.u - 0.5) * len, cy = lp.y * G.H + dy * (n.u - 0.5) * len;
     var dist = (n.t - t) / APPROACH * (G.H * 0.92);
+    if (n.below) dist = -dist;
     return { x: cx + nx * dist, y: cy + ny * dist, nx: nx, ny: ny, dx: dx, dy: dy, ang: lp.ang, dist: dist, lineY: cy + ny * dist };
   }
   function spawnFX(n, t, kind, res, auto) {
@@ -1775,7 +1988,7 @@
     if (n.done) return;
     n.done = true; n.holding = false; n.result = n.judgedResult || 'perfect';
     // 尾部小提示方块
-    var p = hitPose({ type: 'tap', t: n.t + (n.dur || 0), line: n.line, u: n.u }, t);
+    var p = hitPose({ type: 'tap', t: n.t + (n.dur || 0), line: n.line, u: n.u, below: n.below }, t);
     G.fx.push({ x: p.x, y: p.y, ang: p.ang, born: t, kind: 'holdend', res: 'perfect', auto: true });
   }
   function missNote(n, t) {
@@ -1859,8 +2072,9 @@
       if (lp0.a != null && lp0.a <= 0.03) continue;
       var ln0 = lp0.span * W, dx0 = Math.cos(lp0.ang), dy0 = Math.sin(lp0.ang), nx0 = Math.sin(lp0.ang), ny0 = -Math.cos(lp0.ang);
       var cx0 = lp0.x * W + dx0 * (n.u - .5) * ln0, cy0 = lp0.y * H + dy0 * (n.u - .5) * ln0;
-      var hd = (n.t - t) / APPROACH * (H * .92);
-      var td = (n.t + n.dur - t) / APPROACH * (H * .92);
+      var hdir = n.below ? -1 : 1;
+      var hd = hdir * (n.t - t) / APPROACH * (H * .92);
+      var td = hdir * (n.t + n.dur - t) / APPROACH * (H * .92);
       var hx = cx0 + nx0 * hd, hy = cy0 + ny0 * hd, tx = cx0 + nx0 * td, ty = cy0 + ny0 * td;
       c.save();
       // 官方 Hold：淡蓝渐变长条 + 白描边（靠近判定线最亮，尾端渐隐）
@@ -2111,7 +2325,7 @@
     var flag = r.grade.key === 'phi' ? '<span class="rs-flag ap">ALL PERFECT</span>' : (r.grade.key === 'fc' ? '<span class="rs-flag fc">FULL COMBO</span>' : (r.score >= 700000 ? '<span class="rs-flag">CLEAR</span>' : '<span class="rs-flag">NOT CLEAR</span>'));
     var rks = rksValue();
     var deltaLine = r.trial ? 'TRIAL · 不计定数 · 不计 RKS' : (r.rksAfter > 0 ? ('RKS ' + r.rksBefore.toFixed(2) + ' → ' + r.rksAfter.toFixed(2) + (Math.abs(r.rksDelta || 0) >= 0.005 ? (' (' + (r.rksDelta > 0 ? '+' : '') + r.rksDelta.toFixed(2) + ')') : ' · 持平')) : 'RKS -- · 完成第一首曲目后生成');
-    var credits = (ch.ai ? 'Chart Design · Fluid AI（AI 生成 · 非官方）' : 'Chart Design · 官方 .pec 本地导入') + '<br>Music · ' + esc(s.artist || '未知歌手') + ' · Illustration · ' + (s.cover ? '原曲绘' : 'Fluid Beat') + (r.trial ? '<br>TRIAL：试听谱不参与定数与 RKS' : '');
+    var credits = (ch.ai ? 'Chart Design · Fluid AI（AI 生成 · 非官方）' : 'Chart Design · 本地 .pec 导入（非官方）') + '<br>Music · ' + esc(s.artist || '未知歌手') + ' · Illustration · ' + (s.cover ? '原曲绘' : 'Fluid Beat') + (r.trial ? '<br>TRIAL：试听谱不参与定数与 RKS' : '');
     var html = '<div class="rs-wrap">' +
       '<div class="rs-top"><button type="button" class="rs-retry" id="rsRetry" aria-label="重新开始">↻</button><div class="rs-profile">' + esc(profileName()) + '<br>RKS ' + (rks > 0 ? rks.toFixed(2) : '--') + '</div></div>' +
       '<div class="rs-main">' +
@@ -2331,6 +2545,20 @@
     // 选歌
     $('#selBack').onclick = function () { closeSearch(); openSearch(state.lastQuery || '嘘月 ヨルシカ'); };
     $('#openSearch').onclick = function () { unlockHit(); openSearch(state.lastQuery || '嘘月 ヨルシカ'); };
+    var localBtn = $('#openLocalAudio'), localFile = $('#localAudioFile');
+    if (localBtn && localFile) {
+      localBtn.onclick = function () { unlockHit(); localFile.value = ''; localFile.click(); };
+      localFile.onchange = function () {
+        var f = localFile.files && localFile.files[0]; if (!f) return;
+        if (!/^audio\//.test(f.type || '') && !/\.(mp3|ogg|wav|m4a|flac|aac)$/i.test(f.name || '')) { toast('请选择音频文件（mp3 / ogg / wav / m4a / flac）'); return; }
+        try { if (state.localSong && state.localSong.localUrl) URL.revokeObjectURL(state.localSong.localUrl); } catch (e) {}
+        var url = URL.createObjectURL(f);
+        var base = String(f.name || '本地音频').replace(/\.[^.]+$/, '');
+        var song = { id: 'local:' + Date.now(), src: 'local', name: base || '本地音频', artist: '本地音频 · ' + String(f.name || '').split('.').pop().toUpperCase(), album: '本地导入', dur: 0, cover: '', localUrl: url };
+        state.localSong = song;
+        prepareSong(song, 'IN');
+      };
+    }
     $$('#srcTabs button').forEach(function (b) {
       b.onclick = function () {
         var t = b.getAttribute('data-src');
@@ -2422,7 +2650,7 @@
     prepareSong: prepareSong, renderReady: renderReady, startGameFromReady: startGameFromReady,
     startGame: startGame, pauseGame: pauseGame, resumeGame: resumeGame, finishGame: finishGame, quitGame: quitGame,
     pressHit: pressHit, releaseHold: releaseHold, playHit: playHit, rksValue: rksValue, bestFor: bestFor, allBests: allBests,
-    getChart: getChart, buildChart: buildChart, parsePec: parsePec, analyzeBuffer: analyzeBuffer, analyze: analyze,
+    getChart: getChart, buildChart: buildChart, parsePec: parsePec, poseAt: poseAt, trackVal: trackVal, analyzeBuffer: analyzeBuffer, analyze: analyze,
     drawFrame: drawFrame, currentT: currentT,
     hitState: function () { return { ctxState: HS.ctx && HS.ctx.state, buffers: Object.keys(HS.buffers), loaded: HS.loaded, master: HS.master && HS.master.gain.value, settings: settings }; },
     setSelDiff: function (d) { state.selDiff = d; renderSelectRight(); },

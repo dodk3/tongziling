@@ -757,3 +757,19 @@
   #vSelect .bt-favbtn { grid-area: fav; align-self: center; }
   #vSelect .bt-selstart { grid-area: start; align-self: center; justify-content: flex-end; }
 }
+
+/* V17 · 本地音频入口 / 手机准备页谱面导入框更紧凑 */
+.bt-localbtn { border-color: rgba(255,255,255,.55); }
+.bt-localbtn span { color: #fff; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .bt-ready .bt-pecbox small { display: none; }
+  .bt-ready .bt-pecbox { padding: 5px 8px; }
+  .bt-ready .bt-pecbox input[type=file] { margin-top: 3px; max-width: 100%; }
+  .bt-ready .bt-pecbox .bt-fine { font-size: 9px; margin-top: 2px; }
+  .bt-top .bt-localbtn, .bt-seltop .bt-localbtn { padding: 0 9px; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .bt-seltop .bt-localbtn { margin-left: auto !important; }
+  .bt-seltop #openSearch { margin-left: 0 !important; }
+}
