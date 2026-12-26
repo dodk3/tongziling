@@ -3,7 +3,7 @@
 一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和流体丝绸开机动画；**V12.0「2027 开篇」** 已上线网页版（Android V8 APK 直接加载线上站点，同步获得新功能）。
 
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f?style=for-the-badge)](https://dodk3.github.io/tongziling/)
-[![版本](https://img.shields.io/badge/version-12.0.0-6d7cff?style=for-the-badge)]()
+[![版本](https://img.shields.io/badge/version-12.0.1-6d7cff?style=for-the-badge)]()
 [![PWA](https://img.shields.io/badge/PWA-可安装-7c5cff?style=for-the-badge)]()
 
 > 项目仅用于前端交互、音频可视化和 Web 技术学习。仓库不存储、不上传任何受版权保护的音频文件；音乐接口与播放内容均来自第三方服务，版权归原平台和权利人所有。
@@ -33,10 +33,15 @@
 - **全安卓系统媒体联动（APK + 网页）**：APK 通过 Android MediaBrowserService / MediaSession + MediaStyle 交给系统媒体入口展示，网页端通过 Media Session 同步「歌名 - 歌手」、当前歌词行、进度与播放控制；通知卡片支持收藏与桌面歌词快捷动作。V8.7 新增系统联动自检、控制中心磁贴、音频焦点防冲突、多品牌通知卡开关、系统分享导入和深度联动诊断；V8.8 修复高频进度同步导致的系统媒体卡刷新闪烁，并减少网页歌词层、徽章和缓冲指示的无效重绘；V8.9 取消原生服务与 WebView 的重复音频焦点申请，降低媒体桥、桌面组件和隐藏歌词引擎的唤醒频率，修复部分机型播放刚启动就暂停/进度卡住；V8.9.1 将系统媒体会话、通知栏、OEM 自定义收藏动作、网页 Media Session 与桌面小组件爱心统一为明确收藏/取消指令，并新增桌面小组件收藏键；V8.10.0 补齐 ColorOS（OPPO / 一加 / realme）、三星 One UI、华为 HarmonyOS 安卓兼容版 / 荣耀 MagicOS、小米 HyperOS 的多品牌联动自检与自启动 / 省电设置跳转。网页 V11.7.0 新增海上弱网播放策略：结合网络信息与真实缓冲卡顿识别弱网，自动优先 128k 取流；断流指数退避重试并放宽弱网重试 / 跳歌阈值；系统断网时不跳歌，恢复后按原进度续播；当前曲目最后 90 秒预解析下一首地址；「我的 → 移动网络流畅度」支持自动 / 省流 / 高音质三档切换。V11.8.0 将应用更名为 **Fluid Cloud**（网页标题、启动屏、图标名与 APK 启动器 / 通知 / 小组件标题同步；包名 `com.liutiyun.music` 不变，可直接覆盖安装）；歌曲列表行尾「⋯」或长按歌曲行可把当前网易云歌曲加入你自己账号的歌单（仅列自建歌单与红心歌单，红心歌单走喜欢接口；QQ 歌曲这次不做），不占用播放页控件。
 - **开机动画重做**：V11.5 改为墨色底 + 流体丝绸光带 + 极简品牌字标；APK 原生启动图同步更换为流体光环。
 
+### Android APK V9.0.0
+- 下载：[liutiyun-v9.0.0.apk](https://dodk3.github.io/tongziling/download/liutiyun-v9.0.0.apk)（旧版 [V8.11.0](https://dodk3.github.io/tongziling/download/liutiyun-v8.11.0.apk) 保留）
+- 桌面组件三件套：**2×2 流体云胶囊**（实时时钟 TextClock + 歌名 / 歌手 + 播放暂停）、**4×2 播放卡**（原卡片，含收藏 / 上一首 / 下一首）、**4×1 歌词条**（单行歌名·歌手 + 播放 + 下一首）；三种组件共用同一播放状态，Android 5.0+ 可安装，签名与 V8.x 相同可直接覆盖安装。
+- 更新：
 ### Android APK V8.11.0
 
 - 下载：[liutiyun-v8.11.0.apk](https://dodk3.github.io/tongziling/download/liutiyun-v8.11.0.apk)（旧版 [V8.10.0](https://dodk3.github.io/tongziling/download/liutiyun-v8.10.0.apk) 保留）
 - 覆盖安装：沿用原签名证书（SHA-256 `a05b2b27…d2098e`），可直接覆盖旧版；首次启动请允许通知权限，锁屏 / 控制中心媒体卡由系统接管。
+- V12.0.1：网页端接入 APK V9.0.0 下载入口；Android 端新增 2×2 流体云胶囊与 4×1 歌词条桌面组件（共三件套），版本 9.0.0（versionCode 99）。
 - V12.0.0「2027 开篇」更新（网页端）：
   - 开机动画重做为「2027 开篇」：极光云带 + 巨型 2027 年份 + 开篇落字 + 进度条，可点击跳过（V12 将旧 Fluid Silk 揭幕替换为 2027 开篇）。
   - 音质选择上线：播放页点音质标签（HQ极高 / 无损 FLAC）呼出底部面板，标准 128k / 较高 192k / 极高 320k / 无损 FLAC / Hi-Res 五档；Wi-Fi 自动最高、弱网/移动数据自动降到「较高」、下载跟随当前三枚开关；选择结果本地记忆并对网易云取流按档位请求（失败自动降级 128k），支持曲目实测档位显示。

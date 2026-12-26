@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingLeft="12dp"
+    android:paddingRight="10dp"
+    android:background="@drawable/widget_bar_bg">
+
+    <ImageView
+        android:id="@+id/wbDot"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:src="@drawable/ic_lyric"
+        android:contentDescription="Fluid Cloud"
+        android:tint="#7EE8D8" />
+
+    <TextView
+        android:id="@+id/wbTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="9dp"
+        android:layout_marginEnd="8dp"
+        android:text="Fluid Cloud · 歌词条"
+        android:textColor="#F2F4F8"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:singleLine="true"
+        android:ellipsize="middle" />
+
+    <ImageButton
+        android:id="@+id/wbPlay"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@android:drawable/ic_media_play"
+        android:contentDescription="播放/暂停"
+        android:tint="#FFFFFF" />
+
+    <ImageButton
+        android:id="@+id/wbNext"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginStart="2dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@android:drawable/ic_media_next"
+        android:contentDescription="下一首"
+        android:tint="#C9D0DE" />
+</LinearLayout>

@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Fluid Cloud</string>
     <string name="widget_name">Fluid Cloud · 播放卡片</string>
+    <string name="widget_name_capsule">Fluid Cloud · 流体云胶囊 2×2</string>
+    <string name="widget_name_bar">Fluid Cloud · 歌词条 4×1</string>
 </resources>
