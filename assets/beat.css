@@ -263,6 +263,7 @@
 
 /* ============ 游玩舞台 ============ */
 #gameOv.bt-game { position: fixed; inset: 0; z-index: 90; display: none; background: #000; overflow: hidden; }
+#gameOv .bt-stage { position: absolute; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(100vw, 177.7778dvh); height: min(100dvh, 56.25vw); }
 #gameOv.bt-game.on { display: block; }
 .bt-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: #06070b; }
 #beatCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -485,3 +486,123 @@
 .pf-favrow button { border: 1px solid rgba(255,255,255,.2); background: transparent; color: #cbd3e2; font-size: 11px; padding: 5px 9px; flex: none; }
 .pf-empty { font-size: 11px; color: var(--mute); padding: 6px 0; }
 .bt-density #readyExport { white-space: nowrap; }
+
+
+/* ===== 手机横屏小屏适配：选歌 / 准备页保持双栏，内容内部滚动，开始按钮首屏可见 ===== */
+@media (orientation: landscape) and (max-height: 520px) {
+  #beatApp .bt-hd { padding: 6px 16px; gap: 10px; }
+  #beatApp .bt-brand b { font-size: 16px; }
+  #beatApp .bt-brand small { display: none; }
+  #beatApp .bt-ver { display: none; }
+  #beatApp .bt-ico { width: 30px; height: 30px; font-size: 14px; }
+  #beatApp .bt-profile { gap: 6px; padding-left: 0; }
+  #beatApp .bt-profile > span:last-child { display: none; }
+  #beatApp .bt-avatar { width: 28px; height: 28px; font-size: 14px; }
+  #beatApp .bt-back { width: 30px; height: 30px; font-size: 18px; }
+
+  .bt-sel { height: calc(100dvh - 46px); min-height: 0; overflow: hidden; }
+  .bt-seltop { padding: 5px 12px 4px; gap: 8px; flex-wrap: nowrap; }
+  .bt-breadcrumb { margin-right: 2px; flex: none; }
+  .bt-breadcrumb .bt-kicker { display: none; }
+  .bt-breadcrumb b { font-size: 17px; white-space: nowrap; }
+  .bt-tabs { flex: none; padding: 2px; gap: 2px; }
+  .bt-tabs button { padding: 4px 8px; font-size: 10.5px; white-space: nowrap; }
+  .bt-searchbtn { margin-left: auto; padding: 6px 9px; font-size: 10.5px; white-space: nowrap; }
+  .bt-selbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(260px, .94fr); gap: 0; overflow: hidden; }
+  .bt-sellistcol { order: 1; padding: 0 6px 0 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .bt-listhead { display: none; }
+  .bt-list { flex: 1; max-height: none; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-right: 2px; }
+  .bt-row { grid-template-columns: 24px minmax(0,1fr) auto; gap: 7px; padding: 6px 8px 6px 4px; }
+  .bt-row .idx { font-size: 14px; }
+  .bt-row .rthumb { width: 26px; height: 26px; }
+  .bt-row .tt b { font-size: 12px; }
+  .bt-row .tt small { font-size: 9.5px; margin-top: 1px; }
+  .bt-row .rr { gap: 6px; font-size: 10.5px; }
+  .bt-row .rr .gd { font-size: 16px; min-width: 16px; }
+  .bt-row .rr .lv { min-width: 24px; }
+  .bt-listfoot { flex: none; padding: 3px 4px; font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bt-empty { padding: 14px 6px; font-size: 11px; }
+
+  .bt-selright { order: 2; padding: 2px 12px 4px 6px; overflow: hidden; display: grid; grid-template-columns: 92px minmax(0,1fr) auto; grid-template-areas: "cover meta meta" "cover preview fav" "cover start start"; column-gap: 9px; row-gap: 4px; align-content: center; }
+  .bt-cover-wrap { grid-area: cover; width: 92px; height: 92px; max-width: none; aspect-ratio: auto; margin: 0; align-self: center; transform: rotate(-2deg); box-shadow: 5px 6px 0 rgba(0,0,0,.35); }
+  .bt-cover-fallback { font-size: 18px; }
+  .bt-cover-badge { top: 4px; left: 4px; padding: 2px 4px; font-size: 6.5px; letter-spacing: .04em; }
+  .bt-diffs { left: 3px; right: 3px; bottom: 3px; gap: 2px; flex-wrap: nowrap; }
+  .bt-db { min-width: 0; flex: 1; padding: 2px 3px; border-left-width: 2px; transform: skewX(-6deg); }
+  .bt-db > * { transform: skewX(6deg); }
+  .bt-db b { font-size: 9.5px; }
+  .bt-db small { display: none; }
+  .bt-songmeta { grid-area: meta; margin: 0; text-align: left; min-width: 0; }
+  .bt-songmeta .bt-kicker { font-size: 7.5px; }
+  .bt-songmeta h2 { font-size: 16px; margin: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bt-songmeta small { font-size: 10px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bt-prevbtn { grid-area: preview; margin: 0; padding: 3px 7px; font-size: 9.5px; height: 24px; min-width: 0; }
+  .bt-prevbtn span { white-space: nowrap; }
+  .bt-favbtn { grid-area: fav; margin: 0; padding: 3px 7px; font-size: 9.5px; height: 24px; white-space: nowrap; }
+  .bt-selstart { grid-area: start; margin: 0; gap: 8px; justify-content: flex-start; }
+  .bt-playbtn { width: 56px; height: 38px; }
+  .bt-playbtn i { font-size: 21px; }
+  .bt-selstart b { font-size: 11.5px; }
+  .bt-selstart small { font-size: 9px; }
+
+  /* 搜索层：横屏小屏限高内滚 */
+  .bt-layer.on { padding: 6px 10px; align-items: center; }
+  .bt-layer-card { padding: 9px 12px 8px; max-height: calc(100dvh - 12px); overflow-y: auto; }
+  .bt-layerhead { margin-bottom: 5px; }
+  .bt-layerhead h2 { font-size: 18px; margin-top: 2px; }
+  .bt-x { width: 28px; height: 28px; }
+  .bt-searchbar input { padding: 6px 0; font-size: 13px; }
+  .bt-searchbar button { padding: 7px 11px; font-size: 11px; }
+  .bt-chips { padding: 5px 0 2px; gap: 4px; }
+  .bt-chips button { padding: 3px 6px; font-size: 9.5px; }
+  .bt-searchmeta { font-size: 9.5px; }
+  .bt-resrow { padding: 5px 0; }
+
+  /* 打谱报告：紧凑双栏 + 内部滚动 + 开始按钮留在首屏 */
+  .bt-ready { height: calc(100dvh - 46px); padding: 4px 12px 6px; display: flex; flex-direction: column; overflow: hidden; }
+  .bt-backlink { padding: 0 0 2px; font-size: 11px; flex: none; }
+  .bt-rhead { margin-bottom: 4px; gap: 10px; align-items: center; flex: none; }
+  .bt-rhead .jacket { width: 46px; height: 46px; }
+  .bt-rhead .jfb { font-size: 9px; }
+  .bt-rhead .bt-kicker { display: none; }
+  .bt-rhead h2 { font-size: 18px; margin: 0 0 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 56vw; }
+  .bt-rhead p { font-size: 9.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70vw; }
+  .bt-rhead > div:last-child > div { margin-top: 3px !important; }
+  .bt-rbadge { font-size: 8px; padding: 2px 5px; margin-top: 0; }
+  .bt-rgrid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: 8px; overflow: hidden; }
+  .bt-rgrid > div { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-right: 2px; }
+  .bt-panel { padding: 8px 10px; }
+  .bt-panel h3 { font-size: 13px; margin-bottom: 4px; }
+  .bt-diffrow { grid-template-columns: 32px minmax(0,1fr) auto; gap: 7px; padding: 5px 0; }
+  .bt-diffrow .dl { font-size: 15px; padding-left: 6px; border-left-width: 3px; }
+  .bt-diffrow .dm b { font-size: 11.5px; }
+  .bt-diffrow .dm b span { font-size: 9px !important; }
+  .bt-diffrow .dm small { font-size: 9px; margin-top: 1px; line-height: 1.25; }
+  .bt-diffrow .dpick { padding: 5px 8px; min-width: 54px; font-size: 10px; }
+  .bt-rgrid > .bt-panel > .bt-rnote { display: none; }
+  .bt-rgrid > div:last-child .bt-rnote { display: block; font-size: 9px; line-height: 1.45; margin-top: 5px; }
+  .bt-ready .bt-pecbox { display: block; margin-top: 6px; padding: 6px 8px; }
+  .bt-ready .bt-pecbox b { font-size: 11px; }
+  .bt-ready .bt-pecbox small { font-size: 9px; margin: 2px 0 5px; line-height: 1.35; }
+  .bt-ready .bt-pecbox input[type=file] { font-size: 9.5px; }
+  .bt-ready .bt-backlink { align-self: flex-start; text-align: left; }
+  .bt-density { margin-top: 6px; gap: 5px; }
+  .bt-density > b { font-size: 10px; }
+  .bt-ready .bt-chip { padding: 4px 7px; font-size: 9.5px; }
+  .bt-rgo { margin-top: 7px; gap: 8px; flex-wrap: nowrap; }
+  .bt-bigplay { padding: 7px 14px; gap: 7px; }
+  .bt-bigplay b { font-size: 15px; white-space: nowrap; }
+  .bt-bigplay i { font-size: 16px; }
+  .bt-rgo .bt-fine { display: none; }
+  .bt-rgrid .bt-lenrow { gap: 5px; }
+  .bt-rgrid .bt-panel[style] { margin-top: 6px !important; }
+
+  /* 设置 / 主页弹窗高度自控 */
+  .bt-modal { padding: 8px; }
+  .bt-modal-card { max-height: calc(100dvh - 16px); padding: 12px 14px; }
+  .bt-setrow { padding: 7px 0; }
+  .bt-setrow b { font-size: 12.5px; }
+  .bt-setrow small { font-size: 9.5px; }
+  .bt-settest { margin-top: 8px; }
+  .bt-setcred { margin-top: 6px; }
+}

@@ -75,7 +75,7 @@
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
-      HS.ctx = new AC();
+      try { HS.ctx = new AC({ latencyHint: 'interactive' }); } catch (e1) { HS.ctx = new AC(); }
       HS.comp = HS.ctx.createDynamicsCompressor();
       try { HS.comp.threshold.value = -10; HS.comp.knee.value = 8; HS.comp.ratio.value = 5; HS.comp.attack.value = 0.002; HS.comp.release.value = 0.12; } catch (e) {}
       HS.master = HS.ctx.createGain();
@@ -698,183 +698,350 @@
     ]
   };
   function interpKeys(keys, t) {
+    if (!keys || !keys.length) return [0.5, 0.79, 0, 0.84, 1];
     if (t <= keys[0][0]) return keys[0].slice(1);
     var last = keys[keys.length - 1];
     if (t >= last[0]) return last.slice(1);
     for (var i = 0; i < keys.length - 1; i++) {
       if (t >= keys[i][0] && t <= keys[i + 1][0]) {
         var a = keys[i], b = keys[i + 1], u = (t - a[0]) / Math.max(0.0001, b[0] - a[0]);
-        var out = [];
-        for (var k = 1; k < a.length; k++) out.push(a[k] + (b[k] - a[k]) * u);
+        u = u * u * (3 - 2 * u); // 缓入缓出，判定线更接近官方手写缓动
+        var len = Math.max(a.length, b.length), out = [];
+        for (var k = 1; k < len; k++) {
+          var av = a[k] == null ? 1 : a[k], bv = b[k] == null ? 1 : b[k];
+          out.push(av + (bv - av) * u);
+        }
         return out;
       }
     }
     return last.slice(1);
   }
-  function buildLines(diff, endT) {
-    var D = Math.max(18, endT);
-    var P = {
-      EZ: { x: [.5], y: [.79], ang: [0], span: [.84] },
-      HD: { x: [.5, .52, .5, .48, .5], y: [.80, .78, .81, .77, .80], ang: [0, .02, -.02, .03, 0], span: [.84, .84, .86, .84, .84] },
-      IN: { x: [.5, .46, .54, .49, .52, .47, .5], y: [.80, .76, .82, .74, .81, .77, .80], ang: [0, -.06, .07, -.1, .08, .11, 0], span: [.84, .82, .86, .82, .86, .84, .84] },
-      AT: { x: [.5, .44, .55, .48, .53, .45, .52, .48, .5], y: [.79, .72, .82, .66, .79, .70, .84, .74, .79], ang: [0, -.14, .16, -.2, .18, .22, -.16, .12, 0], span: [.84, .78, .88, .78, .88, .78, .88, .80, .84] }
-    };
-    function keyed(arr, fn) {
-      var n = arr.x.length, out = [];
-      if (n === 1) return [[0, arr.x[0], arr.y[0], arr.ang[0], arr.span[0]], [D, arr.x[0], arr.y[0], arr.ang[0], arr.span[0]]];
-      for (var i = 0; i < n; i++) out.push([D * i / (n - 1), arr.x[i], arr.y[i], arr.ang[i], arr.span[i]]);
-      return out;
-    }
-    function k2(arr, mulY, spanScale, angMul) {
-      var n = arr.x.length, out = [];
-      if (n === 1) return [[0, arr.x[0], arr.y[0], arr.ang[0], arr.span[0]], [D, arr.x[0], arr.y[0], arr.ang[0], arr.span[0]]];
-      for (var i = 0; i < n; i++) out.push([D * i / (n - 1), arr.x[i], arr.y[i] * mulY, arr.ang[i] * angMul, arr.span[i] * spanScale]);
-      return out;
-    }
-    var lines = [{ keys: keyed(P[diff], null), bg: 0, base: 1 }];
-    if (diff !== 'EZ') {
-      lines.push({ keys: k2({ x: [.5, .57, .43, .5], y: [.36, .31, .41, .36], ang: [-.16, -.1, -.2, -.16], span: [.68, .68, .7, .68] }, 1, 1, 1), bg: 0, base: .82 });
-    }
-    if (diff === 'IN' || diff === 'AT') {
-      lines.push({ keys: k2({ x: [.5, .44, .56, .5], y: [.58, .53, .62, .56], ang: [-.48, -.36, -.58, -.48], span: [.66, .64, .68, .66] }, 1, 1, 1), bg: 0, base: .82 });
-    }
-    if (diff === 'AT') {
-      lines.push({ keys: k2({ x: [.63, .58, .67, .63], y: [.56, .5, .6, .56], ang: [-1.24, -1.16, -1.32, -1.24], span: [.58, .56, .6, .58] }, 1, 1, 1), bg: 0, base: .78 });
+  // 各难度副判定线的登场小节（与 buildChart 的排键窗口保持一致）
+  var LINE_FROM = { EZ: [0], HD: [0, 2], IN: [0, 2, 4], AT: [0, 2, 4, 6] };
+  function buildLines(diff, endT, salt, bpm) {
+    var D = Math.max(6, endT);
+    var beat = 60 / (bpm || 120), barSec = beat * 4;
+    var key = diff === 'AT' ? 3 : diff === 'IN' ? 2 : diff === 'HD' ? 1 : 0;
+    var saltPh = ((Number(salt) || 0) * 0.63) % 6.283;
+    var defs = [];
+    // 主判定线：全程稳定托底，小幅平移 / 倾斜 / 缩放
+    defs.push({ x: .5, y: .79, ang: 0, span: .86, mx: .045, my: .03, ma: key === 0 ? .035 : key === 1 ? .07 : key === 2 ? .11 : .15, ms: .02, phase: saltPh, freq: .85, base: 1 });
+    if (key >= 1) defs.push({ x: .5, y: .29, ang: key === 1 ? .10 : -.12, span: key === 1 ? .74 : .70, mx: .09, my: .07, ma: key === 1 ? .22 : .34, ms: .05, phase: 1.6 + saltPh, freq: 1.12, base: .86 });
+    if (key >= 2) defs.push({ x: .64, y: .54, ang: -.52, span: .64, mx: .08, my: .09, ma: .58, ms: .05, phase: 3.1 + saltPh, freq: 1.27, base: .82 });
+    if (key >= 3) defs.push({ x: .35, y: .55, ang: 1.12, span: .58, mx: .09, my: .08, ma: .78, ms: .06, phase: 4.7 + saltPh, freq: 1.4, base: .78 });
+    var fromArr = LINE_FROM[diff] || [0];
+    var lines = [];
+    for (var li = 0; li < defs.length; li++) {
+      var d = defs[li], fromBar = fromArr[li] || 0;
+      var keys = [], maxK = Math.ceil(D / barSec) + 1;
+      for (var k = 0; k <= maxK; k++) {
+        var ts = Math.min(D, k * barSec);
+        var w1 = Math.sin(k * d.freq + d.phase), w2 = Math.cos(k * d.freq * .63 + d.phase * 1.7);
+        var x = d.x + (w1 * d.mx + w2 * d.mx * .35) * (key === 0 ? 1 : (0.7 + Math.min(1, k / 6) * .5));
+        var y = d.y + (w2 * d.my + w1 * d.my * .25);
+        var ang = d.ang + w1 * d.ma + w2 * d.ma * .18;
+        var span = d.span + w2 * d.ms;
+        if (li === 0) { ang = clamp(ang, -.24, .24); y = clamp(y, .72, .84); x = clamp(x, .42, .58); }
+        else { ang = clamp(ang, -1.45, 1.45); y = clamp(y, .2, .82); x = clamp(x, .2, .8); }
+        var alpha = 1;
+        if (fromBar > 0) {
+          if (k < fromBar) alpha = 0;
+          else if (k === fromBar) alpha = .25;
+          else if (k === fromBar + 1) alpha = .7;
+          else alpha = 1;
+        }
+        keys.push([Math.round(ts * 1000) / 1000, Math.round(clamp(x, .1, .9) * 1000) / 1000, Math.round(clamp(y, .14, .88) * 1000) / 1000, Math.round(ang * 1000) / 1000, Math.round(clamp(span, .42, 1.02) * 1000) / 1000, alpha]);
+      }
+      lines.push({ keys: keys, base: d.base, alphaFrom: fromBar });
     }
     return lines;
   }
-  function pickLineForBar(diff, bar) {
-    if (diff === 'EZ') return 0;
-    if (diff === 'HD') return (bar % 8 === 5 || bar % 8 === 6) ? 1 : 0;
-    if (diff === 'IN') { var m = bar % 16; if (m >= 8 && m <= 10) return 1; if (m >= 12 && m <= 14) return 2; return 0; }
-    var a = bar % 16;
-    if (a >= 12 && a <= 13) return 2;
-    if (a >= 14) return 3;
-    if (a >= 7 && a <= 8) return 1;
-    return 0;
-  }
   var DENSITY = {
-    soft: { label: '保守', mult: 0.72 },
+    soft: { label: '保守', mult: 0.78 },
     std: { label: '标准', mult: 1.0 },
-    hard: { label: '狂暴', mult: 1.35 }
+    hard: { label: '狂暴', mult: 1.30 }
   };
   function buildChart(rd, diffKey, endT, density, salt) {
     endT = Math.max(4, Math.min(endT, rd.dur || 600));
     var bpm = rd.analysis && rd.analysis.bpm ? rd.analysis.bpm : 120;
-    var beat = 60 / bpm;
+    var beat = 60 / bpm, barSec = beat * 4;
     var beats = (rd.analysis && rd.analysis.ok && rd.analysis.beats && rd.analysis.beats.length) ? rd.analysis.beats.slice() : [];
-    if (beats.length < 8) { beats = []; for (var s = 0.35; s < Math.min(rd.dur || 600, 240); s += beat) beats.push(Math.round(s * 1000) / 1000); }
+    if (beats.length < 8) { beats = []; for (var s0 = 0.35; s0 < Math.min(rd.dur || 600, 240); s0 += beat) beats.push(Math.round(s0 * 1000) / 1000); }
     var firstIdx = 0; while (firstIdx < beats.length && beats[firstIdx] < 1.0) firstIdx++;
     var startBeatTime = beats[firstIdx] || 1.0;
-    var lineCount = diffKey === 'EZ' ? 1 : (diffKey === 'HD' ? 2 : (diffKey === 'IN' ? 3 : 4));
+    if (diffKey !== 'EZ' && diffKey !== 'HD' && diffKey !== 'IN' && diffKey !== 'AT') diffKey = 'HD';
+    var lvl = diffKey === 'EZ' ? 0 : diffKey === 'HD' ? 1 : diffKey === 'IN' ? 2 : 3;
+    var lineCount = lvl + 1;
+    var activeFrom = LINE_FROM[diffKey] || [0];
     if (density !== 'soft' && density !== 'std' && density !== 'hard') density = (rd && rd.density) || 'std';
     if (salt == null) salt = (rd && rd.seedSalt) || 0;
     var densMul = DENSITY[density].mult;
     var saltMix = salt ? (Math.imul((salt + 7) | 0, 2654435761) >>> 0) : 0;
-    var bank = PAT[diffKey], notes = [];
-    var rand = mulberry32((hashStr(songKey(rd.song)) + diffKey.charCodeAt(0) * 97 + saltMix) >>> 0);
-    // 加花使用独立随机序列：避免密度档位不同导致基础音符 U 轴错位，确保 狂暴 >= 标准 >= 保守
-    var fillRand = mulberry32((hashStr(songKey(rd.song)) + diffKey.charCodeAt(0) * 193 + saltMix + 977) >>> 0);
-    var bars = Math.floor((endT - startBeatTime - 0.35) / (beat * 4));
-    function nearSame(line, u, t) {
+    var seedBase = hashStr(songKey(rd.song)) + diffKey.charCodeAt(0) * 97 + saltMix;
+    var rand = mulberry32((seedBase) >>> 0);
+    var notes = [], bars = Math.max(0, Math.floor((endT - startBeatTime - 0.45) / barSec));
+    var UG = [0.08, 0.16, 0.25, 0.34, 0.43, 0.50, 0.57, 0.66, 0.75, 0.84, 0.92];
+    function uc(f) { return 0.10 + 0.80 * clamp(f, 0, 1); }
+    function nearSame(line, u, t, dur) {
       for (var i = 0; i < notes.length; i++) {
         var o = notes[i];
         if (o.line !== line) continue;
-        if (o.type === 'hold' && t > o.t - 0.07 && t < o.t + o.dur + 0.07 && Math.abs(o.u - u) < 0.05) return true;
-        if (Math.abs(o.t - t) < 0.07 && Math.abs(o.u - u) < 0.05) return true;
+        if (o.type === 'hold' && t > o.t - 0.065 && t < o.t + o.dur + 0.065 && Math.abs(o.u - u) < 0.055) return true;
+        if (dur > 0 && t <= o.t && t + dur > o.t - 0.065 && Math.abs(o.u - u) < 0.055) return true;
+        if (Math.abs(o.t - t) < 0.065 && Math.abs(o.u - u) < 0.048) return true;
       }
       return false;
     }
     function pushNote(type, t, dur, line, u) {
-      if (t < 0.6 || t > endT - 0.16) return null;
+      if (t < 0.55 || t > endT - 0.14) return null;
+      if (!isFinite(u)) u = 0.5;
       line = clamp(Math.round(line), 0, lineCount - 1);
-      u = clamp(u, U_POS[0], U_POS[U_POS.length - 1]);
-      if (nearSame(line, u, t)) return null;
-      if (type === 'hold') { dur = Math.max(0.25, Math.min(dur || 0.4, endT - t - 0.08)); if (dur < 0.2) return null; }
-      var n = { type: type, t: Math.round(t * 1000) / 1000, dur: type === 'hold' ? Math.round(dur * 1000) / 1000 : 0, line: line, u: Math.round(u * 1000) / 1000, judged: false, done: false, result: null, holding: false };
+      if (rd && rd.analysis && rd.analysis.ok && beats.length) {
+        // 保持判定线有效窗口：不往尚未登场的副线上排键
+      }
+      u = clamp(u, 0.07, 0.93);
+      if (nearSame(line, u, t, dur || 0)) return null;
+      if (type === 'hold') {
+        dur = Math.max(0.22, Math.min(dur || 0.4, endT - t - 0.06));
+        if (dur < 0.2) return null;
+      } else dur = 0;
+      var n = { type: type, t: Math.round(t * 1000) / 1000, dur: Math.round(dur * 1000) / 1000, line: line, u: Math.round(u * 1000) / 1000, judged: false, done: false, result: null, holding: false };
       notes.push(n); return n;
     }
-    var barMeta = [];
+    // 每个小节根据段落能量与密度生成官方常见短语
     for (var bar = 0; bar < bars; bar++) {
-      var barT = startBeatTime + bar * beat * 4;
-      var line = pickLineForBar(diffKey, bar) % lineCount;
-      var pat = bank[(bar + (salt ? (Math.abs(salt) % bank.length) : 0)) % bank.length];
-      var uBase = (bar * 2 + Math.floor(rand() * 2)) % U_POS.length;
-      var barHasHold = false;
-      for (var j = 0; j < pat.length; j++) {
-        var it = pat[j];
-        if (it.type === 'hold') barHasHold = true;
-        // 密度：保守抽掉部分非 Hold 音符；标准保持原密度；狂暴全保留并在第二阶段加花
-        if (density === 'soft' && it.type !== 'hold' && !it.chord && pat.length > 5 && (j % 4 === 3)) continue;
-        var t = barT + it.b * beat;
-        if (t < 0.7 || t > endT - 0.22) continue;
-        var dur = it.dur ? it.dur * beat : 0;
-        if (it.type === 'hold') {
-          dur = Math.max(0.3, Math.min(dur, endT - t - 0.1));
-          if (t + dur > endT - 0.03) dur = Math.max(0.2, endT - 0.03 - t);
-        }
-        var u;
-        if (it.type === 'hold') u = U_POS[(uBase + bar + j) % U_POS.length];
-        else if (it.type === 'drag') u = U_POS[(uBase + 1 + (j % 2)) % U_POS.length];
-        else {
-          u = U_POS[(uBase + Math.floor(rand() * U_POS.length)) % U_POS.length];
-          if (it.chord) {
-            var u2 = U_POS[(U_POS.indexOf(u) + 2) % U_POS.length];
-            pushNote(it.type, t, 0, line, u2);
-            u = U_POS[(U_POS.indexOf(u) + 4) % U_POS.length];
-          }
-        }
-        pushNote(it.type, t, dur, line, u);
+      var barT = startBeatTime + bar * barSec;
+      if (barT > endT - 1.2) break;
+      var fpos = bars > 1 ? bar / (bars - 1) : 0;
+      var sec = fpos < 0.10 ? 0 : fpos < 0.37 ? 1 : fpos < 0.66 ? 2 : fpos < 0.80 ? 3 : 4; // 前奏/主歌/副歌/间奏/高潮
+      var mainLine = 0;
+      if (lvl >= 1) {
+        var rLine = rand();
+        if (lvl >= 3) { mainLine = rLine < 0.52 ? 0 : rLine < 0.74 ? 1 : rLine < 0.9 ? 2 : 3; }
+        else if (rLine < 0.58) mainLine = 0;
+        else if (rLine < 0.8) mainLine = 1;
+        else mainLine = Math.min(lineCount - 1, 2);
       }
-      // 跨线组合键：主判定线与副判定线同时出键，贴近 Phigros 多线手感
-      if (diffKey !== 'EZ' && line !== 0 && bar % 8 === 0 && bar > 0) {
-        var ct = barT + 2 * beat;
-        pushNote('tap', ct, 0, 0, U_POS[(bar + 2) % U_POS.length]);
-        pushNote('tap', ct, 0, line, U_POS[(bar + 5) % U_POS.length]);
+      var line = clamp(mainLine, 0, lineCount - 1);
+      var alt = (line + 1) % lineCount, alt2 = (line + 2) % lineCount;
+      var useAlt = lineCount > 1 && bar >= (activeFrom[alt] || 0) + 1;
+      var useAlt2 = lineCount > 2 && bar >= (activeFrom[alt2] || 0) + 1;
+      function okLine(ln) { return (ln < lineCount) && bar >= (activeFrom[ln] || 0); }
+      // 当前小节内绝对时间
+      function add(type, b, durBeats, ln, u) {
+        ln = ln % lineCount; if (!okLine(ln)) ln = 0;
+        var t = barT + b * beat;
+        if (t >= endT - 0.2) return null;
+        return pushNote(type, t, (durBeats || 0) * beat, ln, u);
       }
-      barMeta.push({ barT: barT, bar: bar, line: line, hold: barHasHold });
-    }
-    // 第二阶段：官方常见组合键型加花（楼梯 / 交互 / 黄键 Drag 链 / 双押阵 / Flick 群）
-    // 所有基础音符先生成完毕，加花只追加不删除，并每小节固定消耗 8 次随机数，保证 狂暴 ⊇ 标准 ⊇ 保守
-    var fillBase = diffKey === 'EZ' ? 0 : diffKey === 'HD' ? 0.34 : diffKey === 'IN' ? 0.52 : 0.7;
-    for (var bi = 0; bi < barMeta.length; bi++) {
-      var meta = barMeta[bi];
-      var roll = fillRand(), style = Math.floor(fillRand() * 5);
-      var r1 = fillRand(), r2 = fillRand(), r3 = fillRand(), r4 = fillRand(), r5 = fillRand(), r6 = fillRand();
-      if (diffKey === 'EZ' || (meta.hold && lineCount < 2) || roll >= fillBase * densMul) continue;
-      var fillLine = (lineCount > 1 && !meta.hold) ? ((meta.line + 1) % lineCount) : meta.line;
-      var fs = meta.barT + 2 * beat;
-      if (style === 0) {
-        // 楼梯：等距上行，判定线不动、音符在线上平移
-        var cnt = diffKey === 'HD' ? 4 : 6;
-        var step = diffKey === 'HD' ? beat * 0.5 : beat * 0.25;
-        var startU = Math.floor(r1 * 3);
-        for (var q = 0; q < cnt; q++) { if (fs + q * step > endT - 1.3) break; pushNote('tap', fs + q * step, 0, fillLine, U_POS[(startU + q) % U_POS.length]); }
-      } else if (style === 1) {
-        // 交互 / 颤音：左右两列快速交替
-        var ua = U_POS[2 + Math.floor(r1 * 2)], ub = U_POS[4 + Math.floor(r2 * 3)];
-        if (ub === ua) ub = U_POS[(U_POS.indexOf(ua) + 2) % U_POS.length];
-        var ccnt = diffKey === 'HD' ? 4 : 8, cstep = beat * 0.25;
-        for (var q2 = 0; q2 < ccnt; q2++) { if (fs + q2 * cstep > endT - 1.0) break; pushNote('tap', fs + q2 * cstep, 0, fillLine, q2 % 2 ? ub : ua); }
-      } else if (style === 2) {
-        // 黄键 Drag 链：蛇形滑过，自动 Perfect 不中断连击
-        var dcnt = diffKey === 'HD' ? 4 : 6, dstep = beat * 0.25, dir = r1 < 0.5 ? 1 : -1, du0 = dir > 0 ? 1 : U_POS.length - 2;
-        for (var q3 = 0; q3 < dcnt; q3++) { var du = U_POS[clamp(du0 + dir * q3, 0, U_POS.length - 1)]; if (fs + q3 * dstep > endT - 1.1) break; pushNote('drag', fs + q3 * dstep, 0, fillLine, du); }
-      } else if (style === 3) {
-        // 双押阵：蓝键 + 红 Flick 叠押（HD 用双蓝）
-        var chordCnt = diffKey === 'IN' || diffKey === 'AT' ? 2 : 1;
-        for (var q4 = 0; q4 < chordCnt; q4++) {
-          var ct2 = fs + q4 * beat;
-          if (ct2 > endT - 1.2) break;
-          var ubc = U_POS[Math.floor((q4 ? r4 : r3) * U_POS.length)];
-          pushNote('tap', ct2, 0, fillLine, ubc);
-          pushNote(diffKey === 'HD' ? 'tap' : 'flick', ct2, 0, fillLine, U_POS[(U_POS.indexOf(ubc) + 3) % U_POS.length]);
+      var ph = null;
+      // ---- 短语实现 ----
+      function phrStair(dir) {
+        var n = lvl === 0 ? 4 : lvl === 1 ? 6 : lvl === 2 ? 8 : 12;
+        var step = lvl >= 2 ? 0.25 : 0.5;
+        var hardAccent = 0;
+        for (var i = 0; i < n; i++) {
+          var b = i * step; if (b > 3.72) break;
+          if (density === 'soft' && lvl >= 1 && i % 4 === 3) continue;
+          var fr = i / (n - 1); if (dir < 0) fr = 1 - fr;
+          var u = uc(fr);
+          var ty = (i === n - 1 && (lvl >= 1 || bar % 3 === 0)) ? 'flick' : 'tap';
+          add(ty, b, 0, line, u);
+          if (lvl >= 2 && i % 4 === 0 && useAlt) add('tap', b, 0, alt, 1 - u);
+          if (density === 'hard' && lvl >= 1 && i % 4 === 1 && useAlt) add('tap', b, 0, alt, 0.16 + 0.68 * ((i / 3 + bar) % 1));
         }
-      } else {
-        // Flick 群：连续红键划键，AT 更密
-        var fcnt = diffKey === 'HD' ? 2 : (diffKey === 'IN' ? 3 : 4), fstep = beat * (diffKey === 'AT' ? 0.25 : 0.5);
-        var fu = Math.floor(r1 * 2);
-        for (var q5 = 0; q5 < fcnt; q5++) { if (fs + q5 * fstep > endT - 1.0) break; pushNote('flick', fs + q5 * fstep, 0, fillLine, U_POS[(fu + q5 * 2) % U_POS.length]); }
+        if (density === 'hard' && lvl === 0) { add('tap', 1.5, 0, 0, 0.72); add('tap', 3.25, 0, 0, 0.28); }
+        return true;
+      }
+      function phrTrill(three) {
+        var n = lvl === 0 ? 4 : lvl === 1 ? 6 : lvl === 2 ? 8 : 12;
+        var step = lvl >= 2 ? 0.25 : 0.5;
+        var us = three ? [0.28, 0.72, 0.50] : [0.30, 0.70];
+        for (var i = 0; i < n; i++) {
+          var b = i * step; if (b > 3.72) break;
+          if (density === 'soft' && i % 4 === 3) continue;
+          add((i >= n - 2 && lvl >= 2 && i === n - 1) ? 'flick' : 'tap', b, 0, line, us[i % us.length]);
+          if (density === 'hard' && lvl >= 1 && i % 4 === 2 && useAlt) add('tap', b, 0, alt, 1 - us[i % us.length]);
+          if (lvl >= 2 && i % 4 === 0 && useAlt && !three) add('drag', b + step * 0.5, 0, alt, 0.5);
+        }
+        return true;
+      }
+      function phrChord() {
+        var seq = lvl === 0 ? [0, 2] : lvl === 1 ? [0, 1, 2, 3] : [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
+        for (var i = 0; i < seq.length; i++) {
+          var b = seq[i]; if (b > 3.72) break;
+          if (density === 'soft' && i % 4 === 3) continue;
+          var u1 = UG[(i * 2 + bar + 1) % UG.length], u2 = 1 - u1;
+          var isFlick = (lvl >= 2 && (i % 4 === 2 || i === seq.length - 1));
+          add(isFlick ? 'flick' : 'tap', b, 0, line, u1);
+          if (lvl === 0) { if (i % 2 === 0) add('tap', b, 0, line, clamp(u2 + 0.1, 0.1, 0.9)); }
+          else if (useAlt) add(lvl >= 2 && i % 4 === 3 ? 'flick' : 'tap', b, 0, alt, u2);
+          else add('tap', b, 0, line, clamp(u2 + 0.08, 0.1, 0.9));
+          if (density === 'hard' && useAlt2 && i % 2 === 1) add('tap', b, 0, alt2, 0.25 + 0.5 * ((i + bar) % 2));
+        }
+        return true;
+      }
+      function phrHoldMix() {
+        var hu = bar % 2 ? 0.30 : 0.70;
+        var durBeats = lvl === 0 ? 3.0 : lvl === 1 ? 3.2 : 3.6;
+        var h = add('hold', 0, durBeats, line, hu); if (!h) return false;
+        var melodyLine = useAlt ? alt : line;
+        var count = lvl === 0 ? 4 : lvl === 1 ? 6 : 7;
+        for (var i = 1; i <= count; i++) {
+          var b = i * 0.5; if (b > durBeats - 0.15) break;
+          if (density === 'soft' && i % 4 === 3) continue;
+          var mu;
+          if (melodyLine === line) mu = hu < 0.5 ? 0.62 + 0.2 * ((i % 2)) : 0.18 + 0.2 * ((i % 2));
+          else mu = 0.16 + 0.68 * ((i * 2 + bar) % 5) / 4;
+          var ty = (i === count && lvl >= 2) ? 'flick' : (i % 3 === 0 ? 'drag' : 'tap');
+          add(ty, b, 0, melodyLine, mu);
+          if (lvl >= 2 && i % 4 === 2) add('drag', b + 0.25, 0, line, hu < 0.5 ? 0.72 : 0.28);
+          if (density === 'hard' && lvl >= 1 && i % 2 === 1 && useAlt) add('tap', b, 0, alt, clamp(1 - mu, 0.12, 0.88));
+        }
+        return true;
+      }
+      function phrFlickRun() {
+        if (lvl < 1) return phrStair(bar % 2 ? -1 : 1);
+        var n = lvl === 1 ? 4 : lvl === 2 ? 6 : 8;
+        for (var i = 0; i < n; i++) {
+          var b = i * 0.5; if (b > 3.72) break;
+          if (density === 'soft' && i % 3 === 2) continue;
+          var u = i % 2 ? 0.74 : 0.26;
+          add('flick', b, 0, line, u);
+          if (i % 2 === 1) add('tap', b + 0.25, 0, useAlt ? alt : line, 0.5);
+          else if (lvl >= 1) add('tap', b + 0.25, 0, line, 0.5);
+          if (lvl >= 2 && i % 2 === 0 && useAlt) add('flick', b, 0, alt, 1 - u);
+          if (density === 'hard' && i % 2 === 0 && useAlt2) add('tap', b + 0.25, 0, alt2, 0.35 + 0.3 * (i % 2));
+        }
+        return true;
+      }
+      function phrDragArc() {
+        var n = lvl === 0 ? 6 : lvl === 1 ? 8 : lvl === 2 ? 12 : 16;
+        var step = lvl === 0 ? 0.5 : 0.25;
+        var inv = (bar % 2 === 1);
+        for (var i = 0; i < n; i++) {
+          var b = i * step; if (b > 3.72) break;
+          if (density === 'soft' && i % 4 === 3) continue;
+          var fr = i / (n - 1);
+          var arc = Math.sin(fr * Math.PI);
+          var u = inv ? 0.88 - 0.76 * arc : 0.12 + 0.76 * arc;
+          add('drag', b, 0, line, u);
+          if (i % 4 === 0) add('tap', b, 0, useAlt ? alt : line, 1 - u);
+          if (density === 'hard' && lvl >= 1 && i % 4 === 2 && useAlt) add('tap', b, 0, alt, clamp(0.5 + (i % 3 - 1) * 0.22, 0.15, 0.85));
+        }
+        return true;
+      }
+      function phrStream() {
+        if (lvl === 0) return phrStair(bar % 2 ? -1 : 1);
+        var n = lvl === 1 ? 8 : 16;
+        var step = lvl === 1 ? 0.5 : 0.25;
+        var dir = rand() < 0.5 ? 1 : -1;
+        var cyc = lvl === 1 ? 8 : 8;
+        for (var i = 0; i < n; i++) {
+          var b = i * step; if (b > 3.72) break;
+          if (density === 'soft' && i % 4 === 3) continue;
+          var k = i % cyc, fr = k / (cyc - 1); if (dir < 0) fr = 1 - fr;
+          var u = uc(fr);
+          add((i === n - 1) ? 'flick' : 'tap', b, 0, line, u);
+          if (lvl >= 2 && i % 4 === 0 && useAlt) add('tap', b, 0, alt, clamp(1 - u, 0.1, 0.9));
+          if (density === 'hard' && lvl >= 1 && i % 8 === 4 && useAlt) add('drag', b + step * 0.5, 0, alt, 0.3 + 0.4 * rand());
+          if (lvl >= 2 && i === 0 && useAlt2 && bar % 2 === 0) add('hold', 0, 3.4, alt2, 0.5);
+        }
+        return true;
+      }
+      function phrDoubleHold() {
+        if (lvl === 0) return phrHoldMix();
+        var h1 = add('hold', 0, 3.6, line, 0.26); if (!h1) return false;
+        if (useAlt) add('hold', 0, 3.6, alt, 0.74);
+        var melodyLine = useAlt2 ? alt2 : (useAlt ? alt : line);
+        for (var i = 1; i <= 6; i++) {
+          var b = i * 0.5; if (b > 3.5) break;
+          if (density === 'soft' && i % 3 === 0) continue;
+          var ty = i === 6 ? 'flick' : (i % 2 === 0 ? 'drag' : 'tap');
+          add(ty, b, 0, melodyLine, 0.16 + 0.68 * ((i * 3 + bar) % 5) / 4);
+          if (density === 'hard' && i % 2 === 1) add('tap', b, 0, line, 0.62);
+        }
+        return true;
+      }
+      function phrMixed() {
+        // 前半：楼梯交互；后半：双押 + Flick + Drag 尾杀
+        var first = bar % 2 ? 1 : -1;
+        var n = lvl >= 2 ? 8 : 6, step = lvl >= 2 ? 0.25 : 0.5;
+        for (var i = 0; i < n; i++) {
+          var b = i * step; if (b > 1.9) break;
+          if (density === 'soft' && i % 4 === 3) continue;
+          var fr = i / (n - 1); if (first < 0) fr = 1 - fr;
+          var u = uc(fr);
+          add(i === n - 1 ? 'flick' : 'tap', b, 0, line, u);
+          if (lvl >= 2 && i % 4 === 0 && useAlt) add('tap', b, 0, alt, 1 - u);
+        }
+        // 后半小节
+        var b2 = 2.0;
+        add('tap', b2, 0, line, 0.24);
+        add('tap', b2, 0, useAlt ? alt : line, 0.76);
+        add('flick', b2 + 0.5, 0, line, 0.36);
+        add('flick', b2 + 0.5, 0, useAlt ? alt : line, 0.64);
+        if (density !== 'soft') { add('drag', b2 + 0.75, 0, line, 0.5); add('drag', b2 + 1.0, 0, useAlt ? alt : line, 0.4); add('drag', b2 + 1.25, 0, line, 0.6); }
+        if (density === 'hard' && useAlt2) add('hold', b2 + 0.75, 1.0, alt2, 0.5);
+        return true;
+      }
+      // ---- 按段落选择短语（官方曲目常见：前奏稀、主歌稳、副歌密、间奏呼吸、高潮爆发） ----
+      var pools = {
+        EZ: [
+          ['stair', 'dragArc'],
+          ['stair', 'holdMix', 'dragArc', 'trill'],
+          ['stair', 'chord', 'holdMix', 'dragArc'],
+          ['dragArc', 'holdMix'],
+          ['chord', 'stair', 'holdMix']
+        ],
+        HD: [
+          ['stair', 'holdMix'],
+          ['stair', 'chord', 'dragArc', 'holdMix', 'trill'],
+          ['stream', 'chord', 'holdMix', 'flickRun', 'dragArc'],
+          ['dragArc', 'holdMix', 'trill'],
+          ['stream', 'mixed', 'flickRun', 'chord', 'holdMix']
+        ],
+        IN: [
+          ['holdMix', 'dragArc', 'stair'],
+          ['stair', 'trill', 'chord', 'holdMix', 'dragArc', 'stream'],
+          ['stream', 'mixed', 'chord', 'holdMix', 'flickRun', 'doubleHold', 'dragArc'],
+          ['dragArc', 'holdMix', 'trill'],
+          ['stream', 'mixed', 'flickRun', 'doubleHold', 'chord', 'stair']
+        ],
+        AT: [
+          ['holdMix', 'dragArc', 'stair'],
+          ['stair', 'trill', 'chord', 'holdMix', 'dragArc', 'stream'],
+          ['stream', 'mixed', 'chord', 'holdMix', 'flickRun', 'doubleHold', 'dragArc'],
+          ['dragArc', 'holdMix', 'trill', 'doubleHold'],
+          ['stream', 'mixed', 'flickRun', 'doubleHold', 'chord', 'stair']
+        ]
+      };
+      var pool = pools[diffKey][sec];
+      // 前奏/收尾留白一点，避免一上来就糊脸
+      if (sec === 0 && bar === 0) ph = 'holdMix';
+      else if (sec === 4 && bar === bars - 1) ph = lvl >= 1 ? 'phrFinal' : 'chord';
+      else ph = pool[Math.floor(rand() * pool.length) % pool.length];
+      // 密度：保守也偶尔跳过整小节前半部分？不跳过，保持可玩
+      if (density === 'hard' && lvl >= 1 && ph !== 'stream' && ph !== 'mixed') {
+        // 狂暴档在每小节补 1~2 个副线叠键
+        if (useAlt) add('tap', 1.0 + (bar % 2) * 0.5, 0, alt, 0.14 + 0.72 * rand());
+        if (useAlt2) add('tap', 2.5, 0, alt2, 0.18 + 0.64 * rand());
+      }
+      if (ph === 'stair') phrStair(bar % 2 ? -1 : 1);
+      else if (ph === 'trill') phrTrill(bar % 3 === 0);
+      else if (ph === 'chord') phrChord();
+      else if (ph === 'holdMix') phrHoldMix();
+      else if (ph === 'flickRun') phrFlickRun();
+      else if (ph === 'dragArc') phrDragArc();
+      else if (ph === 'stream') phrStream();
+      else if (ph === 'doubleHold') phrDoubleHold();
+      else if (ph === 'mixed') phrMixed();
+      else {
+        // 尾杀：双押 + flick 收束
+        add('tap', 0, 0, line, 0.3); add('tap', 0, 0, useAlt ? alt : line, 0.7);
+        add('flick', 0.5, 0, line, 0.4); add('flick', 0.5, 0, useAlt ? alt : line, 0.6);
+        add('hold', 1.0, 2.6, line, 0.5);
+        if (useAlt) add('drag', 1.25, 0, alt, 0.25), add('drag', 1.75, 0, alt, 0.75), add('drag', 2.25, 0, alt, 0.35), add('drag', 2.75, 0, alt, 0.65);
       }
     }
     notes.sort(function (a, b) { return a.t - b.t || a.line - b.line || a.u - b.u; });
@@ -884,7 +1051,7 @@
     var lvMin = diffKey === 'AT' ? 13 : diffKey === 'IN' ? 7 : diffKey === 'HD' ? 3.5 : 1;
     var lvMax = diffKey === 'AT' ? 16.5 : diffKey === 'IN' ? 15 : diffKey === 'HD' ? 12 : 7;
     lv = Math.round(clamp(lv + lvAdj, lvMin, lvMax) * 10) / 10;
-    return { diff: diffKey, notes: notes, lines: buildLines(diffKey, endT), endT: endT, count: notes.length, level: lv, source: 'ai', ai: true, trial: !!rd.trial, density: density };
+    return { diff: diffKey, notes: notes, lines: buildLines(diffKey, endT, salt, bpm), endT: endT, count: notes.length, level: lv, source: 'ai', ai: true, trial: !!rd.trial, density: density };
   }
 
   /* ================= .pec 官方谱面本地导入 ================= */
@@ -906,7 +1073,7 @@
     linesRaw.slice(0, 4).forEach(function (ln, li) {
       var lb = toNum(ln.bpm, bpm) || bpm, lbBeat = 60 / lb;
       var pose = li === 0 ? { x: .5, y: .79, ang: 0, span: .84 } : li === 1 ? { x: .5, y: .36, ang: -.16, span: .68 } : li === 2 ? { x: .5, y: .57, ang: -.48, span: .66 } : { x: .63, y: .56, ang: -1.24, span: .58 };
-      lines.push({ keys: [[0, pose.x, pose.y, pose.ang, pose.span], [1e6, pose.x, pose.y, pose.ang, pose.span]] });
+      lines.push({ keys: [[0, pose.x, pose.y, pose.ang, pose.span, 1], [1e6, pose.x, pose.y, pose.ang, pose.span, 1]] });
       (ln.Notes || []).forEach(function (nt) {
         var ty = Number(nt.type);
         var type = ty === 2 ? 'drag' : ty === 3 ? 'hold' : ty === 4 ? 'flick' : 'tap';
@@ -1275,7 +1442,9 @@
   }
   function resizeCanvas() {
     if (!canvas) return;
-    var W = window.innerWidth || 960, H = window.innerHeight || 540;
+    var stg = document.getElementById('gameStage') || (canvas && canvas.parentElement);
+    var W = (stg && stg.clientWidth) || window.innerWidth || 960;
+    var H = (stg && stg.clientHeight) || window.innerHeight || 540;
     G.W = W; G.H = H;
     G.lite = !!(settings.lite || G.autoLite);
     G.dpr = G.lite ? 1 : Math.min(2, window.devicePixelRatio || 1);
@@ -1307,7 +1476,7 @@
   }
   function poseAt(line, t) {
     var v = interpKeys(line.keys, t);
-    return { x: v[0], y: v[1], ang: v[2], span: v[3] };
+    return { x: v[0], y: v[1], ang: v[2], span: v[3], a: v[4] == null ? 1 : v[4] };
   }
   function lineColor() {
     var c = G.counts;
@@ -1315,10 +1484,27 @@
     if (c.perfect + c.good > 0 && c.bad === 0 && c.miss === 0) return '#6db8ff';
     return '#ffffff';
   }
+  // 平滑播放时钟：audio.currentTime 在安卓 WebView / 移动浏览器上粒度很粗（会一顿一顿跳），
+  // 用 performance.now() 在两帧之间推进并用 currentTime 缓慢纠偏，音符滚动与判定都走这条时钟。
+  var CLK = { lastAt: -1, lastPerf: 0, smooth: 0 };
+  function resetClock(at) { CLK.lastAt = (at == null ? -1 : at); CLK.lastPerf = performance.now(); CLK.smooth = at == null ? 0 : at; }
+  function readSmoothAudioTime() {
+    var raw = 0;
+    try { raw = audio.currentTime || 0; } catch (e) {}
+    var now = performance.now();
+    if (CLK.lastAt < 0 || Math.abs(raw - CLK.lastAt) > 0.22 || raw < CLK.smooth - 0.08) {
+      CLK.lastAt = raw; CLK.lastPerf = now; CLK.smooth = raw; return raw;
+    }
+    CLK.smooth += (now - CLK.lastPerf) / 1000; CLK.lastPerf = now;
+    var drift = raw - CLK.smooth;
+    if (Math.abs(drift) > 0.10) CLK.smooth = raw;
+    else CLK.smooth += drift * 0.06;
+    CLK.lastAt = raw;
+    return Math.max(0, CLK.smooth);
+  }
   function currentT() {
     if (!G.playing || G.paused || G.ended) return G.lastT || 0;
-    var at = 0;
-    try { at = audio.currentTime || 0; } catch (e) {}
+    var at = readSmoothAudioTime();
     return Math.max(0, at - (settings.offset || 0) / 1000);
   }
   function liveAcc() {
@@ -1348,7 +1534,7 @@
     G.notes = cloneNotes(chart.notes); G.lines = chart.lines; G.total = G.notes.length;
     G.counts = { perfect: 0, good: 0, bad: 0, miss: 0 }; G.combo = 0; G.maxCombo = 0; G.early = 0; G.late = 0;
     G.fx = []; G.holds = {}; G.pointers = {}; G.lastT = 0; G.pauseArmedAt = 0; G.trial = !!rd.trial; G.result = null;
-    G.judgeFx = null; G.hudCombo = -1; G.fpsAcc = 0; G.fpsN = 0; G.fpsLast = 0;
+    G.judgeFx = null; G.hudCombo = -1; G.fpsAcc = 0; G.fpsN = 0; G.fpsLast = 0; resetClock(0);
     if (preview.active) stopPreview();
     G.duration = Math.min(chart.endT, rd.dur || chart.endT); G.startT = 0;
     G.bgImg = rd.coverImg || null; buildGameBg();
@@ -1382,6 +1568,7 @@
     G.waitingRotate = false;
     unlockHit();
     try { audio.currentTime = 0; } catch (e) {}
+    resetClock(0);
     G.playing = true; G.lastT = 0; G.startedAt = performance.now(); G.fpsAcc = 0; G.fpsN = 0; G.fpsLast = 0;
     try {
       var p = audio.play();
@@ -1401,6 +1588,7 @@
     unlockHit();
     G.playing = true; G.waitingRotate = false;
     var tip = $('#hudTip'); if (tip) tip.style.opacity = '0';
+    resetClock(audio.currentTime || 0);
     var p = null;
     try {
       if (audio.paused) p = audio.play();
@@ -1427,7 +1615,7 @@
       }
     }
     G.fpsLast = pnow;
-    var at = 0; try { at = audio.currentTime || 0; } catch (e) {}
+    var at = readSmoothAudioTime();
     var t = Math.max(0, at - (settings.offset || 0) / 1000);
     if (at === 0 && audio.paused && !audio.ended) {
       G.autoPlayTried++;
@@ -1581,15 +1769,17 @@
     var s = clamp(W / 900, .72, 1.25);
     for (var li = 0; li < G.lines.length; li++) {
       var lp = poseAt(G.lines[li], t);
+      var la = lp.a == null ? 1 : lp.a;
+      if (la <= 0.012) continue;
       var len = lp.span * W, dx = Math.cos(lp.ang), dy = Math.sin(lp.ang);
       var x1 = lp.x * W - dx * len / 2, y1 = lp.y * H - dy * len / 2;
       var x2 = lp.x * W + dx * len / 2, y2 = lp.y * H + dy * len / 2;
       c.save();
-      c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 14 * sBlur; c.globalAlpha = li === 0 ? 1 : (G.lines[li].base || .8);
+      c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 14 * sBlur; c.globalAlpha = (li === 0 ? 1 : (G.lines[li].base || .8)) * la;
       c.lineWidth = Math.max(2, W * .0036); c.lineCap = 'butt';
       c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
       // 中心小方块
-      c.translate(lp.x * W, lp.y * H); c.rotate(lp.ang); c.fillStyle = col; c.globalAlpha = .9;
+      c.translate(lp.x * W, lp.y * H); c.rotate(lp.ang); c.fillStyle = col; c.globalAlpha = .9 * la;
       c.fillRect(-5 * s, -9 * s, 10 * s, 18 * s);
       c.restore();
     }
@@ -1599,6 +1789,7 @@
       n = G.notes[i]; if (n.done || n.type !== 'hold') continue;
       if (n.t - t > APPROACH + 1.2 || n.t + n.dur < t - 0.2) continue;
       var lp0 = poseAt(G.lines[n.line] || G.lines[0], t);
+      if (lp0.a != null && lp0.a <= 0.03) continue;
       var ln0 = lp0.span * W, dx0 = Math.cos(lp0.ang), dy0 = Math.sin(lp0.ang), nx0 = Math.sin(lp0.ang), ny0 = -Math.cos(lp0.ang);
       var cx0 = lp0.x * W + dx0 * (n.u - .5) * ln0, cy0 = lp0.y * H + dy0 * (n.u - .5) * ln0;
       var hd = (n.t - t) / APPROACH * (H * .92);
@@ -1618,6 +1809,8 @@
       n = G.notes[i];
       if (n.done) continue;
       if (n.t - t > APPROACH + .5 || n.t - t < -0.3) continue;
+      var nl0 = G.lines[n.line] || G.lines[0]; var nla = poseAt(nl0, t).a;
+      if (nla != null && nla <= 0.03) continue;
       p = hitPose(n, t);
       if (p.x < -140 || p.x > W + 140 || p.y < -160 || p.y > H + 130) continue;
       c.save();
@@ -1746,6 +1939,7 @@
       G.resumeHolds.forEach(function (n) { if (n && !n.done && n.holding) { var pid = 'resume:' + Math.random(); G.holds[pid] = n; } });
       G.resumeHolds = [];
     }
+    resetClock(audio.currentTime || 0);
     try { var p = audio.play(); if (p && p.catch) p.catch(function () { onAudioBlocked(); }); } catch (e) {}
     if (G.waitingRotate) return;
     G.playing = true;
@@ -1892,6 +2086,19 @@
     return { x: (e.clientX || 0) - rect.left, y: (e.clientY || 0) - rect.top };
   }
   function clearPointer(pid) { if (G.pointers[pid]) delete G.pointers[pid]; }
+  function tryFlickSwipe(p) {
+    if (!p || !G.playing || G.paused) return false;
+    var t = currentT(), best = null, bd = 1e9;
+    for (var i = 0; i < G.notes.length; i++) {
+      var n = G.notes[i]; if (n.done || n.judged || n.type !== 'flick') continue;
+      var d = Math.abs(t - n.t); if (d <= 0.141 && d < bd) { bd = d; best = n; }
+    }
+    if (!best) return false;
+    p.moved = true;
+    playHit('flick'); judgeByPress(best, 'perfect', t, t - best.t);
+    spawnFX(best, t, 'flick', 'perfect', false); updateHUD(t);
+    return true;
+  }
   function bindGameInput() {
     var stage = $('#gameStage');
     stage.addEventListener('pointerdown', function (e) {
@@ -1909,25 +2116,20 @@
     }, { passive: false });
     stage.addEventListener('pointermove', function (e) {
       if (e.pointerId == null) return; var pid = 'p' + e.pointerId, p = G.pointers[pid];
-      if (!p || typeof p !== 'object') return;
+      if (!p || typeof p !== 'object' || typeof p.x !== 'number') return;
       var dx = (e.clientX || 0) - p.x, dy = (e.clientY || 0) - p.y;
-      if (!p.moved && dx * dx + dy * dy > 900 && performance.now() - p.t < 650) {
-        p.moved = true;
-        // 快速划动：只尝试命中 Flick
-        if (G.playing && !G.paused) {
-          var t = currentT(), best = null, bd = 1e9;
-          for (var i = 0; i < G.notes.length; i++) {
-            var n = G.notes[i]; if (n.done || n.judged || n.type !== 'flick') continue;
-            var d = Math.abs(t - n.t); if (d <= 0.141 && d < bd) { bd = d; best = n; }
-          }
-          if (best) {
-            playHit('flick'); judgeByPress(best, 'perfect', t, t - best.t); spawnFX(best, t, 'flick', 'perfect', false); updateHUD(t);
-          }
-        }
+      if (!p.moved && dx * dx + dy * dy > 625 && performance.now() - p.t < 650) {
+        // 快速划动：只尝试命中 Flick；即使没命中 Flick 也标记 moved，避免同一手势反复检测
+        if (!tryFlickSwipe(p)) p.moved = true;
       }
     }, { passive: true });
     function up(e) {
       var pid = e.pointerId != null ? ('p' + e.pointerId) : 'mouse';
+      var pp = G.pointers[pid];
+      if (pp && typeof pp === 'object' && typeof pp.x === 'number' && !pp.moved) {
+        var ux = (e.clientX || 0) - pp.x, uy = (e.clientY || 0) - pp.y;
+        if (ux * ux + uy * uy > 625) tryFlickSwipe(pp);
+      }
       releaseHold(pid, false);
       clearPointer(pid);
     }
