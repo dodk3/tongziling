@@ -1377,6 +1377,22 @@
     });
   }
 
+  /* ---------------- 社交：关注 / 粉丝 / 通知 / 歌手 / ClassIsland ---------------- */
+  function jpost(path, body) {
+    return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  }
+  function socialFollow(to) { return jpost('/api/v4/social/follow', { to: Number(to) }); }
+  function socialUnfollow(to) { return jpost('/api/v4/social/unfollow', { to: Number(to) }); }
+  function socialUser(uid) { return api('/api/v4/social/user?uid=' + encodeURIComponent(uid)); }
+  function socialFollowers(uid) { return api('/api/v4/social/followers' + (uid ? '?uid=' + encodeURIComponent(uid) : '')); }
+  function socialFollowing(uid) { return api('/api/v4/social/following' + (uid ? '?uid=' + encodeURIComponent(uid) : '')); }
+  function artistApply(name) { return jpost('/api/v4/artist/apply', { name: name || '' }); }
+  function artistsList() { return api('/api/v4/artists'); }
+  function notifications() { return api('/api/v4/notifications'); }
+  function readNotifications(body) { return jpost('/api/v4/notifications/read', body || { all: 1 }); }
+  function classislandNow() { return api('/api/v4/classisland/now'); }
+  function classislandReport(d) { return jpost('/api/v4/classisland/report', d || {}); }
+
   /* ---------------- 导出 ---------------- */
   w.App = {
     LS: LS, S: S, cfg: cfg, CFG: CFG, relay: relay, online: online, autoRelay: autoRelay,
@@ -1396,6 +1412,10 @@
     backendVer: backendVer, probeRelay: probeRelay, getBVer: function () { return BV; }, ncmQR: ncmQR, ncmQRCheck: ncmQRCheck, saveNcmCookie: saveNcmCookie, saveQQCookie: saveQQCookie, qqProfile: qqProfile, qqAccount: qqAccount, qqLogout: qqLogout, ncmLogout: ncmLogout, ncmProfile: ncmProfile,
     qqQR: qqQR, qqQRCheck: qqQRCheck,
     commList: commList, petGet: petGet, petAct: petAct, friendsList: friendsList, friendAdd: friendAdd,
-    chatsList: chatsList, messagesOf: messagesOf, sendMessage: sendMessage, commPost: commPost, commDel: commDel, commLike: commLike
+    chatsList: chatsList, messagesOf: messagesOf, sendMessage: sendMessage, commPost: commPost, commDel: commDel, commLike: commLike,
+    socialFollow: socialFollow, socialUnfollow: socialUnfollow, socialUser: socialUser, socialFollowers: socialFollowers,
+    socialFollowing: socialFollowing, artistApply: artistApply, artistsList: artistsList,
+    notifications: notifications, readNotifications: readNotifications,
+    classislandNow: classislandNow, classislandReport: classislandReport
   };
 })(window);
