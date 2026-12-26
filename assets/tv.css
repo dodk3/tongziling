@@ -194,3 +194,4 @@ html[data-tv="1"] #app:has(#player.on) .mini{opacity:0!important;pointer-events:
 html[data-tv="1"] #app:has(#player.on) .tabbar{opacity:0!important;pointer-events:none!important}
 html[data-tv="1"] #app #player .p-foot{padding-bottom:0!important}
 html[data-tv="1"] #app #player .p-dock{padding-bottom:0!important}
+html[data-tv="1"] .fc12-qpop{opacity:1!important;transform:none!important;transition:none!important}
