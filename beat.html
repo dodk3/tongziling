@@ -3,121 +3,225 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#0b0c10">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Fluid Beat · 音游实验室</title>
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<style>html,body{margin:0;padding:0;background:#fff}</style>
-<link rel="stylesheet" href="assets/beat.css?v=161">
+<style>html,body{margin:0;padding:0;background:#0b0c10;overscroll-behavior:none}</style>
+<link rel="stylesheet" href="assets/beat.css?v=162">
 </head>
 <body>
 <audio id="audio" preload="auto"></audio>
 
 <div id="beatApp" class="bt-app">
+  <div class="bt-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
   <header class="bt-hd">
     <a class="bt-back" href="index.html" aria-label="返回 Fluid Cloud">‹</a>
-    <a class="bt-brand" href="index.html"><b>Fluid Beat</b><small>音游实验室</small></a>
-    <div class="bt-srcstat" id="srcStat"></div>
+    <div class="bt-brand"><b>FLUID BEAT</b><small>音游实验室 · 非官方同人</small></div>
+    <div class="bt-hdright">
+      <span class="bt-ver">v13 · OFFICIAL ENGINE</span>
+      <button type="button" id="btnSettings" class="bt-ico" aria-label="音效与偏移设置">⚙</button>
+      <div class="bt-profile"><span class="bt-avatar">F</span><span><b id="profName">访客</b><small id="profRks">RKS --</small></span></div>
+    </div>
   </header>
 
   <main class="bt-main">
-    <!-- 大厅 / 双源搜索 -->
-    <section id="vSearch" class="bt-view on">
-      <div class="bt-hero">
-        <div class="bt-kicker"><i></i> PHIGROS-STYLE RHYTHM LAB</div>
-        <h1>把整个曲库，<br>变成<span>能打的谱面。</span></h1>
-        <p>直接搜索网易云音乐与 QQ 音乐双源歌曲。AI 按节奏自动打谱，白色判定线、四色音符、垂直下落与组合键型。</p>
-        <div class="bt-herobot">
-          <button class="bt-btn bt-btn-ink" id="heroGo">开始搜歌</button>
-          <a class="bt-btn" href="#howto">键型说明</a>
+    <!-- 01 章节主界面 -->
+    <section id="vLobby" class="bt-view on">
+      <div class="bt-lobby">
+        <div class="bt-lobby-left">
+          <div class="bt-kicker"><i></i> CHAPTER 01 · ONLINE</div>
+          <h1>FLUID<br>BEAT</h1>
+          <p>网易云 / QQ 双源搜歌 · AI 四难度现场打谱 · 官方判定与计分 · Phigros 同源打击音效。非官方同人，不内置官方音频、曲绘与付费谱面。</p>
+          <div class="bt-lobbybtns">
+            <button type="button" id="lobbyPlay" class="bt-cta"><i>▷</i><span><b>PLAY</b><small>进入章节 · 选择歌曲</small></span></button>
+            <button type="button" id="lobbySearch" class="bt-ghost">搜索歌曲</button>
+          </div>
+          <div class="bt-lobbystats">
+            <div><small>谱面来源</small><b>.pec 优先 / AI 补缺</b></div>
+            <div><small>打击音效</small><b>Phira 同源</b></div>
+            <div><small>游玩</small><b>横屏 16:9</b></div>
+          </div>
+        </div>
+        <div class="bt-lobby-art" aria-hidden="true">
+          <div class="ba ba1"></div><div class="ba ba2"></div><div class="ba ba3"></div><div class="ba ba4"></div>
+          <span>PHIGROS-LIKE<br>RHYTHM ENGINE</span>
         </div>
       </div>
 
-      <form class="bt-search" id="btSearchForm" autocomplete="off">
-        <span class="bt-search-ico" aria-hidden="true">⌕</span>
-        <input id="btInput" type="search" placeholder="搜歌名、歌手，例如：嘘月 ヨルシカ" enterkeyhint="search">
-        <button type="submit" class="bt-search-btn" id="btSearchBtn">搜双源</button>
-      </form>
-
-      <div class="bt-filters" id="btFilters" role="tablist">
-        <button type="button" class="on" data-src="all">双源 <em>网易云 + QQ</em></button>
-        <button type="button" data-src="netease">网易云</button>
-        <button type="button" data-src="qq">QQ 音乐</button>
+      <div class="bt-lobby-ch">
+        <div class="bt-ch-head">
+          <div><div class="bt-kicker">CHAPTERS</div><h2>章节</h2></div>
+          <span class="bt-fine">官方 .pec 本地导入优先；AI 四难度谱面全程标注「AI 生成 · 非官方」。</span>
+        </div>
+        <div class="bt-chs">
+          <button type="button" class="bt-ch on" data-open="search"><i>01</i><b>双源曲库</b><small>网易云 + QQ · 搜索即打</small></button>
+          <button type="button" class="bt-ch" data-open="recent"><i>02</i><b>最近游玩</b><small id="lobbyRecentMeta">还没有记录</small></button>
+          <button type="button" class="bt-ch" data-open="pec"><i>03</i><b>导入 .pec 谱面</b><small>官方格式 · 本地解析</small></button>
+          <button type="button" class="bt-ch" data-open="practice"><i>04</i><b>音效与校准</b><small>打击音效音量 / 谱面延时</small></button>
+        </div>
       </div>
+    </section>
 
-      <div class="bt-quick" id="btQuick">
+    <!-- 02 选歌 -->
+    <section id="vSelect" class="bt-view">
+      <div class="bt-sel">
+        <div class="bt-seltop">
+          <a href="index.html" class="bt-back" aria-label="返回首页">‹</a>
+          <button type="button" class="bt-back bt-backbtn" id="selBack" aria-label="返回章节">‹</button>
+          <div class="bt-breadcrumb"><div class="bt-kicker">CHAPTER 01</div><b>双源曲库</b></div>
+          <div class="bt-tabs" id="srcTabs" role="tablist">
+            <button type="button" class="on" data-src="all">双源</button>
+            <button type="button" data-src="netease">网易云</button>
+            <button type="button" data-src="qq">QQ 音乐</button>
+          </div>
+          <button type="button" class="bt-searchbtn" id="openSearch"><span>⌕</span> 搜索歌曲</button>
+          <button type="button" class="bt-ico" id="btnSettings2" aria-label="音效与偏移设置">⚙</button>
+        </div>
+        <div class="bt-selbody">
+          <div class="bt-sellistcol">
+            <div class="bt-listhead"><span>曲目 / 艺人</span><span>评级 · 难度</span></div>
+            <div class="bt-list" id="songList"></div>
+            <div class="bt-listfoot" id="listFoot">搜索网易云或 QQ 音乐，选一首歌现场打谱</div>
+          </div>
+          <div class="bt-selright">
+            <div class="bt-cover-wrap">
+              <img id="selCover" alt="">
+              <div class="bt-cover-fallback" id="selCoverFb"><span>FLUID<br>BEAT</span></div>
+              <div class="bt-cover-badge" id="selBadge">NETEASE / QQ</div>
+              <div class="bt-diffs" id="selDiffs"></div>
+            </div>
+            <div class="bt-songmeta">
+              <div class="bt-kicker" id="selSource">WAITING FOR A SONG</div>
+              <h2 id="selName">—</h2>
+              <small id="selArtist">—</small>
+            </div>
+            <div class="bt-selstart">
+              <button type="button" id="selPlay" class="bt-playbtn" aria-label="开始"><i>▷</i></button>
+              <div><b id="selDiffName">EZ 1.0 →</b><small id="selBest">选择难度后现场打谱</small></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 打谱准备 / AI 报告 -->
+    <section id="vReady" class="bt-view">
+      <div class="bt-ready" id="readyBody"></div>
+    </section>
+  </main>
+
+  <!-- 04 双源搜索深色弹层 -->
+  <div id="vSearchLayer" class="bt-layer" aria-hidden="true">
+    <div class="bt-layer-card">
+      <div class="bt-layerhead">
+        <div><div class="bt-kicker">SEARCH · 网易云 + QQ</div><h2>搜索歌曲</h2></div>
+        <button type="button" id="closeSearch" class="bt-x" aria-label="关闭搜索">✕</button>
+      </div>
+      <form id="searchForm" class="bt-searchbar" autocomplete="off">
+        <span>⌕</span>
+        <input id="searchInput" type="search" placeholder="搜歌名 / 歌手，例如：嘘月 ヨルシカ" enterkeyhint="search">
+        <button type="submit" id="searchSubmit">搜索双源</button>
+      </form>
+      <div class="bt-chips" id="searchChips">
         <span>试试</span>
         <button type="button" data-q="嘘月 ヨルシカ">嘘月 · ヨルシカ</button>
         <button type="button" data-q="花に亡霊 ヨルシカ">花に亡霊</button>
-        <button type="button" data-q="Dancin Aaron Smith">Dancin</button>
         <button type="button" data-q="晴天 周杰伦">晴天</button>
         <button type="button" data-q="光年之外 邓紫棋">光年之外</button>
+        <button type="button" data-q="Dancin Aaron Smith">Dancin</button>
       </div>
-
-      <div class="bt-sechead">
-        <h2 id="resTitle">双源曲库</h2>
-        <span id="resMeta">搜索一首歌，AI 现场生成 Phigros 式谱面</span>
-      </div>
-      <div class="bt-results" id="btResults"></div>
-
-      <section class="bt-howto" id="howto">
-        <div class="bt-sechead"><h2>键型说明</h2><span>和 Phigros 一样的判定语言</span></div>
-        <div class="bt-howgrid">
-          <div class="bt-how"><span class="bt-ky bt-ky-tap"></span><b>Tap · 蓝键</b><small>音符落到判定线时点击，支持双押 / 多押。</small></div>
-          <div class="bt-how"><span class="bt-ky bt-ky-drag"></span><b>Drag · 黄键</b><small>菱形音符滑到线附近自动判定，适合链式排布。</small></div>
-          <div class="bt-how"><span class="bt-ky bt-ky-hold"></span><b>Hold · 长条</b><small>按住不松手，直到蓝色光束结束；可叠 Drag 链。</small></div>
-          <div class="bt-how"><span class="bt-ky bt-ky-flick"></span><b>Flick · 红键</b><small>红白音符到线时划一下或点击，可连打。</small></div>
-        </div>
-      </section>
-    </section>
-
-    <!-- 打谱准备页 -->
-    <section id="vReady" class="bt-view">
-      <button class="bt-linkback" id="readyBack" type="button">‹ 返回搜歌</button>
-      <div id="readyBody"></div>
-    </section>
-  </main>
+      <div class="bt-searchmeta" id="searchMeta">搜索网易云音乐与 QQ 音乐 · 未登录试听标 TRIAL，不计定数、不记成绩</div>
+      <div class="bt-res" id="searchResults"></div>
+    </div>
+  </div>
 </div>
 
-<!-- 游玩舞台 -->
+<!-- 游玩舞台：16:9 横屏 -->
 <div id="gameOv" class="bt-game" aria-hidden="true">
-  <canvas id="beatCanvas"></canvas>
-  <div class="bt-hud">
-    <div class="bt-prog"><i id="hudProg"></i></div>
-    <div class="bt-hud-top">
-      <button class="bt-pause" id="btnPause" aria-label="暂停"><i></i><i></i></button>
-      <div class="bt-combo"><b id="hudCombo">0</b><small>COMBO</small></div>
-      <div class="bt-score" id="hudScore">0000000</div>
-    </div>
-    <div class="bt-hud-bot">
-      <div class="bt-hudsong"><b id="hudSong">—</b><small id="hudDiff">—</small></div>
-      <div class="bt-acc"><small>ACC</small><b id="hudAcc">100.00%</b></div>
-    </div>
-    <div class="bt-tip" id="hudTip">音符落到白线时点击 · Hold 长按不松手 · 空格 / 点击屏幕均可击打</div>
-  </div>
+  <div id="gameStage" class="bt-stage">
+    <canvas id="beatCanvas"></canvas>
 
-  <div class="bt-sheet-wrap" id="pauseWrap">
-    <div class="bt-sheet bt-pause-sheet">
-      <div class="bt-kicker"><i></i> PAUSED</div>
-      <h3>暂停中</h3>
-      <p id="pauseSub">休息一下，节奏等你回来。</p>
-      <div class="bt-sheetbtns">
-        <button class="bt-btn bt-btn-ink" id="btnResume" type="button">继续游玩</button>
-        <button class="bt-btn" id="btnRestart" type="button">重新开始</button>
-        <button class="bt-btn" id="btnQuit" type="button">退出谱面</button>
+    <div class="bt-hud">
+      <div class="bt-prog"><i id="hudProg"></i></div>
+      <div class="bt-hud-top">
+        <button class="bt-pause" id="btnPause" aria-label="暂停（连续点击两次）"><i></i><i></i></button>
+        <div class="bt-hudsong"><b id="hudSong">—</b><small id="hudDiff">—</small></div>
+        <div class="bt-hudscore"><b id="hudScore">0000000</b><small id="hudAcc">100.00%</small></div>
+      </div>
+      <div class="bt-hud-combo" id="hudComboWrap"><b id="hudCombo">0</b><small>COMBO</small></div>
+      <div class="bt-hud-tip" id="hudTip">音符落到白线时点击 · Hold 按住不松 · Flick 划键 · 空格 / 点击屏幕均可击打</div>
+      <div class="bt-pausehint" id="pauseHint">再点一次暂停键暂停</div>
+    </div>
+
+    <!-- 横屏引导 -->
+    <div class="bt-rotate" id="rotateGate">
+      <div class="bt-phone"><i></i></div>
+      <div class="bt-kicker">LANDSCAPE FIRST</div>
+      <h3>请先把手机横过来</h3>
+      <p>按 Phigros 同款 16:9 横屏布局游玩；横屏后会自动开始。</p>
+      <button type="button" id="rotateSkip" class="bt-btn-ink">已经横屏 · 继续</button>
+    </div>
+
+    <!-- 暂停 -->
+    <div class="bt-pauseov" id="pauseWrap">
+      <div class="bt-pausecard">
+        <div class="bt-pause-slash"></div>
+        <div class="bt-kicker">GAME PAUSED</div>
+        <h3>游戏已暂停</h3>
+        <p id="pauseSub">休息一下，节奏等你回来。</p>
+        <div class="bt-pauseacts">
+          <button type="button" id="btnResume" class="bt-round" aria-label="继续">▷<small>继续</small></button>
+          <button type="button" id="btnRestart" class="bt-round" aria-label="重新开始">↻<small>重开</small></button>
+          <button type="button" id="btnSettings3" class="bt-round" aria-label="音效设置">⚙<small>音效</small></button>
+          <button type="button" id="btnQuit" class="bt-round" aria-label="退出谱面">✕<small>退出</small></button>
+        </div>
+        <div class="bt-pausefine">连续点击两次暂停键才会暂停 · 切到后台会自动暂停</div>
       </div>
     </div>
-  </div>
 
-  <div class="bt-sheet-wrap" id="resultWrap">
-    <div class="bt-sheet bt-result-sheet" id="resultCard"></div>
+    <!-- 结算 -->
+    <div class="bt-result" id="resultWrap">
+      <div id="resultCard"></div>
+    </div>
+  </div>
+  <button type="button" id="btnFullscreen" class="bt-fs" aria-label="全屏">⛶</button>
+</div>
+
+<!-- 音效与校准 -->
+<div class="bt-modal" id="settingsModal">
+  <div class="bt-modal-card">
+    <div class="bt-layerhead">
+      <div><div class="bt-kicker">SOUND &amp; OFFSET</div><h2>音效与校准</h2></div>
+      <button type="button" id="closeSettings" class="bt-x" aria-label="关闭">✕</button>
+    </div>
+    <div class="bt-setrow">
+      <div><b>打击音效</b><small>Phigros 同源 Tap / Drag / Flick 采样，WebAudio 低延迟播放</small></div>
+      <button type="button" id="setHitToggle" class="bt-switch on" role="switch" aria-checked="true"><i></i></button>
+    </div>
+    <div class="bt-setrow bt-setcol">
+      <div><b>打击音效音量</b><small><span id="setVolVal">85</span>%</small></div>
+      <input type="range" id="setVol" min="0" max="100" value="85">
+    </div>
+    <div class="bt-setrow bt-setcol">
+      <div><b>谱面延时</b><small><span id="setOffsetVal">0</span> ms · 正数让谱面更晚出现</small></div>
+      <input type="range" id="setOffset" min="-100" max="100" step="5" value="0">
+    </div>
+    <div class="bt-settest">
+      <button type="button" class="bt-btn-line" data-testsnd="tap">试听 Tap</button>
+      <button type="button" class="bt-btn-line" data-testsnd="drag">试听 Drag</button>
+      <button type="button" class="bt-btn-line" data-testsnd="flick">试听 Flick</button>
+      <button type="button" class="bt-btn-line" id="setReset">恢复默认</button>
+    </div>
+    <div class="bt-setcred">打击音效采样来自开源项目 TeamFlos/Phira 默认资源（click.ogg / drag.ogg / flick.ogg），仅作同人学习与本地试玩；Fluid Beat 为非官方项目。</div>
   </div>
 </div>
 
 <div class="bt-toast" id="btToast"></div>
 
-<script src="assets/app-core.js?v=161"></script>
-<script src="assets/beat.js?v=161"></script>
+<script src="assets/app-core.js?v=162"></script>
+<script src="assets/beat.js?v=162"></script>
 </body>
 </html>

@@ -32,13 +32,28 @@
   var state = {
     open: false, view: 'setup', pickerOpen: false,
     song: null, ratio: '9:16', tpl: 'fluid', dur: 30, palette: 0, bpm: 120,
-    lines: [], lyricEdited: false,
+    lines: [], timedLines: [], lyricEdited: false, lyricLoading: false, lyricFor: '', _alignBase: 0,
     paused: false, previewStart: 0, previewT: 0,
     coverImg: null, coverKey: '', coverPromise: null,
     exporting: false, cancelExport: false, expStart: 0, withAudio: false,
     result: null, caption: '', posterNote: ''
   };
   var rec = null, expStream = null, expCanvas = null, rafOn = false;
+  var expAudioCtx = null, expAudioSrc = null, expAudioBase = 0, expPausedMain = false;
+  function stopExportAudio() {
+    if (expAudioSrc) { try { expAudioSrc.stop(); } catch (e) {} expAudioSrc = null; }
+    if (expAudioCtx) { try { expAudioCtx.close(); } catch (e) {} expAudioCtx = null; }
+    if (expPausedMain) {
+      expPausedMain = false;
+      try {
+        if (App.audio && sameAsCurrent(state.song)) {
+          var el = (performance.now() - (state.expStart || performance.now())) / 1000;
+          App.audio.currentTime = Math.max(0, (expAudioBase || 0) + Math.max(0, Math.min(state._expDur || 0, el)));
+          var p = App.audio.play(); if (p && p.catch) p.catch(function () {});
+        }
+      } catch (e) {}
+    }
+  }
   var toastTimer = 0, lowCv = null;
   var coverCache = {};
 
@@ -74,22 +89,117 @@
     if (!out.length) out.push(DEMO);
     return out.slice(0, 12);
   }
-  function defaultLines(song) {
-    var arr = [];
-    try { if (App.current() && String(App.current().id) === String(song.id)) arr = App.lyric() || []; } catch (e) {}
-    var lines = arr.map(function (x) { return String(x.s || '').trim(); }).filter(function (s) {
-      return s && s !== '...' && !/^(作词|作曲|编曲|制作人|混音|母带|录音|监制|OP|SP)\s*[:：]/.test(s);
+  function cleanLyricText(s) {
+    s = String(s || '').trim();
+    if (!s || s === '...' || s === '…') return '';
+    if (/^(作词|作曲|编曲|制作人|制作|编配|词|曲|混音|母带|录音|监制|吉他|贝斯|鼓|键盘|合声|和声|艺人统筹|项目统筹|发行|出品|企划|营销|统筹|OP|SP|ISRC|Lyricist|Composer|Arranger|Producer|Mixing|Mastering)\s*[:：]/i.test(s)) return '';
+    if (/^(纯音乐|此歌曲为没有填词的纯音乐)/.test(s)) return '';
+    // 歌词文件头部的「歌名 - 歌手 (专辑)」标题行不算歌词
+    if (state.song && state.song.name) {
+      var nm = String(state.song.name).replace(/\s*\(.*?\)\s*/g, '').trim();
+      if (nm && s.indexOf(nm) === 0 && /\s[-—–]\s/.test(s) && s.length < nm.length + 32) return '';
+    }
+    return s;
+  }
+  function cleanLines(arr) {
+    return (arr || []).map(function (x) { return cleanLyricText(typeof x === 'string' ? x : x.s); }).filter(Boolean);
+  }
+  function normTimed(arr) {
+    var out = [];
+    (arr || []).forEach(function (x) {
+      if (!x) return;
+      var text = cleanLyricText(x.s);
+      var t = Number(x.t);
+      if (!text || !isFinite(t) || t < 0) return;
+      out.push({ t: t, s: text });
     });
-    if (!lines.length && song.demoLines) lines = song.demoLines.slice();
-    if (!lines.length) lines = ['把这一刻，做成短片。', '风会记得今天的旋律。', '等下一次潮汐。'];
-    return lines.slice(0, 10);
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+  function songKey(s) { s = s || {}; return String(s.src || '') + ':' + String(s.id || s.name || ''); }
+  function sameAsCurrent(s) {
+    try { var c = App.current(); return !!(s && c && String(c.id) === String(s.id) && String(c.src || '') === String(s.src || '')); } catch (e) { return false; }
+  }
+  function defaultLines(song) {
+    if (song && song.demoLines && song.demoLines.length) return song.demoLines.slice(0, 10);
+    if (song) return [(song.name || '音乐短片') + (song.artist ? ' · ' + song.artist : '')];
+    return ['音乐短片'];
+  }
+  function applyTimed(timed, song, keepEdited) {
+    timed = normTimed(timed);
+    state.timedLines = timed;
+    if (timed.length) {
+      state.lines = timed.map(function (x) { return x.s; }).slice(0, 12);
+      if (!keepEdited) state.lyricEdited = false;
+    } else if (!keepEdited) {
+      state.lines = defaultLines(song || state.song);
+      state.lyricEdited = false;
+    }
+  }
+  function refreshLyricView() {
+    if (!state.open) return;
+    if (state.view === 'setup') { render(); return; }
+    if (state.view === 'edit' && !state.lyricEdited) {
+      var ta = $('#stLyricText');
+      if (ta) ta.value = state.lines.join('\n');
+      var hint = $('#stLyricHint'); if (hint) hint.textContent = lyricHintText();
+      var cv = $('#stCanvas');
+      if (cv) {
+        var d = dims(state.ratio, false);
+        drawAt(cv.getContext('2d'), d[0], d[1], state.previewT || 0, previewMedia(state.previewT || 0));
+      }
+    }
+  }
+  function lyricHintText() {
+    if (state.lyricLoading) return '正在为《' + (state.song.name || '这首歌') + '》匹配原曲歌词与时间轴…';
+    if (state.timedLines && state.timedLines.length) return '已按《' + (state.song.name || '这首歌') + '》原曲时间轴同步 · 切换播放歌曲会自动替换';
+    return '未获取到同步歌词：当前只显示歌曲信息，可手动输入文案；不会用不相关的占位句冒充原曲。';
+  }
+  function loadLyricsFor(song, tok) {
+    song = song || {};
+    state.lyricLoading = true;
+    state.timedLines = [];
+    state.lines = defaultLines(song);
+    state.lyricEdited = false;
+    state.lyricFor = songKey(song);
+    var curLines = (sameAsCurrent(song) && App.lyric && App.lyric()) ? App.lyric() : [];
+    var p;
+    if (curLines && curLines.length) p = Promise.resolve(curLines);
+    else if (song.demoLines && song.demoLines.length) p = Promise.resolve([]);
+    else if (App.fetchLyric) p = App.fetchLyric(song);
+    else p = Promise.resolve([]);
+    return Promise.resolve(p).then(function (arr) {
+      if (!state.song || songKey(state.song) !== state.lyricFor || tok !== state._lyricTok) return;
+      state.lyricLoading = false;
+      if (state.lyricEdited) return; // 用户已经手动改过，不覆盖
+      if (song.demoLines && song.demoLines.length && !(arr && arr.length)) {
+        state.timedLines = [];
+        state.lines = song.demoLines.slice(0, 10);
+      } else {
+        applyTimed(arr || [], song, false);
+      }
+      refreshLyricView();
+    }).catch(function () {
+      if (tok !== state._lyricTok) return;
+      state.lyricLoading = false;
+      if (!state.lyricEdited) { state.timedLines = []; state.lines = defaultLines(song); }
+      refreshLyricView();
+    });
   }
   function chooseSong(s) {
     state.song = s || DEMO;
     state.lyricEdited = false;
-    state.lines = defaultLines(state.song);
     state.pickerOpen = false;
     state.palette = 0;
+    state.previewT = 0; state.previewStart = performance.now();
+    // 短片要配这首歌：用户主动换歌时把播放器切过去，保证导出时画面、歌词与听到的音频一致
+    var switched = false;
+    if (state.open && state.song.src !== 'demo' && !sameAsCurrent(state.song) && App.playList) {
+      try { App.playList([state.song], 0); switched = true; } catch (e) {}
+    }
+    state._alignBase = (!switched && sameAsCurrent(state.song) && App.audio) ? (App.audio.currentTime || 0) : 0;
+    state._lyricTok = (state._lyricTok || 0) + 1;
+    loadLyricsFor(state.song, state._lyricTok);
     loadCover(state.song);
   }
   function ensureSong() {
@@ -163,15 +273,29 @@
     g.addColorStop(0, hexA(color, alpha)); g.addColorStop(1, hexA(color, 0));
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   }
+  var curMediaT = null;
   function phrase(t, dur, lines, bpm) {
+    // 有时间轴歌词且用户没有手改时：严格按原曲时间戳与当前音乐位置出词
+    if (!state.lyricEdited && state.timedLines && state.timedLines.length && curMediaT != null) {
+      var arr = state.timedLines, mt = curMediaT;
+      if (mt + 0.08 < arr[0].t) return { idx: 0, local: 0, pd: 4, line: '', a: 0, b: 1, timed: true };
+      var idx = 0;
+      for (var i = 0; i < arr.length; i++) { if (arr[i].t <= mt + 0.08) idx = i; else break; }
+      var cur = arr[idx], nxt = arr[idx + 1];
+      var local = Math.max(0, mt - cur.t);
+      var pd = nxt ? Math.max(1.2, nxt.t - cur.t) : Math.max(2.6, Math.min(6, Math.max(2.6, dur - cur.t)));
+      var a = Math.min(1, 0.25 + local / 0.24);
+      var b = nxt ? Math.min(1, Math.max(0, (pd - local) / 0.26)) : 1;
+      return { idx: idx, local: local, pd: pd, line: cur.s || '', a: Math.max(0, Math.min(1, a)), b: Math.max(0, Math.min(1, b)), timed: true };
+    }
     var n = Math.max(1, lines.length);
     var beat = 60 / bpm;
     var beats = Math.max(2, Math.round((dur / n) / beat));
-    var pd = beats * beat;
-    if (pd * n > dur + 0.05) pd = dur / n;
-    var idx = Math.min(n - 1, Math.max(0, Math.floor(t / pd)));
-    var local = t - idx * pd;
-    return { idx: idx, local: local, pd: pd, line: lines[idx] || '', a: Math.min(1, local / 0.26), b: Math.min(1, (pd - local) / 0.2) };
+    var pd2 = beats * beat;
+    if (pd2 * n > dur + 0.05) pd2 = dur / n;
+    var idx2 = Math.min(n - 1, Math.max(0, Math.floor(t / pd2)));
+    var local2 = t - idx2 * pd2;
+    return { idx: idx2, local: local2, pd: pd2, line: lines[idx2] || '', a: Math.min(1, local2 / 0.26), b: Math.min(1, (pd2 - local2) / 0.2) };
   }
   function drawWave(ctx, W, H, t, bpm, accent, yBase, maxH, count) {
     var bp = beatPulse(t, bpm), beat = 60 / bpm, g = ctx.createLinearGradient(0, yBase - maxH, 0, yBase);
@@ -484,13 +608,27 @@
     ctx.drawImage(lowCv, 0, 0, lw, lh, 0, 0, W, H);
   }
 
-  function drawAt(ctx, W, H, t) {
+  function currentAudioPos() {
+    try {
+      if (sameAsCurrent(state.song) && App.audio && isFinite(App.audio.currentTime)) return App.audio.currentTime || 0;
+    } catch (e) {}
+    return null;
+  }
+  function previewMedia(t) {
+    var pos = currentAudioPos();
+    if (pos != null && App.audio && !App.audio.paused && !App.audio.ended) return pos;
+    if (pos != null) return (state._alignBase || 0) + t;
+    return t;
+  }
+  function drawAt(ctx, W, H, t, mediaT) {
     t = Math.max(0, Math.min(state.dur, t));
+    curMediaT = (mediaT == null) ? null : Math.max(0, mediaT);
     ctx.save();
     if (state.tpl === 'vinyl') drawVinyl(ctx, W, H, t);
     else if (state.tpl === 'pixel') drawPixel(ctx, W, H, t);
     else drawFluid(ctx, W, H, t);
     ctx.restore();
+    curMediaT = null;
   }
   function dims(ratio, full) {
     if (ratio === '16:9') return full ? [1920, 1080] : [960, 540];
@@ -566,8 +704,9 @@
       return '<button type="button" class="st-tool-chip' + (state.tpl === tp.id ? ' on' : '') + '" data-act="tpl" data-tpl="' + tp.id + '">' + tp.name + '</button>';
     }).join('') + '</div>';
     h += '<div class="st-label">配色 <small>点一下立刻换</small></div><div class="st-swatches">' + swatchHtml() + '</div>';
-    h += '<div class="st-label">歌词 / 字幕 <small>每行一句，自动按拍轮播</small></div>'
-      + '<textarea class="st-textarea" id="stLyricText" maxlength="240" placeholder="写一句想放进短片里的话…">' + esc(state.lines.join('\n')) + '</textarea>';
+    h += '<div class="st-label">歌词 / 字幕 <small>' + (state.timedLines && state.timedLines.length ? '已按原曲时间轴同步' : '每行一句，自动按拍轮播') + '</small></div>'
+      + '<textarea class="st-textarea" id="stLyricText" maxlength="240" placeholder="写一句想放进短片里的话…">' + esc(state.lines.join('\n')) + '</textarea>'
+      + '<div class="st-fine" id="stLyricHint">' + esc(lyricHintText()) + '</div>';
     h += '<div class="st-label">卡点节拍 <small>跟着歌曲 BPM 调</small></div>'
       + '<div class="st-bpm"><input type="range" min="70" max="170" step="1" value="' + state.bpm + '" data-bpm="edit"><b><span id="stBpmTxt">' + state.bpm + '</span> BPM<small>每拍 ' + (60 / state.bpm).toFixed(2) + 's</small></b></div>';
     h += '<div class="st-actions"><button type="button" class="st-primary" data-act="export" id="stExportBtn">导出 ' + state.dur + ' 秒短片 · 1080p</button></div>';
@@ -608,7 +747,7 @@
       var cv = $('#stCanvas'); if (cv) {
         var d = dims(state.ratio, false);
         cv.width = d[0]; cv.height = d[1];
-        drawAt(cv.getContext('2d'), d[0], d[1], state.previewT || 0);
+        drawAt(cv.getContext('2d'), d[0], d[1], state.previewT || 0, previewMedia(state.previewT || 0));
       }
       var ex = $('#stExporting'); if (ex && state.exporting) ex.classList.add('show');
     }
@@ -622,7 +761,7 @@
         var el = (performance.now() - state.previewStart) / 1000;
         var t = el % state.dur;
         state.previewT = t;
-        drawAt(cv.getContext('2d'), cv.width, cv.height, t);
+        drawAt(cv.getContext('2d'), cv.width, cv.height, t, previewMedia(t));
         var bar = $('#stProgBar'); if (bar) bar.style.width = (t / state.dur * 100) + '%';
         var txt = $('#stProgTxt'); if (txt) txt.textContent = durText(t) + ' / ' + durText(state.dur);
       }
@@ -666,58 +805,139 @@
     state.cancelExport = false;
     var song = state.song || DEMO;
     var exportDur = state.dur;
-    Promise.resolve(loadCover(song)).catch(function () {}).then(function () {
+    var resumeAudio = null;
+    try {
+      if (sameAsCurrent(song) && App.audio && App.audio.paused && !App.audio.ended) resumeAudio = App.audio.play();
+    } catch (e) {}
+    Promise.resolve(resumeAudio && resumeAudio.catch ? resumeAudio.catch(function () {}) : resumeAudio).then(function () { return loadCover(song); }).catch(function () {}).then(function () {
       setTimeout(function () {
         var d = dims(state.ratio, true);
         var cv = document.createElement('canvas'); cv.width = d[0]; cv.height = d[1];
         expCanvas = cv;
-        drawAt(cv.getContext('2d'), cv.width, cv.height, 0);
+        var baseMedia = 0;
+        var audioPos = currentAudioPos();
+        if (audioPos != null && App.audio && !App.audio.paused) baseMedia = audioPos;
+        else if (audioPos != null) baseMedia = state._alignBase || 0;
+        var curDur = exportDur;
+        try {
+          if (sameAsCurrent(song) && App.audio && isFinite(App.audio.duration) && App.audio.duration > 0) {
+            var remain = App.audio.duration - (audioPos != null ? baseMedia : 0);
+            if (remain > 0.4) curDur = Math.max(1, Math.min(exportDur, remain));
+          }
+        } catch (e) {}
+        state._expDur = curDur;
+        drawAt(cv.getContext('2d'), cv.width, cv.height, 0, baseMedia);
         if (!mime || !cv.captureStream) { fallbackPng(cv); return; }
         var stream;
         try { stream = cv.captureStream(30); } catch (e) { fallbackPng(cv); return; }
         state.withAudio = false;
-        try {
-          var cur = App.current();
-          if (cur && String(cur.id) === String(song.id) && App.audio && !App.audio.paused && App.audio.captureStream) {
+        var matched = sameAsCurrent(song);
+        // 优先直接用媒体元素的音轨（同源 / 本地 blob 音源可用）
+        if (matched && App.audio && App.audio.captureStream && !App.audio.paused) {
+          try {
             var as = App.audio.captureStream();
             var ats = as && as.getAudioTracks ? as.getAudioTracks() : [];
             ats.forEach(function (tr) { try { stream.addTrack(tr); state.withAudio = true; } catch (e) {} });
-          }
-        } catch (e) { state.withAudio = false; }
-        var chunks = [];
-        try {
-          rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
-        } catch (e) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e2) {} fallbackPng(cv); return; }
-        expStream = stream;
-        state.exporting = true; state.expStart = performance.now();
-        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-        rec.onerror = function () {
-          try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-          state.exporting = false; rec = null; toast('录制出错，已改为导出封面'); fallbackPng(cv);
-        };
-        rec.onstop = function () {
-          try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-          var cancelled = state.cancelExport;
-          state.exporting = false; state.cancelExport = false; rec = null; expStream = null;
-          if (cancelled) { state.view = 'edit'; render(); toast('已取消导出'); return; }
-          var blob = new Blob(chunks, { type: mime.split(';')[0] || 'video/webm' });
-          if (!blob.size) { fallbackPng(cv); return; }
-          finishExportWithBlob(blob, mime);
-        };
-        var ex = $('#stExporting'); if (ex) ex.classList.add('show');
-        updateExportUI(0);
-        try { rec.start(250); } catch (e) { state.exporting = false; fallbackPng(cv); return; }
-        var tick = function () {
-          if (!state.exporting || !rec) return;
-          var el = (performance.now() - state.expStart) / 1000;
-          if (state.cancelExport) { try { rec.stop(); } catch (e) {} return; }
-          var t = Math.min(el, exportDur);
-          drawAt(cv.getContext('2d'), cv.width, cv.height, t);
-          updateExportUI(Math.min(100, Math.round(t / exportDur * 100)));
-          if (el >= exportDur) { try { rec.stop(); } catch (e) {} return; }
+          } catch (e) { state.withAudio = false; }
+        }
+        var startRec = function (bm, dur) {
+          if (state.cancelExport) { state.cancelExport = false; state.exporting = false; state.view = 'edit'; render(); return; }
+          baseMedia = bm; curDur = Math.max(1, dur); state._expDur = curDur;
+          drawAt(cv.getContext('2d'), cv.width, cv.height, 0, baseMedia);
+          var chunks = [];
+          try {
+            rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+          } catch (e) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e2) {} fallbackPng(cv); return; }
+          expStream = stream;
+          state.exporting = true; state.expStart = performance.now();
+          rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+          rec.onerror = function () {
+            stopExportAudio();
+            try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+            state.exporting = false; rec = null; toast('录制出错，已改为导出封面'); fallbackPng(cv);
+          };
+          rec.onstop = function () {
+            stopExportAudio();
+            try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+            var cancelled = state.cancelExport;
+            state.exporting = false; state.cancelExport = false; rec = null; expStream = null;
+            if (cancelled) { state.view = 'edit'; render(); toast('已取消导出'); return; }
+            var blob = new Blob(chunks, { type: mime.split(';')[0] || 'video/webm' });
+            if (!blob.size) { fallbackPng(cv); return; }
+            state.dur = curDur;
+            finishExportWithBlob(blob, mime);
+          };
+          var ex = $('#stExporting'); if (ex) ex.classList.add('show');
+          updateExportUI(0);
+          try { rec.start(250); } catch (e) { stopExportAudio(); state.exporting = false; fallbackPng(cv); return; }
+          var tick = function () {
+            if (!state.exporting || !rec) return;
+            var el = (performance.now() - state.expStart) / 1000;
+            if (state.cancelExport) { try { rec.stop(); } catch (e) {} return; }
+            var t = Math.min(el, curDur);
+            drawAt(cv.getContext('2d'), cv.width, cv.height, t, baseMedia + t);
+            updateExportUI(Math.min(100, Math.round(t / curDur * 100)));
+            if (el >= curDur) { try { rec.stop(); } catch (e) {} return; }
+            requestAnimationFrame(tick);
+          };
           requestAnimationFrame(tick);
         };
-        requestAnimationFrame(tick);
+        var tryDecoded = function () {
+          if (!matched || state.withAudio) { startRec(baseMedia, curDur); return; }
+          var srcUrl = '';
+          try { srcUrl = (App.audio && (App.audio.currentSrc || App.audio.src)) || ''; } catch (e) {}
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!srcUrl || !window.fetch || !AC) { startRec(baseMedia, curDur); return; }
+          var done = false;
+          var tm = setTimeout(function () { if (done) return; done = true; startRec(baseMedia, curDur); }, 5500);
+          fetch(srcUrl, { mode: 'cors', credentials: 'omit' }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+          }).then(function (ab) {
+            if (done) return null;
+            return new Promise(function (res, rej) {
+              var c = null;
+              try { c = new AC(); } catch (e) { rej(e); return; }
+              var settled = false;
+              function ok(buf) { if (settled) return; settled = true; res({ c: c, buf: buf }); }
+              function bad(e) { if (settled) return; settled = true; try { c.close(); } catch (e2) {} rej(e); }
+              try {
+                var ret = c.decodeAudioData(ab.slice(0), ok, bad);
+                if (ret && ret.then) ret.then(ok, bad);
+              } catch (e) { bad(e); }
+            });
+          }).then(function (o) {
+            if (!o) return;
+            if (done) { try { o.c.close(); } catch (e) {} return; }
+            done = true; clearTimeout(tm);
+            if (!(sameAsCurrent(song) && App.audio && !App.audio.paused)) { try { o.c.close(); } catch (e) {} startRec(baseMedia, curDur); return; }
+            var base2 = Math.max(0, App.audio.currentTime || 0);
+            var left = Math.min(curDur, Math.max(1, (o.buf.duration || curDur) - base2));
+            try { App.audio.pause(); expPausedMain = true; } catch (e) {}
+            try {
+              var srco = o.c.createBufferSource(); srco.buffer = o.buf;
+              var dest = o.c.createMediaStreamDestination();
+              var gain = o.c.createGain(); gain.gain.value = 1;
+              srco.connect(gain); gain.connect(o.c.destination); gain.connect(dest);
+              if (o.c.state === 'suspended') { try { o.c.resume(); } catch (e) {} }
+              srco.start(0, base2, left + 0.08);
+              var dts = dest.stream.getAudioTracks() || [];
+              dts.forEach(function (tr) { try { stream.addTrack(tr); } catch (e) {} });
+              state.withAudio = dts.length > 0;
+              expAudioCtx = o.c; expAudioSrc = srco; expAudioBase = base2;
+              startRec(base2, left);
+            } catch (e) {
+              try { o.c.close(); } catch (e2) {}
+              expPausedMain = false;
+              try { var pp = App.audio.play(); if (pp && pp.catch) pp.catch(function () {}); } catch (e3) {}
+              startRec(baseMedia, curDur);
+            }
+          }).catch(function () {
+            if (done) return; done = true; clearTimeout(tm);
+            startRec(baseMedia, curDur);
+          });
+        };
+        tryDecoded();
       }, 30);
     });
   }
@@ -798,6 +1018,7 @@
       }
       if (act === 'edit') {
         state.view = 'edit'; state.paused = false; state.previewStart = performance.now(); state.previewT = 0;
+        state._alignBase = sameAsCurrent(state.song) && App.audio ? (App.audio.currentTime || 0) : 0;
         loadCover(state.song);
         render(); return;
       }
@@ -812,7 +1033,9 @@
       if (act === 'copy') { copyCaption(); return; }
       if (act === 'again') {
         if (state.result && state.result.url) { try { URL.revokeObjectURL(state.result.url); } catch (e) {} }
-        state.result = null; state.caption = ''; state.view = 'setup'; state.pickerOpen = false; state.lines = defaultLines(state.song); state.lyricEdited = false;
+        state.result = null; state.caption = ''; state.view = 'setup'; state.pickerOpen = false;
+        state._lyricTok = (state._lyricTok || 0) + 1;
+        loadLyricsFor(state.song, state._lyricTok);
         render(); return;
       }
     });
@@ -823,6 +1046,7 @@
         state.lines = t.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 12);
         if (!state.lines.length) state.lines = [state.song.name || '音乐短片'];
         state.lyricEdited = true;
+        var hint0 = $('#stLyricHint'); if (hint0) hint0.textContent = '已改为手动文案：不再跟随原曲时间轴，按 BPM 节拍轮播。';
         return;
       }
       if (t.id === 'stCaption') { state.caption = t.value; return; }
@@ -853,7 +1077,17 @@
     ensureOverlay();
     var ov = $('#studioOv'); if (!ov) return;
     state.open = true;
-    if (!state.song) {
+    var curNow = null;
+    try { curNow = App.current(); } catch (e) {}
+    if (curNow) {
+      if (!state.song || String(state.song.id) !== String(curNow.id) || String(state.song.src || '') !== String(curNow.src || '')) {
+        chooseSong(curNow);
+        state.caption = '';
+      } else if (!state.lyricEdited && !state.lyricLoading && !(state.timedLines && state.timedLines.length)) {
+        state._lyricTok = (state._lyricTok || 0) + 1;
+        loadLyricsFor(state.song, state._lyricTok);
+      }
+    } else if (!state.song) {
       chooseSong(songPool()[0] || DEMO);
       state.caption = '';
     }
@@ -877,10 +1111,24 @@
     })();
     try {
       App.on('lyric', function () {
-        if (!state.open || state.view !== 'setup' || state.lyricEdited) return;
-        if (state.song && App.current() && String(App.current().id) === String(state.song.id)) {
-          var arr = (App.lyric() || []).map(function (x) { return String(x.s || '').trim(); }).filter(function (s) { return s && !/^(作词|作曲|编曲|制作人|混音|母带)\s*[:：]/.test(s); });
-          if (arr.length) { state.lines = arr.slice(0, 10); render(); }
+        if (!state.open || state.lyricEdited || state.exporting) return;
+        if (state.view !== 'setup' && state.view !== 'edit') return;
+        if (!state.song || !sameAsCurrent(state.song)) return;
+        var arr = normTimed(App.lyric() || []);
+        if (!arr.length) return;
+        state.lyricLoading = false;
+        applyTimed(arr, state.song, false);
+        refreshLyricView();
+      });
+      App.on('song', function () {
+        if (!state.open || state.lyricEdited || state.exporting) return;
+        if (state.view !== 'setup' && state.view !== 'edit') return;
+        var cur = null; try { cur = App.current(); } catch (e) {}
+        if (!cur) return;
+        if (!state.song || String(state.song.id) !== String(cur.id) || String(state.song.src || '') !== String(cur.src || '')) {
+          chooseSong(cur);
+          state.caption = '';
+          refreshLyricView();
         }
       });
     } catch (e) {}

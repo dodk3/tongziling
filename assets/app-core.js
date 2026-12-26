@@ -1165,6 +1165,27 @@
       emit('lyricsub', { tr: !!d.tr, ro: !!d.ro });
     }).catch(function () {});
   }
+  /* 不改变当前播放器歌词状态，按歌曲读取一份带时间轴的歌词（供短片工坊/其它模块使用） */
+  function fetchLyricFor(song) {
+    if (!song || song.src === 'demo') return Promise.resolve([]);
+    var job = song.src === 'qq'
+      ? qqLyric(song).catch(function () { return ''; }).then(function (txt) { return { main: txt, yrc: '', tr: '', ro: '' }; })
+      : ncm('/lyric', { id: song.id }).then(function (j) {
+          return {
+            main: (j && j.lrc && j.lrc.lyric) || '',
+            yrc: (j && j.yrc && j.yrc.lyric) || '',
+            tr: (j && j.tlyric && j.tlyric.lyric) || '',
+            ro: (j && j.romalrc && j.romalrc.lyric) || ''
+          };
+        });
+    return job.then(function (d) {
+      var yrc = parseYRC(d.yrc);
+      var main = yrc.length ? yrc : parseLRC(d.main);
+      if (d.tr) attachSub(main, parseLRC(d.tr), 'tr');
+      if (d.ro) attachSub(main, parseLRC(d.ro), 'ro');
+      return main;
+    }).catch(function () { return []; });
+  }
   var cmtFor = '';
   function loadComments(song) {
     if (song.src !== 'netease') { cmtFor = song.id + song.src; emit('comments', { list: [], total: 0 }); return; }
@@ -1408,7 +1429,7 @@
     playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: 'Fluid Cloud', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },
     current: current, setSeek: setSeek, setVol: setVol, setLoop: setLoop, setLoopLimit: setLoopLimit, audio: audio,
     netInfo: function () { return SeaNet.snap(); }, setNetMode: setNetMode, invalidateURL: invalidateURL,
-    lyric: function () { return lyr; }, loadComments: loadComments,
+    lyric: function () { return lyr; }, fetchLyric: fetchLyricFor, loadComments: loadComments,
     backendVer: backendVer, probeRelay: probeRelay, getBVer: function () { return BV; }, ncmQR: ncmQR, ncmQRCheck: ncmQRCheck, saveNcmCookie: saveNcmCookie, saveQQCookie: saveQQCookie, qqProfile: qqProfile, qqAccount: qqAccount, qqLogout: qqLogout, ncmLogout: ncmLogout, ncmProfile: ncmProfile,
     qqQR: qqQR, qqQRCheck: qqQRCheck,
     commList: commList, petGet: petGet, petAct: petAct, friendsList: friendsList, friendAdd: friendAdd,

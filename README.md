@@ -108,6 +108,14 @@ manifest.webmanifest     # PWA 安装配置
 
 - [Apple Music-like Lyrics Core](https://github.com/amll-dev/applemusic-like-lyrics) `@applemusic-like-lyrics/core@0.7.2`，许可证为 `AGPL-3.0-only`；浏览器打包产物与许可证见 `assets/vendor/`。
 
+## Fluid Beat v13（音游实验室）
+
+- 按 Phigros 公开规则重做：官方九屏结构、白色斜切 UI、多判定线动态游玩、Tap / Drag / Flick / Hold 四键型与方形命中特效；判定为 Perfect ±80ms、Good ±160ms、Bad ±180ms，Drag 自动 ±100ms、Flick ±140ms；`ACC=(P+0.65G)/N`、`Score=900000×ACC+100000×MaxCombo/N`，Bad/Miss 0 分；结算含 φ / 蓝 V Full Combo / 白 V / S / A / B / C / F 与 RKS。
+- 双源搜歌：网易云与 QQ 音乐；AI 按真实拍点现场生成 EZ / HD / IN / AT 四难度谱面并标注「AI 生成 · 非官方」；支持本地 `.pec` 导入替换当前难度；未登录/试听曲目标记 TRIAL，不计定数、不记 RKS、不保存最佳成绩。
+- 打击音效：使用开源项目 [TeamFlos/Phira](https://github.com/TeamFlos/phira) 仓库默认资源 `assets/click.ogg`、`drag.ogg`、`flick.ogg`（GPL-3.0），更名为 `assets/beat-hit-tap.ogg`、`beat-hit-drag.ogg`、`beat-hit-flick.ogg`，经 WebAudio 解码低延迟播放，附音量、开关与谱面延时校准；仅作非官方同人本地试玩。
+- 手机竖屏进入游玩会先显示「请先把手机横过来」横屏引导；横屏后自动开始，切后台自动暂停，暂停键需连续点击两次防误触。
+- Fluid Studio 修复：按任意歌曲读取带上时间轴的原曲歌词（`App.fetchLyric`），歌词、画面与录制音频按同一播放时间轴对齐；换歌会同步切换播放器；导出时若浏览器无法直接捕获跨域音频，则解码音源经 WebAudio 混入导出视频，减少无声或错位。
+
 ## AI 生成说明
 
 本项目的自有代码、自动化测试脚本、提交说明和文档均由豆包 AI 编程助手生成；作者负责提出需求、产品方向、交互设计、效果验收、问题反馈和最终确认。项目中使用的第三方库、接口和素材仍遵循其各自的开源协议与服务条款。

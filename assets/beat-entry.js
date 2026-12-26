@@ -11,9 +11,9 @@
     a.href = 'beat.html';
     a.setAttribute('aria-label', '进入 Fluid Beat 音游实验室');
     a.innerHTML =
-      '<div class="bh-top"><span class="bh-k">FLUID BEAT · 音游实验室</span><span class="bh-badge">NEW</span></div>' +
+      '<div class="bh-top"><span class="bh-k">FLUID BEAT · 音游实验室</span><span class="bh-badge">V13</span></div>' +
       '<div class="bh-main"><div><b>把整个曲库，变成能打的谱。</b>' +
-      '<small>网易云 / QQ 音乐双源搜歌 · AI 自动打谱 · Phigros 同款白线四色音符 · 垂直下落与组合键型</small></div>' +
+      '<small>网易云 / QQ 音乐双源搜歌 · Phigros 官方规则 1:1 · AI 四难度打谱 · 同源打击音效 · 先横屏再开打</small></div>' +
       '<span class="bh-go">进入音游 →</span></div>' +
       '<div class="bh-dots"><i></i><i></i><i></i><i></i></div>';
     anchor.parentNode.insertBefore(a, anchor.nextSibling);
