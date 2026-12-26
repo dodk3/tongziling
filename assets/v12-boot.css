@@ -1,0 +1,105 @@
+/* ============================================================
+   V12.0 ·「2027 开篇」Boot
+   仅作用于 #splash：夜空底 + 极光云带 + 2027 巨型年份 + 开篇落字。
+   ============================================================ */
+#splash.v115{
+  position:fixed;inset:0;z-index:9000;display:block;overflow:hidden;
+  background:
+    radial-gradient(120% 80% at 50% 108%, #1b2350 0%, #0a0e22 42%, #05060c 78%),
+    #05060c !important;
+  transition:opacity .58s cubic-bezier(.4,0,.2,1),visibility .58s;
+  will-change:opacity;
+}
+#splash.v115.gone{opacity:0;visibility:hidden;pointer-events:none}
+
+.b12-cv{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+.b12-veil{
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:
+    radial-gradient(56% 42% at 50% 46%, rgba(5,6,12,.0) 0%, rgba(5,6,12,.42) 72%, rgba(5,6,12,.72) 100%),
+    radial-gradient(rgba(255,255,255,.5) .5px, transparent .75px);
+  background-size:auto, 4px 4px;
+}
+.b12-mid{
+  position:absolute;left:0;right:0;top:47%;z-index:3;transform:translateY(-50%);
+  display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px;pointer-events:none;
+}
+.b12-kicker{
+  display:flex;align-items:center;gap:14px;
+  font-size:11px;letter-spacing:.42em;color:rgba(196,208,255,.78);font-weight:600;text-indent:.42em;
+  opacity:0;animation:b12Fade .9s cubic-bezier(.2,.7,.2,1) .12s forwards;
+}
+.b12-kicker i{width:34px;height:1px;display:block;background:linear-gradient(90deg,transparent,rgba(160,175,255,.65))}
+.b12-kicker i:last-child{transform:scaleX(-1)}
+
+.b12-year{
+  display:flex;gap:clamp(2px,1.2vw,14px);margin-top:18px;
+  font-family:"DIN Alternate","Avenir Next","Helvetica Neue","PingFang SC","HarmonyOS Sans SC",sans-serif;
+  font-weight:800;font-size:clamp(92px,23vw,236px);line-height:.86;letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;
+}
+.b12-year span{
+  display:block;opacity:0;transform:translateY(.34em) scale(.92);
+  background:linear-gradient(180deg,#ffffff 0%,#c9d3ff 36%,#7fd8ff 68%,#5ee6d0 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 26px rgba(110,140,255,.42)) drop-shadow(0 0 60px rgba(80,220,220,.22));
+  animation:b12Rise 1s cubic-bezier(.16,.9,.22,1) forwards;
+}
+.b12-year span:nth-child(1){animation-delay:.26s}
+.b12-year span:nth-child(2){animation-delay:.38s}
+.b12-year span:nth-child(3){animation-delay:.50s}
+.b12-year span:nth-child(4){animation-delay:.62s}
+
+.b12-open{
+  margin-top:10px;font-size:clamp(18px,2.6vw,30px);font-weight:700;letter-spacing:.62em;text-indent:.62em;
+  color:#f4f6ff;opacity:0;animation:b12Open 1s cubic-bezier(.2,.8,.2,1) .86s forwards;
+}
+.b12-rule{
+  margin-top:20px;width:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(180,196,255,.85),rgba(110,232,210,.85),transparent);
+  animation:b12Rule .9s cubic-bezier(.3,.7,.2,1) 1.02s forwards;
+}
+.b12-sub{
+  margin-top:16px;font-size:clamp(12px,1.5vw,15px);letter-spacing:.28em;text-indent:.28em;
+  color:rgba(214,224,255,.72);font-weight:500;
+  opacity:0;animation:b12Fade .9s ease 1.22s forwards;
+}
+
+.b12-foot{
+  position:absolute;left:0;right:0;bottom:clamp(26px,6vh,54px);z-index:4;
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  font-size:10.5px;letter-spacing:.2em;color:rgba(206,216,255,.55);
+  opacity:0;animation:b12Fade .8s ease 1.4s forwards;pointer-events:none;
+}
+.b12-ver{color:rgba(186,204,255,.82);font-weight:600;letter-spacing:.16em;white-space:nowrap}
+.b12-en{letter-spacing:.3em;white-space:nowrap;transform:translateX(.15em)}
+.b12-bar{width:min(118px,22vw);height:1.5px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;flex:none}
+.b12-bar i{display:block;height:100%;width:100%;transform-origin:left center;transform:scaleX(0);
+  background:linear-gradient(90deg,#8ea0ff,#5fe6d2);animation:b12Bar 1.9s cubic-bezier(.3,.6,.2,1) .2s forwards}
+.b12-skip{
+  position:absolute;right:18px;top:18px;z-index:5;padding:7px 14px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:rgba(255,255,255,.68);
+  font-size:12px;letter-spacing:.08em;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:0;animation:b12Fade .6s ease .5s forwards;
+}
+.b12-skip:hover{background:rgba(255,255,255,.1);color:#fff}
+
+@keyframes b12Rise{to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes b12Open{0%{opacity:0;letter-spacing:1.1em}60%{opacity:1}100%{opacity:1;letter-spacing:.62em}}
+@keyframes b12Rule{to{width:min(340px,72vw)}}
+@keyframes b12Fade{to{opacity:1}}
+@keyframes b12Bar{to{transform:scaleX(1)}}
+
+@media (max-height:560px){
+  .b12-mid{top:45%}
+  .b12-year{margin-top:10px}
+  .b12-rule{margin-top:12px}
+  .b12-sub{margin-top:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  #splash .b12-year span,#splash .b12-open,#splash .b12-rule,#splash .b12-sub,#splash .b12-kicker,#splash .b12-foot,#splash .b12-bar i,#splash .b12-skip{
+    animation:none !important;opacity:1 !important;transform:none !important;
+  }
+  #splash .b12-rule{width:min(340px,72vw)}
+  #splash .b12-bar i{transform:scaleX(1)}
+}

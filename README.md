@@ -1,9 +1,9 @@
 # Fluid Cloud（原流体云音乐 Liuti Cloud Music）
 
-一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和流体丝绸开机动画；V11.8 同时提供网页版与 Android V8（APK）。
+一个手机、平板和桌面端自适应的网页音乐播放器：AMLL 风格逐字歌词、动态取色、边缘频谱、循环次数、邮箱验证码账号和流体丝绸开机动画；**V12.0「2027 开篇」** 已上线网页版（Android V8 APK 直接加载线上站点，同步获得新功能）。
 
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f?style=for-the-badge)](https://dodk3.github.io/tongziling/)
-[![版本](https://img.shields.io/badge/version-11.8.0-6d7cff?style=for-the-badge)]()
+[![版本](https://img.shields.io/badge/version-12.0.0-6d7cff?style=for-the-badge)]()
 [![PWA](https://img.shields.io/badge/PWA-可安装-7c5cff?style=for-the-badge)]()
 
 > 项目仅用于前端交互、音频可视化和 Web 技术学习。仓库不存储、不上传任何受版权保护的音频文件；音乐接口与播放内容均来自第三方服务，版权归原平台和权利人所有。
@@ -37,6 +37,10 @@
 
 - 下载：[liutiyun-v8.11.0.apk](https://dodk3.github.io/tongziling/download/liutiyun-v8.11.0.apk)（旧版 [V8.10.0](https://dodk3.github.io/tongziling/download/liutiyun-v8.10.0.apk) 保留）
 - 覆盖安装：沿用原签名证书（SHA-256 `a05b2b27…d2098e`），可直接覆盖旧版；首次启动请允许通知权限，锁屏 / 控制中心媒体卡由系统接管。
+- V12.0.0「2027 开篇」更新（网页端）：
+  - 开机动画重做为「2027 开篇」：极光云带 + 巨型 2027 年份 + 开篇落字 + 进度条，可点击跳过（V12 将旧 Fluid Silk 揭幕替换为 2027 开篇）。
+  - 音质选择上线：播放页点音质标签（HQ极高 / 无损 FLAC）呼出底部面板，标准 128k / 较高 192k / 极高 320k / 无损 FLAC / Hi-Res 五档；Wi-Fi 自动最高、弱网/移动数据自动降到「较高」、下载跟随当前三枚开关；选择结果本地记忆并对网易云取流按档位请求（失败自动降级 128k），支持曲目实测档位显示。
+  - AMML 歌词多风格：歌词区快捷栏新增「样」按钮（歌词设置弹层同步加入口），流光 / 心象 / 浮名 / 群唱 / 云阶 / 极简 六套样式即时切换并记忆；可开「按设备自动选样式」（手机流光、电脑宽屏浮名）；不改动播放器原有布局与按钮。
 - V8.11.0 更新：启动器名称、通知标题、快捷磁贴、悬浮歌词与桌面小组件品牌统一改为 Fluid Cloud；内置网页同步 V11.8.0（播放页「导入网易云」按钮）。包名与签名不变，可直接覆盖 V8.10.0。
 - V8.10.0 新增：ColorOS、三星 One UI、HarmonyOS 安卓兼容版（含荣耀 MagicOS）、HyperOS 的 ROM 识别与版本读取；系统联动页按品牌展示系统媒体入口说明，并支持一键跳转各家自启动 / 耗电管理 / 休眠应用设置页（vivo、小米同样可用）。
 - V8.10.0 边界：锁屏 / 通知栏 / 控制中心的标准媒体卡自动生效；ColorOS 媒体流体云胶囊走 OPPO 泛在服务媒体模板，需要 OPPO 白名单或合作接入；One UI 7+ 的 Now Bar 媒体位由系统读取媒体会话，非媒体实时通知需要三星白名单，One UI 8 第三方实时通知还需在开发者选项放行；纯血 HarmonyOS NEXT 不能安装 APK。

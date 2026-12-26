@@ -1151,7 +1151,7 @@
   function paintBadges(extra) {
     var s = App.current(); if (!s) return;
     var b = [];
-    var q = S.br ? (S.br >= 320 ? 'HQ极高' : Math.round(S.br / 1000) + 'kbps') : 'HQ极高';
+    var q = (window.FCQuality && FCQuality.badge) ? FCQuality.badge(S.br || 0, s.src) : (S.br ? (S.br >= 320 ? 'HQ极高' : Math.round(S.br / 1000) + 'kbps') : 'HQ极高');
     b.push('<span class="bg" data-badge="q">' + esc(q) + '</span>');
     var lyc = s.src === 'qq' ? 'Vkeys·LRC' : '网易云·LRC';
     var hasLrc = cleanLyric(App.lyric()).length > 0;
@@ -1179,6 +1179,7 @@
       var s = App.current() || {};
       var k = el.dataset.badge;
       if (k === 'q') {
+        if (window.FC2027 && FC2027.openQualitySheet) { tip.hidden = true; FC2027.openQualitySheet(); return; }
         var br = (S && S.br) ? Math.round(S.br / 1000) + ' kbps' : '未知码率';
         tip.innerHTML = '<b>' + (S && S.br >= 320 ? '极高音质' : '标准音质') + '</b>' +
           '<p>码率 ' + br + ' · 音源 ' + (s.src === 'qq' ? 'QQ 音乐' : '网易云音乐') + '</p>';

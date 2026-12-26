@@ -1,0 +1,228 @@
+/* ============================================================
+   V12.0 · 2027 开篇 · 播放器增强
+   1) AMML 歌词样式（流光 / 心象 / 浮名 / 群唱 / 云阶 / 极简）
+   2) 音质选择面板
+   只加样式层，不改动播放器原有布局与按钮位置。
+   ============================================================ */
+
+/* ---------- 歌词快捷按钮里的「样」 ---------- */
+.lyr-quick button.fc12-lq{font-weight:600}
+html[data-fc-lyr] #lyrBox{position:relative;isolation:isolate}
+html[data-fc-lyr] #lyrBox::before{content:"";position:absolute;inset:-14% -10%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .35s ease}
+html[data-fc-lyr] #lyrBox::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .35s ease}
+
+/* 01 流光 LUMINOUS（默认）：中心冷光 + 字面柔光 */
+html[data-fc-lyr="luminous"] #lyrBox::before{
+  opacity:1;
+  background:radial-gradient(52% 46% at 46% 46%,rgba(140,156,255,.20) 0%,rgba(90,210,220,.08) 42%,transparent 72%);
+  filter:blur(6px);
+}
+html[data-fc-lyr="luminous"] #lyrBox .amll-lyric-player [class*="lyricMainLine"]{
+  text-shadow:0 0 22px rgba(150,170,255,.28);
+}
+
+/* 02 心象 MINDSCAPE：衬线字 + 暖金情绪色 */
+html[data-fc-lyr="mindscape"] #lyrBox::before{
+  opacity:1;
+  background:
+    radial-gradient(46% 50% at 78% 16%,rgba(255,196,120,.16),transparent 70%),
+    radial-gradient(54% 56% at 14% 92%,rgba(86,206,196,.14),transparent 72%);
+}
+html[data-fc-lyr="mindscape"] #lyrBox .amll-lyric-player{
+  font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",Georgia,serif !important;
+  font-weight:600 !important;
+  letter-spacing:.035em;
+  --amll-lp-color:#fff1d8;
+  --amll-lp-font-size:clamp(20px,5.1vw,28px);
+}
+html[data-fc-lyr="mindscape"] #lyrBox .amll-lyric-player [class*="lyricMainLine"],
+html[data-fc-lyr="mindscape"] #lyrBox .amll-lyric-player [class*="wordBody"]{
+  text-shadow:0 0 26px rgba(255,200,130,.26);
+}
+@media (min-width:820px){
+  html[data-fc-lyr="mindscape"] #lyrBox .amll-lyric-player{--amll-lp-font-size:clamp(26px,2.05vw,36px)}
+}
+
+/* 03 浮名 FUME：重字 + 景深后景几何 + 上下柔焦 */
+html[data-fc-lyr="fume"] #lyrBox::before{
+  opacity:1;
+  background:
+    radial-gradient(40% 40% at 80% 24%,rgba(120,136,255,.20),transparent 70%),
+    radial-gradient(44% 44% at 18% 78%,rgba(90,220,206,.14),transparent 70%);
+}
+html[data-fc-lyr="fume"] #lyrBox::after{
+  opacity:1;
+  background:
+    linear-gradient(45deg,transparent 46%,rgba(170,184,255,.20) 46%,rgba(170,184,255,.20) 54%,transparent 54%) 78% 18%/86px 86px no-repeat,
+    linear-gradient(45deg,transparent 46%,rgba(120,232,214,.16) 46%,rgba(120,232,214,.16) 54%,transparent 54%) 10% 82%/64px 64px no-repeat;
+  filter:drop-shadow(0 0 18px rgba(120,140,255,.3));
+}
+html[data-fc-lyr="fume"] #lyrBox .amll-lyric-player{
+  font-weight:900 !important;
+  letter-spacing:.045em;
+  --amll-lp-font-size:clamp(22px,5.7vw,31px);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 16%,#000 80%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0%,#000 16%,#000 80%,transparent 100%);
+}
+html[data-fc-lyr="fume"] #lyrBox .amll-lyric-player [class*="lyricMainLine"]{
+  filter:drop-shadow(0 10px 22px rgba(0,0,0,.42));
+}
+@media (min-width:820px){
+  html[data-fc-lyr="fume"] #lyrBox .amll-lyric-player{--amll-lp-font-size:clamp(28px,2.3vw,42px)}
+}
+
+/* 04 群唱 CAPPELLA：对唱感 · 大引号 + 青色高光 */
+html[data-fc-lyr="cappella"] #lyrBox::before{
+  opacity:1;
+  content:"“”";content:"“";
+  position:absolute;left:8px;top:-2px;z-index:0;
+  font:700 clamp(64px,15vw,120px)/1 Georgia,"Songti SC",serif;
+  color:rgba(140,156,255,.28);
+}
+html[data-fc-lyr="cappella"] #lyrBox::after{
+  opacity:1;
+  content:"”";
+  position:absolute;right:10px;bottom:-18px;z-index:0;
+  font:700 clamp(64px,15vw,120px)/1 Georgia,"Songti SC",serif;
+  color:rgba(96,226,208,.26);
+}
+html[data-fc-lyr="cappella"] #lyrBox .amll-lyric-player{
+  font-family:"Noto Serif SC","Songti SC","STSong",Georgia,serif !important;
+  font-style:italic;
+  --amll-lp-color:#eaf6ff;
+  --amll-lp-font-size:clamp(20px,5.1vw,28px);
+  letter-spacing:.02em;
+}
+html[data-fc-lyr="cappella"] #lyrBox .amll-lyric-player [class*="lyricMainLine"]{
+  text-shadow:0 0 20px rgba(96,226,208,.22);
+}
+
+/* 05 云阶 CLOUDSTEP：更大字号 + 上下阶梯式渐隐 */
+html[data-fc-lyr="cloudstep"] #lyrBox::before{
+  opacity:1;
+  background:linear-gradient(180deg,rgba(110,126,255,.16) 0%,transparent 34%,transparent 66%,rgba(80,224,206,.12) 100%);
+}
+html[data-fc-lyr="cloudstep"] #lyrBox .amll-lyric-player{
+  --amll-lp-font-size:clamp(23px,6vw,33px);
+  line-height:1.34;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 22%,#000 74%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0%,#000 22%,#000 74%,transparent 100%);
+}
+html[data-fc-lyr="cloudstep"] #lyrBox .amll-lyric-player [class*="lyricMainLine"]{
+  text-shadow:0 0 28px rgba(120,140,255,.34);
+}
+@media (min-width:820px){
+  html[data-fc-lyr="cloudstep"] #lyrBox .amll-lyric-player{--amll-lp-font-size:clamp(30px,2.5vw,44px)}
+}
+
+/* 06 极简 MINIMAL：纯色细字，不要任何光效 */
+html[data-fc-lyr="minimal"] #lyrBox::before{opacity:0}
+html[data-fc-lyr="minimal"] #lyrBox .amll-lyric-player{
+  font-family:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI",-apple-system,sans-serif;
+  font-weight:500 !important;
+  letter-spacing:.02em;
+  --amll-lp-color:#f1f2f4;
+  --amll-lp-font-size:clamp(18px,4.6vw,25px);
+}
+html[data-fc-lyr="minimal"] #lyrBox .amll-lyric-player [class*="lyricMainLine"],
+html[data-fc-lyr="minimal"] #lyrBox .amll-lyric-player [class*="wordBody"]{
+  font-weight:500 !important;
+  text-shadow:none !important;
+  filter:none !important;
+}
+html[data-fc-lyr="minimal"] #lyrBox .amll-lyric-player [data-amll-role="translation"]{opacity:.42}
+@media (min-width:820px){
+  html[data-fc-lyr="minimal"] #lyrBox .amll-lyric-player{--amll-lp-font-size:clamp(24px,1.85vw,32px)}
+}
+
+/* ---------- 通用底部面板（歌词样式 / 音质选择） ---------- */
+.fc12-mask{
+  position:fixed;inset:0;z-index:8600;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(3,5,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  opacity:0;transition:opacity .24s ease;padding:0 0 env(safe-area-inset-bottom);
+}
+.fc12-mask.on{opacity:1}
+.fc12-sheet{
+  width:min(520px,100%);max-height:82vh;overflow:auto;-webkit-overflow-scrolling:touch;
+  border-radius:26px 26px 0 0;padding:10px 16px 18px;
+  background:rgba(18,20,30,.9);border:1px solid rgba(255,255,255,.12);border-bottom:0;
+  -webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);
+  box-shadow:0 -24px 70px rgba(0,0,0,.6);color:#eef1fa;
+  transform:translateY(30px);transition:transform .28s cubic-bezier(.22,.9,.24,1);
+}
+.fc12-mask.on .fc12-sheet{transform:none}
+.fc12-grab{width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.24);margin:4px auto 12px}
+.fc12-h{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 12px}
+.fc12-h b{font-size:17px;font-weight:800;letter-spacing:.01em}
+.fc12-h span{font-size:11px;color:rgba(236,240,250,.5)}
+[data-theme="light"] .fc12-sheet{background:rgba(248,249,253,.94);color:#141826;border-color:rgba(16,20,40,.1)}
+[data-theme="light"] .fc12-h span{color:rgba(20,24,40,.5)}
+
+.fc12-opt{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:11px 12px;margin-bottom:8px;border-radius:16px;
+  border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);color:inherit;cursor:pointer;
+  font:inherit;transition:border-color .2s,background .2s;
+}
+.fc12-opt:active{transform:scale(.99)}
+.fc12-opt.on{border-color:rgba(140,150,255,.55);background:linear-gradient(100deg,rgba(110,123,255,.22),rgba(69,224,200,.08))}
+.fc12-opt.dis{opacity:.42;pointer-events:none}
+.fc12-pv{
+  width:58px;height:40px;border-radius:11px;flex:none;overflow:hidden;position:relative;
+  background:linear-gradient(135deg,#141a33,#0a0d18);border:1px solid rgba(255,255,255,.1);
+  display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 8px;
+}
+.fc12-pv i{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.28)}
+.fc12-pv i:nth-child(2){height:5px;width:82%;background:linear-gradient(90deg,#8ea0ff,#5fe6d2)}
+.fc12-pv i:nth-child(3){width:56%}
+.fc12-pv.p2{background:linear-gradient(135deg,#2a2118,#1a1410)}
+.fc12-pv.p2 i{font-family:Georgia,serif;background:linear-gradient(90deg,#ffe2b0,#ffc48a)}
+.fc12-pv.p2 i:nth-child(2){height:6px}
+.fc12-pv.p3{background:linear-gradient(135deg,#131b3d,#0a1024)}
+.fc12-pv.p3::after{content:"";position:absolute;right:6px;top:5px;width:16px;height:16px;transform:rotate(45deg);border:1px solid rgba(170,184,255,.4)}
+.fc12-pv.p3 i:nth-child(2){height:6px}
+.fc12-pv.p4{background:linear-gradient(135deg,#0f2326,#0a1418)}
+.fc12-pv.p4 i{font-style:italic}
+.fc12-pv.p4 i:nth-child(2){background:linear-gradient(90deg,#8ff0e0,#eaf6ff)}
+.fc12-pv.p5{background:linear-gradient(180deg,#101736,#0b1226)}
+.fc12-pv.p5 i:nth-child(2){height:7px}
+.fc12-pv.p6{background:#06070a}
+.fc12-pv.p6 i{background:rgba(255,255,255,.55);height:2px}
+.fc12-pv.p6 i:nth-child(2){background:#fff;height:2.5px}
+.fc12-ot{flex:1;min-width:0}
+.fc12-ot b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700}
+.fc12-ot b em{font-style:normal;font-size:8.5px;font-weight:800;color:#06070e;background:linear-gradient(135deg,#ffd88a,#ffb95c);border-radius:5px;padding:2px 5px}
+.fc12-ot span{display:block;margin-top:3px;font-size:10.5px;color:rgba(236,240,250,.55);line-height:1.4}
+[data-theme="light"] .fc12-ot span{color:rgba(20,24,40,.56)}
+.fc12-rd{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.26);flex:none;display:grid;place-items:center;color:transparent}
+.fc12-opt.on .fc12-rd{border-color:transparent;background:linear-gradient(135deg,#7280ff,#3fd8c9);color:#06070e}
+.fc12-rd svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.fc12-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;font-size:12.5px}
+.fc12-row small{display:block;margin-top:2px;font-size:10.5px;color:rgba(236,240,250,.5)}
+.fc12-sw{width:42px;height:25px;border-radius:13px;border:0;padding:2px;background:rgba(255,255,255,.16);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.fc12-sw::after{content:"";position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#cdd3e3;transition:transform .2s,background .2s}
+.fc12-sw.on{background:linear-gradient(135deg,#7280ff,#3fd8c9)}
+.fc12-sw.on::after{transform:translateX(17px);background:#fff}
+.fc12-sep{height:1px;background:rgba(255,255,255,.08);margin:6px 2px 10px}
+.fc12-note{padding:2px 4px 10px;font-size:10.5px;line-height:1.6;color:rgba(236,240,250,.46)}
+
+/* 播放页音质标签（可点） */
+.p-badges .bg[data-badge="q"]{cursor:pointer}
+.p-badges .bg[data-badge="q"].fc12-lossless{color:#9ff0dc;border-color:rgba(92,220,190,.42);background:rgba(60,190,160,.14)}
+
+/* 顶部轻提示 */
+.fc12-toast{
+  position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-16px);
+  z-index:8800;display:flex;align-items:center;gap:8px;
+  padding:10px 16px;border-radius:999px;background:rgba(14,17,28,.94);border:1px solid rgba(92,220,190,.4);
+  color:#9ff0dc;font-size:12.5px;font-weight:600;box-shadow:0 16px 44px rgba(0,0,0,.55);
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;
+}
+.fc12-toast.on{opacity:1;transform:translate(-50%,0)}
+.fc12-toast i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#7280ff,#3fd8c9);color:#06070e;flex:none}
+.fc12-toast i svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+
+@media (max-width:420px){
+  .fc12-pv{width:50px;height:36px}
+  .fc12-sheet{padding-left:12px;padding-right:12px}
+}

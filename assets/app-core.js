@@ -495,7 +495,7 @@
   var urlCache = {};
   function urlKey(song, br) { return song.src + ':' + song.id + ':' + (br || 'auto'); }
   function invalidateURL(song) {
-    [0, 128000, 320000].forEach(function (br) { delete urlCache[urlKey(song, br)]; });
+    [0, 128000, 192000, 320000, 999000].forEach(function (br) { delete urlCache[urlKey(song, br)]; });
   }
   function ncmPlayUrl(id, br) {
     return ncm('/song/url', { id: id, br: br }).then(function (j) {
@@ -605,7 +605,10 @@
   function songURL(song, opts) {
     opts = opts || {};
     /* 网易云按码率分别缓存；QQ 直连码率由接口决定，统一 auto */
-    var wantBr = song.src === 'ncm' ? (opts.br || (SeaNet.lowBitrate() ? 128000 : 320000)) : 0;
+    /* V12.0 音质选择：优先用用户在「音质选择」里选的档位（含 Wi-Fi 自动升 / 弱网自动降） */
+    var qBr = 0;
+    try { if (w.FCQuality && w.FCQuality.effectiveBr) qBr = w.FCQuality.effectiveBr(); } catch (e) {}
+    var wantBr = song.src === 'ncm' ? (opts.br || qBr || (SeaNet.lowBitrate() ? 128000 : 320000)) : 0;
     var key = urlKey(song, wantBr);
     if (urlCache[key]) return Promise.resolve(urlCache[key]);
     if (song.src === 'qq') {
@@ -1388,7 +1391,7 @@
     playlistDetail: playlistDetail, playlistTracks: playlistTracks, account: account, ncmImportSong: ncmImportSong,
     playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: 'Fluid Cloud', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },
     current: current, setSeek: setSeek, setVol: setVol, setLoop: setLoop, setLoopLimit: setLoopLimit, audio: audio,
-    netInfo: function () { return SeaNet.snap(); }, setNetMode: setNetMode,
+    netInfo: function () { return SeaNet.snap(); }, setNetMode: setNetMode, invalidateURL: invalidateURL,
     lyric: function () { return lyr; }, loadComments: loadComments,
     backendVer: backendVer, probeRelay: probeRelay, getBVer: function () { return BV; }, ncmQR: ncmQR, ncmQRCheck: ncmQRCheck, saveNcmCookie: saveNcmCookie, saveQQCookie: saveQQCookie, qqProfile: qqProfile, qqAccount: qqAccount, qqLogout: qqLogout, ncmLogout: ncmLogout, ncmProfile: ncmProfile,
     qqQR: qqQR, qqQRCheck: qqQRCheck,
