@@ -12,6 +12,9 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var App = window.App || null;
   var audio = document.getElementById('audio');
+  var previewAudio = document.getElementById('previewAudio');
+  var preview = { key: '', tok: 0, timer: 0, stopTimer: 0, active: false };
+  var entrySkip = false;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -54,11 +57,12 @@
   /* ================= 设置 + 打击音效引擎 ================= */
   var SET_KEY = 'fc.beat.v3.settings';
   function readSettings() {
-    var d = { hit: true, vol: 85, offset: 0 };
+    var d = { hit: true, vol: 85, offset: 0, lite: false };
     var o = lsJSON(SET_KEY, null) || {};
     if (typeof o.hit === 'boolean') d.hit = o.hit;
     if (typeof o.vol === 'number') d.vol = clamp(o.vol, 0, 100);
     if (typeof o.offset === 'number') d.offset = clamp(o.offset, -100, 100);
+    if (typeof o.lite === 'boolean') d.lite = o.lite;
     return d;
   }
   var settings = readSettings();
@@ -79,16 +83,19 @@
       HS.master.connect(HS.comp); HS.comp.connect(HS.ctx.destination);
     } catch (e) { HS.ctx = null; }
   }
+  function hitBuffersReady() { return !!(HS.buffers.tap && HS.buffers.drag && HS.buffers.flick); }
   function loadHitBuffers() {
     ensureHitCtx(); if (!HS.ctx || HS.loading || HS.loaded) return;
     HS.loading = true;
     var map = { tap: 'assets/beat-hit-tap.ogg', drag: 'assets/beat-hit-drag.ogg', flick: 'assets/beat-hit-flick.ogg' };
     Object.keys(map).forEach(function (k) {
+      if (HS.buffers[k]) return;
       fetch(map[k]).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(function (ab) {
         return new Promise(function (res, rej) { try { HS.ctx.decodeAudioData(ab, res, rej); } catch (e) { rej(e); } });
-      }).then(function (buf) { HS.buffers[k] = buf; }).catch(function () {});
+      }).then(function (buf) { HS.buffers[k] = buf; if (hitBuffersReady()) { HS.loaded = true; HS.loading = false; } }).catch(function () {});
     });
-    setTimeout(function () { HS.loaded = true; HS.loading = false; }, 1200);
+    // 仅在所有采样都解码成功后才标记 loaded；超时后允许下一次手势自动重试缺失项，不再永久降级到合成音
+    setTimeout(function () { HS.loading = false; HS.loaded = hitBuffersReady(); }, 1500);
   }
   function unlockHit() {
     ensureHitCtx();
@@ -122,6 +129,65 @@
     synthHit(kind);
   }
 
+  /* ================= 15s 试听 / 横屏前置门 ================= */
+  function syncEntryRotate() {
+    var g = $('#entryRotate'); if (!g) return;
+    if (!needLandscape()) entrySkip = false; // 横过来后重置一次，下一次竖屏仍会提示
+    var show = needLandscape() && !G.active && !entrySkip;
+    g.classList.toggle('on', !!show);
+    g.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
+  function syncPreviewBtn() {
+    var b = $('#selPreview'); if (!b) return;
+    var s = selectedSong();
+    var on = !!(s && preview.active && preview.key === songKey(s));
+    b.classList.toggle('playing', on);
+    b.disabled = !s;
+    var ic = b.querySelector('i'); if (ic) ic.textContent = on ? '❚❚' : '▶';
+    var sp = b.querySelector('span'); if (sp) sp.textContent = on ? '试听中 · 点此停止' : '试听 15 秒';
+  }
+  function stopPreview() {
+    preview.tok++;
+    clearInterval(preview.timer); clearTimeout(preview.stopTimer);
+    preview.timer = 0; preview.stopTimer = 0;
+    try { if (previewAudio) { previewAudio.pause(); previewAudio.removeAttribute('src'); previewAudio.load(); } } catch (e) {}
+    preview.active = false; preview.key = '';
+    var bar = $('#selPreview .bt-prevbar i'); if (bar) bar.style.width = '0%';
+    syncPreviewBtn();
+  }
+  function previewSong(s, force) {
+    if (!s || !previewAudio) return;
+    var k = songKey(s);
+    if (preview.active && preview.key === k && !force) return; // 已经在播这首，不打断
+    if (preview.active && preview.key === k && force) { stopPreview(); return; }
+    stopPreview();
+    if (!App || !App.songURL) return;
+    var tok = ++preview.tok;
+    preview.key = k; preview.active = true;
+    var sp = $('#selPreview span'); if (sp) sp.textContent = '正在取流…';
+    var bar = $('#selPreview .bt-prevbar i'); if (bar) bar.style.width = '0%';
+    var b = $('#selPreview'); if (b) { b.classList.add('playing'); var ic = b.querySelector('i'); if (ic) ic.textContent = '…'; }
+    App.songURL(s).then(function (u) {
+      if (tok !== preview.tok) return;
+      if (!u || !u.url) throw new Error('no url');
+      try { previewAudio.pause(); } catch (e) {}
+      previewAudio.src = u.url; previewAudio.currentTime = 0; previewAudio.volume = 0.9;
+      var p = previewAudio.play();
+      if (p && p.catch) p.catch(function () { if (tok === preview.tok) { stopPreview(); toast('试听被浏览器拦截，点一下试听按钮再播'); } });
+      syncPreviewBtn();
+      preview.timer = setInterval(function () {
+        if (tok !== preview.tok) return;
+        var ct = previewAudio.currentTime || 0;
+        var bar2 = $('#selPreview .bt-prevbar i'); if (bar2) bar2.style.width = Math.min(100, ct / 15 * 100).toFixed(1) + '%';
+      }, 160);
+      clearTimeout(preview.stopTimer);
+      preview.stopTimer = setTimeout(function () { if (tok === preview.tok) stopPreview(); }, 15000);
+    }).catch(function () {
+      if (tok !== preview.tok) return;
+      stopPreview(); toast('这首歌暂时无法试听');
+    });
+  }
+
   /* ================= 本地成绩 / 最近 / RKS ================= */
   var RECENT_KEY = 'fc.beat.recent';
   var BEST_KEY = 'fc.beat.v3.best';
@@ -137,6 +203,18 @@
     return list;
   }
   function songKey(s) { return String(s.src || '') + ':' + String(s.id || s.mid || s.name || ''); }
+  var FAV_KEY = 'fc.beat.favs';
+  function readFavs() { var a = lsJSON(FAV_KEY, []); return Array.isArray(a) ? a.filter(function (x) { return x && x.name && x.src; }) : []; }
+  function isFavSong(s) { if (!s) return false; var k = songKey(s); return readFavs().some(function (x) { return songKey(x) === k; }); }
+  function toggleFavSong(s) {
+    if (!s) return false;
+    var list = readFavs(), k = songKey(s), idx = -1;
+    for (var i = 0; i < list.length; i++) { if (songKey(list[i]) === k) { idx = i; break; } }
+    if (idx >= 0) list.splice(idx, 1);
+    else list.unshift({ id: s.id || s.mid || s.name, mid: s.mid || '', src: s.src, name: s.name, artist: s.artist || '', album: s.album || '', cover: s.cover || '', dur: s.dur || 0 });
+    lsSet(FAV_KEY, list.slice(0, 50));
+    return idx < 0;
+  }
   function allBests() { var o = lsJSON(BEST_KEY, {}); return o && typeof o === 'object' ? o : {}; }
   function bestFor(song, diff) {
     var b = allBests()[songKey(song)];
@@ -236,6 +314,45 @@
     var r = rksValue();
     var e = $('#profRks'); if (e) e.textContent = r > 0 ? ('RKS ' + r.toFixed(2)) : 'RKS --';
   }
+  function renderProfileModal() {
+    var box = $('#profileBody'); if (!box) return;
+    var all = allBests(), bests = 0, fc = 0, ap = 0;
+    Object.keys(all).forEach(function (k) {
+      var o = all[k] || {};
+      Object.keys(o).forEach(function (d) { var e = o[d]; if (!e) return; bests++; if (e.fc) fc++; if (e.ap) ap++; });
+    });
+    var st = lsJSON('fc.beat.stats', { plays: 0 });
+    var rks = rksValue(), favs = readFavs();
+    var achs = [
+      { n: '初次登台', d: '完成第一首曲目', ok: (st.plays || 0) >= 1 || bests > 0 },
+      { n: '全连新星', d: '任意谱面达成 FULL COMBO', ok: fc > 0 },
+      { n: 'φ 完美主义者', d: '任意谱面达成 ALL PERFECT', ok: ap > 0 },
+      { n: '多线探索者', d: 'RKS 达到 11 或解锁 IN', ok: rks >= 11 },
+      { n: '节奏常客', d: '累计完成 10 次演奏', ok: (st.plays || 0) >= 10 },
+      { n: '曲库收藏家', d: '收藏 5 首歌曲', ok: favs.length >= 5 }
+    ];
+    var achHtml = achs.map(function (a) { return '<div class="pf-achitem' + (a.ok ? ' on' : '') + '"><i>' + (a.ok ? '✓' : '○') + '</i><div><b>' + a.n + '</b><small>' + a.d + '</small></div></div>'; }).join('');
+    var favHtml = favs.length ? favs.map(function (s, i) {
+      return '<div class="pf-favrow"><div><b>' + esc(s.name) + '</b><small>' + esc(s.artist || '未知歌手') + ' · ' + srcLabel(s.src) + '</small></div><button type="button" data-unfav="' + i + '">移除</button></div>';
+    }).join('') : '<div class="pf-empty">还没有收藏。在选歌页点「☆ 收藏」，常玩的歌就会出现在这里。</div>';
+    box.innerHTML = '<div class="pf-top"><b>' + esc(profileName()) + '</b><span>RKS ' + (rks > 0 ? rks.toFixed(2) : '--') + '</span></div>' +
+      '<div class="pf-grid"><div class="pf-box"><b>' + (st.plays || 0) + '</b><small>演奏次数</small></div><div class="pf-box"><b>' + bests + '</b><small>最佳成绩</small></div><div class="pf-box"><b>' + fc + '</b><small>全连</small></div><div class="pf-box"><b>' + ap + '</b><small>ALL PERFECT</small></div></div>' +
+      '<div class="pf-h">成就</div><div class="pf-ach">' + achHtml + '</div>' +
+      '<div class="pf-h">我的收藏 · ' + favs.length + ' 首</div><div>' + favHtml + '</div>' +
+      '<div class="pf-h">说明</div><div class="pf-empty">演奏次数、成就与收藏保存在本机；试听 TRIAL 不计入演奏次数与最佳成绩。</div>';
+    box.querySelectorAll('[data-unfav]').forEach(function (b) {
+      b.onclick = function () {
+        var i = Number(b.getAttribute('data-unfav')), list = readFavs();
+        if (!list[i]) return;
+        list.splice(i, 1); lsSet(FAV_KEY, list);
+        renderProfileModal();
+        if (state.view === 'select') { if (state.listMode === 'fav') { state.list = readFavs(); state.selIndex = Math.min(state.selIndex, Math.max(0, state.list.length - 1)); renderSelect(); } else renderSelectRight(); }
+        toast('已从收藏移除');
+      };
+    });
+  }
+  function openProfile() { if (preview.active) stopPreview(); renderProfileModal(); $('#profileModal').classList.add('on'); }
+  function closeProfile() { $('#profileModal').classList.remove('on'); }
   function renderLobbyRecent() {
     state.recent = readRecent();
     var m = $('#lobbyRecentMeta'); if (m) m.textContent = state.recent.length ? ('最近 ' + state.recent.length + ' 首 · 继续上次的谱面') : '还没有记录';
@@ -292,6 +409,7 @@
     }).join('');
   }
   function openSearch(q) {
+    if (preview.active) stopPreview();
     state.layerOpen = true;
     var layer = $('#vSearchLayer'); layer.classList.add('on'); layer.setAttribute('aria-hidden', 'false');
     var inp = $('#searchInput');
@@ -320,6 +438,7 @@
 
   /* ================= 选歌 ================= */
   function getFilteredList() {
+    if (state.listMode === 'fav') return state.list.slice();
     if (state.listMode === 'search' && state.results.ncm.length + state.results.qq.length > 0 && state.layerList.length) {
       // 搜索模式：切顶栏来源时按双源结果筛选（与弹层同一批）
       var a = state.layerList;
@@ -347,6 +466,7 @@
   }
   function showView(v) {
     state.view = v;
+    if (v !== 'select' && preview.active) stopPreview();
     ['lobby', 'select', 'ready'].forEach(function (k) {
       var el = $('#v' + k.charAt(0).toUpperCase() + k.slice(1));
       if (el) el.classList.toggle('on', k === v);
@@ -382,7 +502,7 @@
     }
     var box = $('#songList'), foot = $('#listFoot');
     if (!fl.length) {
-      box.innerHTML = '<div class="bt-empty">' + (state.listMode === 'recent' ? '还没有最近游玩记录。<br>点右上角「搜索歌曲」，搜网易云或 QQ 音乐，选一首歌现场打谱。' : '当前来源下没有歌曲，切回「双源」或重新搜索。') + '</div>';
+      box.innerHTML = '<div class="bt-empty">' + (state.listMode === 'fav' ? '还没有收藏。<br>在选歌页点「☆ 收藏」，常玩的歌就会出现在这里。' : (state.listMode === 'recent' ? '还没有最近游玩记录。<br>点右上角「搜索歌曲」，搜网易云或 QQ 音乐，选一首歌现场打谱。' : '当前来源下没有歌曲，切回「双源」或重新搜索。')) + '</div>';
       if (foot) foot.textContent = '搜索网易云或 QQ 音乐，选一首歌现场打谱';
     } else {
       var curSel = selectedSong();
@@ -392,12 +512,13 @@
         var gd = best ? gradeOf(best.score, best).label : '—';
         var gcls = best ? gradeOf(best.score, best).cls : '';
         var lv = best ? (best.level ? best.level.toFixed(1) : '') : '';
+        var cov = s.cover ? '<img class="rthumb" src="' + esc(s.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : '<span class="rthumb fb">♪</span>';
         return '<button type="button" class="bt-row' + (on ? ' on' : '') + '" data-ri="' + i + '">' +
-          '<span class="idx">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
-          '<span class="tt"><b>' + esc(s.name) + '</b><small>' + esc(s.artist || '未知歌手') + ' · ' + srcLabel(s.src) + ' · ' + (s.dur ? fmtDur(s.dur) : '--:--') + '</small></span>' +
+          cov +
+          '<span class="tt"><b><em class="ridx">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</em>' + esc(s.name) + '</b><small>' + esc(s.artist || '未知歌手') + ' · ' + srcLabel(s.src) + ' · ' + (s.dur ? fmtDur(s.dur) : '--:--') + '</small></span>' +
           '<span class="rr"><span class="gd ' + gcls + '">' + gd + '</span><span class="lv">' + (lv ? 'Lv.' + lv : 'AI') + '</span></span></button>';
       }).join('');
-      if (foot) foot.textContent = (state.listMode === 'search' ? '双源搜索结果' : '最近演奏') + ' · 共 ' + fl.length + ' 首 · 选中后点大白三角现场打谱';
+      if (foot) foot.textContent = (state.listMode === 'search' ? '双源搜索结果' : state.listMode === 'fav' ? '我的收藏' : '最近演奏') + ' · 共 ' + fl.length + ' 首 · 选中后点大白三角现场打谱';
     }
     renderSelectRight();
   }
@@ -409,8 +530,11 @@
       $('#selName').textContent = '—'; $('#selArtist').textContent = '—'; $('#selSource').textContent = 'WAITING FOR A SONG';
       $('#selBadge').textContent = 'NETEASE / QQ';
       $('#selDiffs').innerHTML = ''; $('#selDiffName').textContent = 'EZ 1.0 →'; $('#selBest').textContent = '选择难度后现场打谱';
+      var fbtn0 = $('#selFav'); if (fbtn0) { fbtn0.classList.remove('on'); fbtn0.textContent = '☆ 收藏'; fbtn0.setAttribute('aria-pressed', 'false'); }
+      if (preview.active) stopPreview(); else syncPreviewBtn();
       return;
     }
+    if (preview.active && preview.key !== songKey(s)) stopPreview();
     if (s.cover) {
       img.onload = function () { img.classList.add('on'); if (fb) fb.style.display = 'none'; };
       img.onerror = function () { img.classList.remove('on'); if (fb) fb.style.display = 'grid'; };
@@ -429,13 +553,18 @@
     $('#selDiffName').textContent = state.selDiff + ' · ' + bd.sub;
     var bestSel = bestFor(s, state.selDiff);
     $('#selBest').textContent = bestSel ? ('最高分 ' + padScore(bestSel.score) + ' · ' + gradeOf(bestSel.score, bestSel).label + (bestSel.level ? ' · Lv.' + bestSel.level.toFixed(1) : '')) : '尚未游玩 · 点击开始现场 AI 打谱';
+    var fbtn = $('#selFav'); if (fbtn) { var favOn = isFavSong(s); fbtn.classList.toggle('on', favOn); fbtn.setAttribute('aria-pressed', favOn ? 'true' : 'false'); fbtn.textContent = favOn ? '★ 已收藏' : '☆ 收藏'; }
+    syncPreviewBtn();
   }
   function pickSelectRow(i) {
     var fl = getFilteredList();
     var s = fl[i]; if (!s) return;
+    var same = selectedSong() && songKey(selectedSong()) === songKey(s);
     state.selIndex = state.list.indexOf(s);
-    state.selDiff = defaultDiff(s);
+    if (!same) state.selDiff = defaultDiff(s);
     renderSelect();
+    // 选中即试听 15 秒（同一首不打断；点试听按钮可暂停/继续）
+    previewSong(s, false);
   }
   function pickLayerRow(i) {
     var s = state.layerList[i]; if (s) pickFromLayer(s);
@@ -624,30 +753,66 @@
     if (a >= 7 && a <= 8) return 1;
     return 0;
   }
-  function buildChart(rd, diffKey, endT) {
+  var DENSITY = {
+    soft: { label: '保守', mult: 0.72 },
+    std: { label: '标准', mult: 1.0 },
+    hard: { label: '狂暴', mult: 1.35 }
+  };
+  function buildChart(rd, diffKey, endT, density, salt) {
     endT = Math.max(4, Math.min(endT, rd.dur || 600));
     var bpm = rd.analysis && rd.analysis.bpm ? rd.analysis.bpm : 120;
     var beat = 60 / bpm;
     var beats = (rd.analysis && rd.analysis.ok && rd.analysis.beats && rd.analysis.beats.length) ? rd.analysis.beats.slice() : [];
     if (beats.length < 8) { beats = []; for (var s = 0.35; s < Math.min(rd.dur || 600, 240); s += beat) beats.push(Math.round(s * 1000) / 1000); }
     var firstIdx = 0; while (firstIdx < beats.length && beats[firstIdx] < 1.0) firstIdx++;
-    // 从第 firstIdx 个拍起，每 4 拍一个小节
     var startBeatTime = beats[firstIdx] || 1.0;
     var lineCount = diffKey === 'EZ' ? 1 : (diffKey === 'HD' ? 2 : (diffKey === 'IN' ? 3 : 4));
-    var bank = PAT[diffKey], rand = mulberry32(hashStr(songKey(rd.song)) + diffKey.charCodeAt(0) * 97);
-    var notes = [], bars = Math.floor((endT - startBeatTime - 0.35) / (beat * 4));
+    if (density !== 'soft' && density !== 'std' && density !== 'hard') density = (rd && rd.density) || 'std';
+    if (salt == null) salt = (rd && rd.seedSalt) || 0;
+    var densMul = DENSITY[density].mult;
+    var saltMix = salt ? (Math.imul((salt + 7) | 0, 2654435761) >>> 0) : 0;
+    var bank = PAT[diffKey], notes = [];
+    var rand = mulberry32((hashStr(songKey(rd.song)) + diffKey.charCodeAt(0) * 97 + saltMix) >>> 0);
+    // 加花使用独立随机序列：避免密度档位不同导致基础音符 U 轴错位，确保 狂暴 >= 标准 >= 保守
+    var fillRand = mulberry32((hashStr(songKey(rd.song)) + diffKey.charCodeAt(0) * 193 + saltMix + 977) >>> 0);
+    var bars = Math.floor((endT - startBeatTime - 0.35) / (beat * 4));
+    function nearSame(line, u, t) {
+      for (var i = 0; i < notes.length; i++) {
+        var o = notes[i];
+        if (o.line !== line) continue;
+        if (o.type === 'hold' && t > o.t - 0.07 && t < o.t + o.dur + 0.07 && Math.abs(o.u - u) < 0.05) return true;
+        if (Math.abs(o.t - t) < 0.07 && Math.abs(o.u - u) < 0.05) return true;
+      }
+      return false;
+    }
+    function pushNote(type, t, dur, line, u) {
+      if (t < 0.6 || t > endT - 0.16) return null;
+      line = clamp(Math.round(line), 0, lineCount - 1);
+      u = clamp(u, U_POS[0], U_POS[U_POS.length - 1]);
+      if (nearSame(line, u, t)) return null;
+      if (type === 'hold') { dur = Math.max(0.25, Math.min(dur || 0.4, endT - t - 0.08)); if (dur < 0.2) return null; }
+      var n = { type: type, t: Math.round(t * 1000) / 1000, dur: type === 'hold' ? Math.round(dur * 1000) / 1000 : 0, line: line, u: Math.round(u * 1000) / 1000, judged: false, done: false, result: null, holding: false };
+      notes.push(n); return n;
+    }
+    var barMeta = [];
     for (var bar = 0; bar < bars; bar++) {
       var barT = startBeatTime + bar * beat * 4;
       var line = pickLineForBar(diffKey, bar) % lineCount;
-      var pat = bank[bar % bank.length];
+      var pat = bank[(bar + (salt ? (Math.abs(salt) % bank.length) : 0)) % bank.length];
       var uBase = (bar * 2 + Math.floor(rand() * 2)) % U_POS.length;
+      var barHasHold = false;
       for (var j = 0; j < pat.length; j++) {
         var it = pat[j];
+        if (it.type === 'hold') barHasHold = true;
+        // 密度：保守抽掉部分非 Hold 音符；标准保持原密度；狂暴全保留并在第二阶段加花
+        if (density === 'soft' && it.type !== 'hold' && !it.chord && pat.length > 5 && (j % 4 === 3)) continue;
         var t = barT + it.b * beat;
+        if (t < 0.7 || t > endT - 0.22) continue;
         var dur = it.dur ? it.dur * beat : 0;
-        if (it.type === 'hold') dur = Math.max(0.35, Math.min(dur, endT - t - 0.15));
-        if (t < 0.6 || t > endT - 0.22) continue;
-        if (it.type === 'hold' && t + dur > endT - 0.05) dur = Math.max(0.25, endT - 0.05 - t);
+        if (it.type === 'hold') {
+          dur = Math.max(0.3, Math.min(dur, endT - t - 0.1));
+          if (t + dur > endT - 0.03) dur = Math.max(0.2, endT - 0.03 - t);
+        }
         var u;
         if (it.type === 'hold') u = U_POS[(uBase + bar + j) % U_POS.length];
         else if (it.type === 'drag') u = U_POS[(uBase + 1 + (j % 2)) % U_POS.length];
@@ -655,21 +820,71 @@
           u = U_POS[(uBase + Math.floor(rand() * U_POS.length)) % U_POS.length];
           if (it.chord) {
             var u2 = U_POS[(U_POS.indexOf(u) + 2) % U_POS.length];
-            notes.push({ type: it.type, t: Math.round(t * 1000) / 1000, dur: 0, line: line, u: u2, judged: false, done: false, result: null, holding: false });
+            pushNote(it.type, t, 0, line, u2);
             u = U_POS[(U_POS.indexOf(u) + 4) % U_POS.length];
           }
         }
-        notes.push({ type: it.type, t: Math.round(t * 1000) / 1000, dur: Math.round(dur * 1000) / 1000, line: line, u: Math.round(u * 1000) / 1000, judged: false, done: false, result: null, holding: false });
+        pushNote(it.type, t, dur, line, u);
       }
-      // 非主判定线的换线小节：在高潮段补一个跨线组合键，更接近 Phigros 多线手感
-      if (diffKey !== 'EZ' && line !== 0 && bar % 8 === 8 % 8 && bar > 0) {
+      // 跨线组合键：主判定线与副判定线同时出键，贴近 Phigros 多线手感
+      if (diffKey !== 'EZ' && line !== 0 && bar % 8 === 0 && bar > 0) {
         var ct = barT + 2 * beat;
-        if (ct < endT - 0.5) notes.push({ type: 'tap', t: Math.round(ct * 1000) / 1000, dur: 0, line: 0, u: U_POS[(bar + 2) % U_POS.length], judged: false, done: false, result: null, holding: false });
+        pushNote('tap', ct, 0, 0, U_POS[(bar + 2) % U_POS.length]);
+        pushNote('tap', ct, 0, line, U_POS[(bar + 5) % U_POS.length]);
+      }
+      barMeta.push({ barT: barT, bar: bar, line: line, hold: barHasHold });
+    }
+    // 第二阶段：官方常见组合键型加花（楼梯 / 交互 / 黄键 Drag 链 / 双押阵 / Flick 群）
+    // 所有基础音符先生成完毕，加花只追加不删除，并每小节固定消耗 8 次随机数，保证 狂暴 ⊇ 标准 ⊇ 保守
+    var fillBase = diffKey === 'EZ' ? 0 : diffKey === 'HD' ? 0.34 : diffKey === 'IN' ? 0.52 : 0.7;
+    for (var bi = 0; bi < barMeta.length; bi++) {
+      var meta = barMeta[bi];
+      var roll = fillRand(), style = Math.floor(fillRand() * 5);
+      var r1 = fillRand(), r2 = fillRand(), r3 = fillRand(), r4 = fillRand(), r5 = fillRand(), r6 = fillRand();
+      if (diffKey === 'EZ' || (meta.hold && lineCount < 2) || roll >= fillBase * densMul) continue;
+      var fillLine = (lineCount > 1 && !meta.hold) ? ((meta.line + 1) % lineCount) : meta.line;
+      var fs = meta.barT + 2 * beat;
+      if (style === 0) {
+        // 楼梯：等距上行，判定线不动、音符在线上平移
+        var cnt = diffKey === 'HD' ? 4 : 6;
+        var step = diffKey === 'HD' ? beat * 0.5 : beat * 0.25;
+        var startU = Math.floor(r1 * 3);
+        for (var q = 0; q < cnt; q++) { if (fs + q * step > endT - 1.3) break; pushNote('tap', fs + q * step, 0, fillLine, U_POS[(startU + q) % U_POS.length]); }
+      } else if (style === 1) {
+        // 交互 / 颤音：左右两列快速交替
+        var ua = U_POS[2 + Math.floor(r1 * 2)], ub = U_POS[4 + Math.floor(r2 * 3)];
+        if (ub === ua) ub = U_POS[(U_POS.indexOf(ua) + 2) % U_POS.length];
+        var ccnt = diffKey === 'HD' ? 4 : 8, cstep = beat * 0.25;
+        for (var q2 = 0; q2 < ccnt; q2++) { if (fs + q2 * cstep > endT - 1.0) break; pushNote('tap', fs + q2 * cstep, 0, fillLine, q2 % 2 ? ub : ua); }
+      } else if (style === 2) {
+        // 黄键 Drag 链：蛇形滑过，自动 Perfect 不中断连击
+        var dcnt = diffKey === 'HD' ? 4 : 6, dstep = beat * 0.25, dir = r1 < 0.5 ? 1 : -1, du0 = dir > 0 ? 1 : U_POS.length - 2;
+        for (var q3 = 0; q3 < dcnt; q3++) { var du = U_POS[clamp(du0 + dir * q3, 0, U_POS.length - 1)]; if (fs + q3 * dstep > endT - 1.1) break; pushNote('drag', fs + q3 * dstep, 0, fillLine, du); }
+      } else if (style === 3) {
+        // 双押阵：蓝键 + 红 Flick 叠押（HD 用双蓝）
+        var chordCnt = diffKey === 'IN' || diffKey === 'AT' ? 2 : 1;
+        for (var q4 = 0; q4 < chordCnt; q4++) {
+          var ct2 = fs + q4 * beat;
+          if (ct2 > endT - 1.2) break;
+          var ubc = U_POS[Math.floor((q4 ? r4 : r3) * U_POS.length)];
+          pushNote('tap', ct2, 0, fillLine, ubc);
+          pushNote(diffKey === 'HD' ? 'tap' : 'flick', ct2, 0, fillLine, U_POS[(U_POS.indexOf(ubc) + 3) % U_POS.length]);
+        }
+      } else {
+        // Flick 群：连续红键划键，AT 更密
+        var fcnt = diffKey === 'HD' ? 2 : (diffKey === 'IN' ? 3 : 4), fstep = beat * (diffKey === 'AT' ? 0.25 : 0.5);
+        var fu = Math.floor(r1 * 2);
+        for (var q5 = 0; q5 < fcnt; q5++) { if (fs + q5 * fstep > endT - 1.0) break; pushNote('flick', fs + q5 * fstep, 0, fillLine, U_POS[(fu + q5 * 2) % U_POS.length]); }
       }
     }
     notes.sort(function (a, b) { return a.t - b.t || a.line - b.line || a.u - b.u; });
     var lv = rd.constMap ? rd.constMap[diffKey] : 1;
-    return { diff: diffKey, notes: notes, lines: buildLines(diffKey, endT), endT: endT, count: notes.length, level: lv, source: 'ai', ai: true, trial: !!rd.trial };
+    // 密度对体感定数做小幅修正，并保持官方常用区间：EZ 1–7 / HD 3–12 / IN 7–15 / AT 13–16.5
+    var lvAdj = density === 'hard' ? (diffKey === 'EZ' ? 0.2 : diffKey === 'AT' ? 0.1 : 0.3) : density === 'soft' ? (diffKey === 'EZ' ? -0.1 : -0.3) : 0;
+    var lvMin = diffKey === 'AT' ? 13 : diffKey === 'IN' ? 7 : diffKey === 'HD' ? 3.5 : 1;
+    var lvMax = diffKey === 'AT' ? 16.5 : diffKey === 'IN' ? 15 : diffKey === 'HD' ? 12 : 7;
+    lv = Math.round(clamp(lv + lvAdj, lvMin, lvMax) * 10) / 10;
+    return { diff: diffKey, notes: notes, lines: buildLines(diffKey, endT), endT: endT, count: notes.length, level: lv, source: 'ai', ai: true, trial: !!rd.trial, density: density };
   }
 
   /* ================= .pec 官方谱面本地导入 ================= */
@@ -738,26 +953,41 @@
     var rd = state.ready; if (!rd) return;
     var endT = chartLen(rd, rd.len);
     rd.charts = {};
-    DIFF_KEYS.forEach(function (d) { rd.charts[d] = buildChart(rd, d, endT); });
+    DIFF_KEYS.forEach(function (d) { rd.charts[d] = buildChart(rd, d, endT, rd.density || 'std', rd.seedSalt || 0); });
     if (rd.pecImport && rd.pecImport.diff) rd.charts[rd.pecImport.diff] = rd.pecImport.chart;
     // 锁定状态可能因成绩变化：重新判断当前难度
     if (!rd.trial && !isUnlocked(rd.song, rd.diff, rd) && !rd.pecImport) rd.diff = defaultDiff(rd.song, rd);
   }
   function getChart(rd, diff) { return rd.charts[diff]; }
+  function cancelReady() {
+    state.readyTok++; state.ready = null;
+    if (state.list && state.list.length) { showView('select'); renderSelect(); }
+    else enterSelect('recent');
+  }
+  function bindReadyCancel() {
+    var rb = $('#readyBack'); if (rb) rb.onclick = cancelReady;
+  }
   function renderReadyLoading(msg) {
     var box = $('#readyBody');
     box.innerHTML = '<button type="button" class="bt-backlink" id="readyBack">‹ 返回选歌</button>' +
       '<div class="bt-panel" style="margin-top:20px"><div class="bt-kicker"><i></i> ANALYZING</div><h3>' + esc(msg || '正在取流并分析节奏…') + '</h3><div class="bt-rnote">先探测音频时长与试听标记，再分析真实 BPM 与拍点相位；跨域受限时会降级到 120 BPM 网格并明确标注。</div></div>';
+    bindReadyCancel();
+  }
+  function chartStat(ch) {
+    var st = { tap: 0, drag: 0, flick: 0, hold: 0 };
+    ((ch && ch.notes) || []).forEach(function (n) { if (st[n.type] != null) st[n.type]++; });
+    return 'Tap ' + st.tap + ' · Drag ' + st.drag + ' · Flick ' + st.flick + ' · Hold ' + st.hold;
   }
   function prepareSong(song, preferredDiff) {
     if (!song) return;
+    if (preview.active) stopPreview();
     var my = ++state.readyTok;
     state.ready = null;
     showView('ready');
     renderReadyLoading('正在准备《' + (song.name || '歌曲') + '》…');
     if (!App) { toast('App 未加载，请刷新'); return; }
     unlockHit();
-    var rd = { song: song, url: '', trial: false, cap: 0, dur: 0, analysis: null, charts: {}, diff: preferredDiff || 'IN', len: 'full', constMap: {}, pecImport: null, loading: true, coverErr: false };
+    var rd = { song: song, url: '', trial: false, cap: 0, dur: 0, analysis: null, charts: {}, diff: preferredDiff || 'IN', len: 'full', constMap: {}, pecImport: null, loading: true, coverErr: false, density: 'std', seedSalt: 0 };
     state.ready = rd;
     App.songURL(song).then(function (u) {
       if (my !== state.readyTok) return;
@@ -804,7 +1034,7 @@
         '<div class="bt-panel" style="margin-top:20px"><div class="bt-kicker"><i></i> CANNOT START</div><h3>这首歌暂时不能开打</h3>' +
         '<div class="bt-rnote">' + esc(msg) + ' · 换一首歌，或先在 Fluid Cloud 登录网易云 / QQ 音乐后再来。</div>' +
         '<div class="bt-rgo"><button type="button" class="bt-chip on" id="readyRetry">重试</button><button type="button" class="bt-chip" id="readyToSearch">搜索别的歌</button></div></div>';
-      var rb = $('#readyBack'); if (rb) rb.onclick = function () { if (state.list.length) { showView('select'); } else enterSelect('recent'); };
+      bindReadyCancel();
       var rt = $('#readyRetry'); if (rt) rt.onclick = function () { prepareSong(song, preferredDiff); };
       var rs = $('#readyToSearch'); if (rs) rs.onclick = function () { enterSelect('search'); openSearch(state.lastQuery || (song.name || '') + ' ' + (song.artist || '')); };
     });
@@ -843,6 +1073,10 @@
     }
     var cur = getChart(rd, rd.diff);
     var canGo = !!cur;
+    var densChips = ['soft', 'std', 'hard'].map(function (k) {
+      return '<button type="button" class="bt-chip' + ((rd.density || 'std') === k ? ' on' : '') + '" data-rdens="' + k + '">' + DENSITY[k].label + '</button>';
+    }).join('');
+    var statLine = cur ? ('当前 ' + rd.diff + ' · ' + cur.count + ' notes · ' + chartStat(cur) + (cur.ai ? ' · 密度 ' + DENSITY[rd.density || 'std'].label + (rd.seedSalt ? ' · 重打谱 #' + rd.seedSalt : '') : ' · 官方 .pec')) : '';
     var box = $('#readyBody');
     box.innerHTML =
       '<button type="button" class="bt-backlink" id="readyBack">‹ 返回选歌</button>' +
@@ -855,6 +1089,8 @@
       '<div class="bt-rgrid">' +
         '<div class="bt-panel"><h3>AI 四难度打谱报告</h3>' + rows +
           '<div class="bt-rnote">难度区间遵循官方常用范围：EZ 1–7 / HD 3–12 / IN 7–15 / AT 13–16.5；定数由 BPM、能量与时长估算。' + (rd.trial ? ' 试听谱不参与定数、不写最佳成绩与 RKS。' : '') + '</div>' +
+          '<div class="bt-density"><b>AI 打谱密度</b><div class="bt-lenrow">' + densChips + '</div><button type="button" class="bt-chip" id="readyRegen">↻ 重新打谱</button><button type="button" class="bt-chip" id="readyExport">导出谱面 JSON</button></div>' +
+          '<div class="bt-rnote" id="chartStat">' + esc(statLine) + '</div>' +
           '<div class="bt-rgo">' +
             '<button type="button" class="bt-bigplay" id="readyPlay" ' + (canGo ? '' : 'disabled') + '><i>▷</i><b>开始游玩 ' + rd.diff + (rd.trial ? ' · TRIAL' : ' Lv.' + (cur ? cur.level.toFixed(1) : '—')) + '</b></button>' +
             '<span class="bt-fine">' + (rd.trial ? 'TRIAL：不计定数 · 不记成绩' : '开始前会先确认横屏；支持键盘 / 触屏 / 鼠标') + '</span>' +
@@ -870,7 +1106,33 @@
             '<input type="file" id="pecFile" accept=".pec,.json,application/json,text/plain"><div class="bt-fine" id="pecMsg">' + (rd.pecImport ? ('已载入 .pec · ' + rd.pecImport.chart.count + ' notes · 覆盖 ' + rd.pecImport.diff) : '未导入，使用 AI 生成 · 非官方谱面') + '</div></div>' +
         '</div>' +
       '</div>';
-    $('#readyBack').onclick = function () { if (state.list.length) { showView('select'); renderSelect(); } else { enterSelect('recent'); } };
+    bindReadyCancel();
+    $$('#readyBody [data-rdens]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-rdens');
+        if (rd.density === k) return;
+        rd.density = k;
+        if (rd.pecImport && rd.pecImport.diff === rd.diff) toast('当前难度正在使用官方 .pec 谱，密度仅影响 AI 谱');
+        rebuildReadyCharts(); renderReady();
+      };
+    });
+    var rg = $('#readyRegen'); if (rg) rg.onclick = function () {
+      rd.seedSalt = (rd.seedSalt || 0) + 1;
+      rebuildReadyCharts(); renderReady();
+      toast(rd.pecImport && rd.pecImport.diff === rd.diff ? '已重新生成 AI 谱 · 当前仍使用 .pec' : '已重新打谱 · 新种子 #' + rd.seedSalt);
+    };
+    var exb = $('#readyExport'); if (exb) exb.onclick = function () {
+      var c2 = getChart(rd, rd.diff); if (!c2) return;
+      try {
+        var pack = { format: 'fluid-beat-chart', version: 1, exportedAt: new Date().toISOString(), song: { name: s.name, artist: s.artist || '', src: s.src }, diff: rd.diff, level: c2.level, ai: !!c2.ai, density: c2.density || rd.density || '', count: c2.notes.length, endT: c2.endT, notes: c2.notes.map(function (n) { return { type: n.type, t: n.t, dur: n.dur, line: n.line, u: n.u }; }), lines: c2.lines };
+        var blob = new Blob([JSON.stringify(pack)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = 'fluid-beat-' + String(s.name || 'chart').replace(/[\\/:*?"<>|]/g, '_').slice(0, 24) + '-' + rd.diff + '.json';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 400);
+        toast('谱面 JSON 已导出（仅谱面数据，不含音频）');
+      } catch (e) { toast('导出失败'); }
+    };
     $$('#readyBody [data-rdiff]').forEach(function (b) {
       b.onclick = function () {
         var d = b.getAttribute('data-rdiff');
@@ -907,17 +1169,87 @@
     };
   }
 
-  /* ================= 音效设置弹层 ================= */
+  /* ================= 音效设置弹层 + 自动延迟校准 ================= */
+  var cal = { active: false, beats: [], taps: [], timers: [], finishTimer: 0, count: 6 };
+  function playCalTick() {
+    ensureHitCtx(); if (!HS.ctx) return;
+    try {
+      var t = HS.ctx.currentTime, o = HS.ctx.createOscillator(), g = HS.ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(1320, t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      o.connect(g); g.connect(HS.ctx.destination); o.start(t); o.stop(t + 0.08);
+    } catch (e) { synthHit('tap'); }
+  }
+  function updateCalUI() {
+    var cnt = $('#calTap small'); if (cnt) cnt.textContent = '已记录 ' + Math.min(cal.taps.length, cal.count) + ' / ' + cal.count;
+  }
+  function stopCalibration(msg) {
+    cal.active = false;
+    cal.timers.forEach(clearTimeout); cal.timers = [];
+    clearTimeout(cal.finishTimer); cal.finishTimer = 0;
+    var pad = $('#calPad'); if (pad) { pad.classList.remove('on'); pad.setAttribute('aria-hidden', 'true'); }
+    var btn = $('#setCalibrate'); if (btn) btn.textContent = '开始校准';
+    if (msg) { var tip = $('#calTip'); if (tip) tip.textContent = msg; }
+  }
+  function finishCalibration() {
+    if (!cal.active) return;
+    var deltas = [], used = {};
+    cal.taps.forEach(function (tp) {
+      for (var i = 0; i < cal.beats.length; i++) {
+        if (used[i]) continue;
+        var d = tp - cal.beats[i];
+        if (d >= -90 && d <= 520) { used[i] = 1; deltas.push(d); break; }
+      }
+    });
+    if (deltas.length < 3) { stopCalibration('校准取消：有效敲击不足 3 次，请再试一次。'); return; }
+    var use = deltas.slice();
+    if (use.length >= 5) { use.sort(function (a, b) { return a - b; }); use = use.slice(1, -1); }
+    var avg = 0; use.forEach(function (d) { avg += d; }); avg /= use.length;
+    var off = clamp(Math.round(avg / 5) * 5, -100, 100);
+    settings.offset = off; saveSettings(); syncSettingsUI();
+    stopCalibration('校准完成：平均偏差 ' + (avg >= 0 ? '+' : '') + Math.round(avg) + ' ms，谱面延时已设为 ' + (off > 0 ? '+' : '') + off + ' ms（可再用滑杆微调）。');
+    toast('自动校准完成 · 谱面延时 ' + (off > 0 ? '+' : '') + off + ' ms');
+  }
+  function startCalibration() {
+    unlockHit(); stopCalibration();
+    cal.active = true; cal.beats = []; cal.taps = [];
+    var pad = $('#calPad'); if (pad) { pad.classList.add('on'); pad.setAttribute('aria-hidden', 'false'); }
+    var btn = $('#setCalibrate'); if (btn) btn.textContent = '取消校准';
+    var tip = $('#calTip'); if (tip) tip.textContent = '准备… 听到「哒」声立刻点下方按钮，共 6 下。';
+    updateCalUI();
+    var lead = 1000, iv = 620;
+    for (var i = 0; i < 6; i++) {
+      (function (idx) {
+        cal.timers.push(setTimeout(function () {
+          if (!cal.active) return;
+          cal.beats.push(performance.now()); playCalTick();
+          var tp = $('#calTip'); if (tp) tp.textContent = '第 ' + (idx + 1) + ' / 6 拍 · 听到「哒」声就点按钮';
+        }, lead + idx * iv));
+      })(i);
+    }
+    cal.finishTimer = setTimeout(function () { if (cal.active) finishCalibration(); }, lead + 5 * iv + 900);
+  }
+  function calibrationTap() {
+    if (!cal.active) return;
+    if (!cal.beats.length) { updateCalUI(); return; }
+    cal.taps.push(performance.now());
+    updateCalUI();
+    if (cal.taps.length >= cal.count) {
+      clearTimeout(cal.finishTimer);
+      cal.finishTimer = setTimeout(function () { if (cal.active) finishCalibration(); }, 420);
+    }
+  }
   function syncSettingsUI() {
     var tog = $('#setHitToggle'); if (tog) { tog.classList.toggle('on', settings.hit); tog.setAttribute('aria-checked', settings.hit ? 'true' : 'false'); }
+    var lt = $('#setLiteToggle'); if (lt) { lt.classList.toggle('on', !!settings.lite); lt.setAttribute('aria-checked', settings.lite ? 'true' : 'false'); }
     var vol = $('#setVol'); if (vol) vol.value = settings.vol;
     var vv = $('#setVolVal'); if (vv) vv.textContent = settings.vol;
     var off = $('#setOffset'); if (off) off.value = settings.offset;
     var ov = $('#setOffsetVal'); if (ov) ov.textContent = settings.offset;
     applyHitVolume();
   }
-  function openSettings() { syncSettingsUI(); $('#settingsModal').classList.add('on'); }
-  function closeSettings() { $('#settingsModal').classList.remove('on'); }
+  function openSettings() { if (preview.active) stopPreview(); syncSettingsUI(); $('#settingsModal').classList.add('on'); }
+  function closeSettings() { if (cal.active) stopCalibration('已取消校准。'); $('#settingsModal').classList.remove('on'); }
 
   /* ================= 游戏引擎 ================= */
   var G = {
@@ -925,7 +1257,8 @@
     rd: null, diff: 'IN', len: 'full', chart: null, notes: [], lines: [], total: 0, duration: 0,
     counts: { perfect: 0, good: 0, bad: 0, miss: 0 }, combo: 0, maxCombo: 0, early: 0, late: 0,
     fx: [], holds: {}, pointers: {}, lastT: 0, raf: 0, startedAt: 0, pauseArmedAt: 0, pauseHintTimer: 0,
-    bg: null, bgImg: null, coverImg: null, W: 0, H: 0, dpr: 1, autoPlayTried: 0, trial: false, result: null
+    bg: null, bgImg: null, coverImg: null, W: 0, H: 0, dpr: 1, autoPlayTried: 0, trial: false, result: null,
+    judgeFx: null, hudCombo: -1, lite: false, autoLite: false, fpsAcc: 0, fpsN: 0, fpsLast: 0
   };
   var canvas = null, ctx = null;
 
@@ -944,7 +1277,8 @@
     if (!canvas) return;
     var W = window.innerWidth || 960, H = window.innerHeight || 540;
     G.W = W; G.H = H;
-    G.dpr = Math.min(2, window.devicePixelRatio || 1);
+    G.lite = !!(settings.lite || G.autoLite);
+    G.dpr = G.lite ? 1 : Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.max(1, Math.round(W * G.dpr));
     canvas.height = Math.max(1, Math.round(H * G.dpr));
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
@@ -1014,6 +1348,8 @@
     G.notes = cloneNotes(chart.notes); G.lines = chart.lines; G.total = G.notes.length;
     G.counts = { perfect: 0, good: 0, bad: 0, miss: 0 }; G.combo = 0; G.maxCombo = 0; G.early = 0; G.late = 0;
     G.fx = []; G.holds = {}; G.pointers = {}; G.lastT = 0; G.pauseArmedAt = 0; G.trial = !!rd.trial; G.result = null;
+    G.judgeFx = null; G.hudCombo = -1; G.fpsAcc = 0; G.fpsN = 0; G.fpsLast = 0;
+    if (preview.active) stopPreview();
     G.duration = Math.min(chart.endT, rd.dur || chart.endT); G.startT = 0;
     G.bgImg = rd.coverImg || null; buildGameBg();
     var ov = $('#gameOv'); ov.classList.add('on'); ov.setAttribute('aria-hidden', 'false');
@@ -1046,7 +1382,7 @@
     G.waitingRotate = false;
     unlockHit();
     try { audio.currentTime = 0; } catch (e) {}
-    G.playing = true; G.lastT = 0; G.startedAt = performance.now();
+    G.playing = true; G.lastT = 0; G.startedAt = performance.now(); G.fpsAcc = 0; G.fpsN = 0; G.fpsLast = 0;
     try {
       var p = audio.play();
       if (p && p.catch) p.catch(function () { onAudioBlocked(); });
@@ -1081,6 +1417,16 @@
       drawFrame(G.lastT || 0);
       return;
     }
+    // 自动低端机模式：连续 90 帧平均帧间隔 > 27ms（<37fps）时切到流畅渲染
+    var pnow = performance.now();
+    if (G.fpsLast) {
+      G.fpsAcc += pnow - G.fpsLast; G.fpsN++;
+      if (G.fpsN >= 90) {
+        var avgF = G.fpsAcc / G.fpsN; G.fpsAcc = 0; G.fpsN = 0;
+        if (avgF > 27 && !G.lite && !G.autoLite) { G.autoLite = true; resizeCanvas(); toast('检测到掉帧，已自动开启流畅渲染'); }
+      }
+    }
+    G.fpsLast = pnow;
     var at = 0; try { at = audio.currentTime || 0; } catch (e) {}
     var t = Math.max(0, at - (settings.offset || 0) / 1000);
     if (at === 0 && audio.paused && !audio.ended) {
@@ -1117,22 +1463,24 @@
     else if (res === 'bad') G.counts.bad++;
     if (res === 'perfect' || res === 'good' || res === 'bad') { if (dt < 0) G.early++; else G.late++; }
     addCombo(res);
+    G.judgeFx = { res: res, born: t, kind: n.type };
     if (n.type === 'hold' && res !== 'bad') {
       n.holding = true; n.done = false; n.holdEnd = n.t + (n.dur || 0.2);
     } else {
       n.done = true; n.holding = false;
     }
   }
-  function pressHit(pid, x, y) {
+  function pressHit(pid, x, y, opts) {
     if (!G.active || G.ended || G.finished || G.waitingRotate) return;
     if (!G.playing) { ensureAudioPlaying(); return; }
     if (G.paused) return;
     var t = currentT();
+    var allowFlick = !(opts && opts.noFlick); // 触屏/鼠标按下不判定 Flick，必须划动；键盘与测试接口可替代划动
     var best = null, bd = 1e9;
     for (var i = 0; i < G.notes.length; i++) {
       var n = G.notes[i];
       if (n.judged || n.done) continue;
-      if (n.type !== 'tap' && n.type !== 'flick' && n.type !== 'hold') continue;
+      if (n.type !== 'tap' && n.type !== 'hold' && !(allowFlick && n.type === 'flick')) continue;
       var dt = t - n.t;
       if (dt > 0.19) continue;
       if (dt < -0.181) continue;
@@ -1163,6 +1511,7 @@
       if (prev && G.counts[prev] > 0) G.counts[prev]--;
       G.counts.miss++; G.combo = 0;
       n.result = 'miss'; n.done = true; n.holding = false;
+      G.judgeFx = { res: 'miss', born: t, kind: 'hold' };
       if (!silent) spawnFX(n, t, 'miss', 'miss', false);
       updateHUD(t);
     } else completeHold(n, t);
@@ -1178,6 +1527,7 @@
     if (n.done || (n.type === 'hold' && n.holding)) return;
     n.judged = true; n.done = true; n.result = 'miss'; n.holding = false;
     G.counts.miss++; G.combo = 0;
+    G.judgeFx = { res: 'miss', born: t, kind: n.type };
   }
   function processAuto(t) {
     for (var i = 0; i < G.notes.length; i++) {
@@ -1217,12 +1567,15 @@
     c.clearRect(0, 0, W, H);
     if (G.bg) { try { c.drawImage(G.bg, 0, 0, W, H); } catch (e) {} }
     else { var bgGrad = c.createLinearGradient(0, 0, W * .7, H); bgGrad.addColorStop(0, '#0a0d15'); bgGrad.addColorStop(1, '#05060a'); c.fillStyle = bgGrad; c.fillRect(0, 0, W, H); }
-    // 官方斜切光束
-    c.save(); c.globalAlpha = .055; c.fillStyle = '#fff';
-    c.translate(W * .58 + Math.sin(t * .22) * W * .14, H * .5); c.rotate(-0.34);
-    c.fillRect(-W, -H * .08, W * 2, H * .16);
-    c.globalAlpha = .035; c.fillRect(-W, H * .16, W * 2, H * .1);
-    c.restore();
+    var sBlur = G.lite ? 0 : 1;
+    // 官方斜切光束（流畅模式跳过）
+    if (!G.lite) {
+      c.save(); c.globalAlpha = .055; c.fillStyle = '#fff';
+      c.translate(W * .58 + Math.sin(t * .22) * W * .14, H * .5); c.rotate(-0.34);
+      c.fillRect(-W, -H * .08, W * 2, H * .16);
+      c.globalAlpha = .035; c.fillRect(-W, H * .16, W * 2, H * .1);
+      c.restore();
+    }
     // 判定线
     var col = lineColor();
     var s = clamp(W / 900, .72, 1.25);
@@ -1232,7 +1585,7 @@
       var x1 = lp.x * W - dx * len / 2, y1 = lp.y * H - dy * len / 2;
       var x2 = lp.x * W + dx * len / 2, y2 = lp.y * H + dy * len / 2;
       c.save();
-      c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 14; c.globalAlpha = li === 0 ? 1 : (G.lines[li].base || .8);
+      c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 14 * sBlur; c.globalAlpha = li === 0 ? 1 : (G.lines[li].base || .8);
       c.lineWidth = Math.max(2, W * .0036); c.lineCap = 'butt';
       c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
       // 中心小方块
@@ -1253,7 +1606,7 @@
       var hx = cx0 + nx0 * hd, hy = cy0 + ny0 * hd, tx = cx0 + nx0 * td, ty = cy0 + ny0 * td;
       c.save();
       c.strokeStyle = n.holding ? 'rgba(150,245,255,.96)' : 'rgba(94,230,208,.82)';
-      c.shadowColor = '#5ee6d0'; c.shadowBlur = 10; c.lineCap = 'round';
+      c.shadowColor = '#5ee6d0'; c.shadowBlur = 10 * sBlur; c.lineCap = 'round';
       c.lineWidth = 12 * s; c.beginPath(); c.moveTo(hx, hy); c.lineTo(tx, ty); c.stroke();
       c.strokeStyle = 'rgba(255,255,255,.7)'; c.shadowBlur = 0; c.lineWidth = 2 * s;
       c.beginPath(); c.moveTo(hx, hy); c.lineTo(tx, ty); c.stroke();
@@ -1270,16 +1623,16 @@
       c.save();
       c.translate(p.x, p.y); c.rotate(p.ang);
       if (n.type === 'tap' || n.type === 'hold') {
-        c.shadowColor = '#45c8ff'; c.shadowBlur = 14 * s; c.fillStyle = '#45c8ff';
+        c.shadowColor = '#45c8ff'; c.shadowBlur = 14 * s * sBlur; c.fillStyle = '#45c8ff';
         rr(c, -22 * s, -6.5 * s, 44 * s, 13 * s, 4 * s); c.fill();
         c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.88)';
         rr(c, -15 * s, -2.5 * s, 30 * s, 5 * s, 2 * s); c.fill();
       } else if (n.type === 'drag') {
-        c.shadowColor = '#ffd84a'; c.shadowBlur = 12 * s; c.fillStyle = '#ffd84a';
+        c.shadowColor = '#ffd84a'; c.shadowBlur = 12 * s * sBlur; c.fillStyle = '#ffd84a';
         c.rotate(Math.PI / 4); c.fillRect(-8.5 * s, -8.5 * s, 17 * s, 17 * s);
         c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(-4 * s, -4 * s, 8 * s, 8 * s);
       } else if (n.type === 'flick') {
-        c.shadowColor = '#ff4f6e'; c.shadowBlur = 14 * s; c.fillStyle = '#ff4f6e';
+        c.shadowColor = '#ff4f6e'; c.shadowBlur = 14 * s * sBlur; c.fillStyle = '#ff4f6e';
         rr(c, -24 * s, -6.5 * s, 48 * s, 13 * s, 4 * s); c.fill();
         c.shadowBlur = 0; c.strokeStyle = '#fff'; c.lineWidth = 2.4 * s; c.lineCap = 'round';
         c.beginPath(); c.moveTo(-13 * s, 3 * s); c.lineTo(-3 * s, -3 * s); c.lineTo(7 * s, 3 * s); c.stroke();
@@ -1301,16 +1654,16 @@
         var ms = 13 * s + k * 8 * s; c.beginPath(); c.moveTo(-ms, -ms); c.lineTo(ms, ms); c.moveTo(ms, -ms); c.lineTo(-ms, ms); c.stroke();
       } else if (f.kind === 'flick') {
         c.globalAlpha = a; c.strokeStyle = f.res === 'perfect' ? '#fff' : '#8fe3ff';
-        c.shadowColor = '#ff6b84'; c.shadowBlur = 16; c.lineWidth = 3.2 * s; c.lineCap = 'round';
+        c.shadowColor = '#ff6b84'; c.shadowBlur = 16 * sBlur; c.lineWidth = 3.2 * s; c.lineCap = 'round';
         var sl = (60 + 170 * k) * s;
         c.beginPath(); c.moveTo(-sl * .5, 18 * s * (1 - k)); c.lineTo(sl * .5, -18 * s * (1 - k)); c.stroke();
         c.strokeStyle = 'rgba(255,90,120,.85)'; c.lineWidth = 1.6 * s;
         c.beginPath(); c.moveTo(-sl * .36, 26 * s * (1 - k)); c.lineTo(sl * .64, -10 * s * (1 - k)); c.stroke();
       } else if (f.kind === 'drag') {
-        c.globalAlpha = a * .95; c.strokeStyle = '#ffd84a'; c.shadowColor = '#ffd84a'; c.shadowBlur = 10; c.lineWidth = 2.4 * s;
+        c.globalAlpha = a * .95; c.strokeStyle = '#ffd84a'; c.shadowColor = '#ffd84a'; c.shadowBlur = 10 * sBlur; c.lineWidth = 2.4 * s;
         var ds = (14 + 62 * k) * s; c.rotate(Math.PI / 4); c.strokeRect(-ds / 2, -ds / 2, ds, ds);
       } else if (f.kind === 'holdend') {
-        c.globalAlpha = a * .85; c.strokeStyle = '#9af4ff'; c.shadowColor = '#9af4ff'; c.shadowBlur = 12; c.lineWidth = 2 * s;
+        c.globalAlpha = a * .85; c.strokeStyle = '#9af4ff'; c.shadowColor = '#9af4ff'; c.shadowBlur = 12 * sBlur; c.lineWidth = 2 * s;
         var hs = (9 + 26 * k) * s; c.strokeRect(-hs, -hs * .45, hs * 2, hs * .9);
       } else {
         // 方形命中特效（官方单线四键方形反馈）
@@ -1318,12 +1671,27 @@
         c.globalAlpha = a * .9; c.fillStyle = f.res === 'perfect' ? 'rgba(255,255,255,.16)' : (f.res === 'good' ? 'rgba(95,190,255,.16)' : 'rgba(160,170,190,.14)');
         c.fillRect(-sq / 2, -sq / 2, sq, sq);
         c.strokeStyle = f.res === 'perfect' ? '#fff' : (f.res === 'good' ? '#8fd4ff' : '#b8c0d0');
-        c.shadowColor = c.strokeStyle; c.shadowBlur = 12; c.lineWidth = 2.2 * s;
+        c.shadowColor = c.strokeStyle; c.shadowBlur = 12 * sBlur; c.lineWidth = 2.2 * s;
         c.strokeRect(-sq / 2, -sq / 2, sq, sq);
         c.globalAlpha = a * .8; c.lineWidth = 1.6 * s;
         c.strokeRect(-sq2 / 2, -sq2 / 2, sq2, sq2);
       }
       c.restore();
+    }
+    // 判定字：PERFECT / GOOD / BAD / MISS（贴近 Phigros 判定线中心反馈）
+    if (G.judgeFx) {
+      var jf = G.judgeFx, ja = t - jf.born, jlife = jf.res === 'miss' ? 0.42 : 0.36;
+      if (ja >= 0 && ja <= jlife) {
+        var jk = ja / jlife, jalpha = 1 - jk * jk;
+        var jtxt = jf.res === 'perfect' ? 'PERFECT' : jf.res === 'good' ? 'GOOD' : jf.res === 'bad' ? 'BAD' : 'MISS';
+        var jcol = jf.res === 'perfect' ? '#ffe7a6' : jf.res === 'good' ? '#8fd4ff' : jf.res === 'bad' ? '#ffb35c' : '#aab2c2';
+        c.save();
+        c.globalAlpha = jalpha; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '900 ' + Math.round((30 + 10 * (1 - jk)) * s) + 'px "Saira Condensed", "Space Grotesk", sans-serif';
+        c.fillStyle = jcol; c.shadowColor = jcol; c.shadowBlur = G.lite ? 0 : 18;
+        c.fillText(jtxt, W * 0.5, H * 0.64 - jk * 18 * s);
+        c.restore();
+      }
     }
   }
   function setHudText(id, val) {
@@ -1337,7 +1705,13 @@
     setHudText('hudAcc', (Math.max(0, j ? (c.perfect + .65 * c.good) / j : 1) * 100).toFixed(2) + '%');
     var pw = Math.min(100, Math.max(0, t / (G.duration || 1) * 100));
     var pr = $('#hudProg'); if (pr) pr.style.width = pw.toFixed(2) + '%';
-    var cw = $('#hudComboWrap'); if (cw) cw.style.opacity = G.combo > 0 ? '1' : '.38';
+    var cw = $('#hudComboWrap'); if (cw) {
+      cw.style.opacity = G.combo > 0 ? '1' : '.38';
+      if (G.hudCombo !== G.combo) {
+        G.hudCombo = G.combo;
+        if (G.combo > 0) { cw.classList.remove('pop'); void cw.offsetWidth; cw.classList.add('pop'); }
+      }
+    }
   }
 
   /* ---------------- 暂停 / 重开 / 退出 / 结算 ---------------- */
@@ -1391,6 +1765,7 @@
     $('#gameOv').classList.remove('on'); $('#gameOv').setAttribute('aria-hidden', 'true');
     $('#pauseWrap').classList.remove('on'); $('#resultWrap').classList.remove('on'); $('#rotateGate').classList.remove('on');
     G.holds = {}; G.pointers = {}; G.resumeHolds = [];
+    syncEntryRotate();
     renderProfile(); renderLobbyRecent();
     if (state.view === 'ready' && state.ready) renderReady();
     if (state.view === 'select') renderSelect();
@@ -1423,13 +1798,16 @@
     var score = Math.round(900000 * acc + 100000 * G.maxCombo / N);
     acc = clamp(acc, 0, 1); score = clamp(score, 0, 1000000);
     var grade = gradeOf(score, c);
+    var rksBefore = rksValue();
     var oldBest = null, isNew = false;
     if (!G.trial && G.rd && G.rd.song) {
       var rec = { score: score, acc: acc, level: G.chart.level || 0, diff: G.diff, grade: grade.label, fc: grade.key === 'fc', ap: grade.key === 'phi', ts: Date.now(), len: G.len, count: N };
       var saved = saveBest(G.rd.song, G.diff, rec);
       oldBest = saved.old; isNew = saved.isNew;
+      var st = lsJSON('fc.beat.stats', { plays: 0 }); st.plays = (st.plays || 0) + 1; lsSet('fc.beat.stats', st);
     }
-    G.result = { score: score, acc: acc, grade: grade, counts: c, maxCombo: G.maxCombo, N: N, early: G.early, late: G.late, oldBest: oldBest, isNew: isNew, trial: G.trial };
+    var rksAfter = rksValue();
+    G.result = { score: score, acc: acc, grade: grade, counts: c, maxCombo: G.maxCombo, N: N, early: G.early, late: G.late, oldBest: oldBest, isNew: isNew, trial: G.trial, rksBefore: rksBefore, rksAfter: rksAfter, rksDelta: rksAfter - rksBefore };
     showResult(G.result);
     renderProfile();
   }
@@ -1439,26 +1817,73 @@
     var bestLine = r.trial ? 'TRIAL 试听 · 不计定数 · 不计 RKS · 不记录最佳成绩' : (r.isNew ? ('NEW BEST! 原最佳 ' + (r.oldBest && r.oldBest.score ? padScore(r.oldBest.score) : '—')) : ('BEST ' + (r.oldBest ? padScore(r.oldBest.score) : '—')));
     var flag = r.grade.key === 'phi' ? '<span class="rs-flag ap">ALL PERFECT</span>' : (r.grade.key === 'fc' ? '<span class="rs-flag fc">FULL COMBO</span>' : (r.score >= 700000 ? '<span class="rs-flag">CLEAR</span>' : '<span class="rs-flag">NOT CLEAR</span>'));
     var rks = rksValue();
+    var deltaLine = r.trial ? 'TRIAL · 不计定数 · 不计 RKS' : (r.rksAfter > 0 ? ('RKS ' + r.rksBefore.toFixed(2) + ' → ' + r.rksAfter.toFixed(2) + (Math.abs(r.rksDelta || 0) >= 0.005 ? (' (' + (r.rksDelta > 0 ? '+' : '') + r.rksDelta.toFixed(2) + ')') : ' · 持平')) : 'RKS -- · 完成第一首曲目后生成');
     var credits = (ch.ai ? 'Chart Design · Fluid AI（AI 生成 · 非官方）' : 'Chart Design · 官方 .pec 本地导入') + '<br>Music · ' + esc(s.artist || '未知歌手') + ' · Illustration · ' + (s.cover ? '原曲绘' : 'Fluid Beat') + (r.trial ? '<br>TRIAL：试听谱不参与定数与 RKS' : '');
     var html = '<div class="rs-wrap">' +
       '<div class="rs-top"><button type="button" class="rs-retry" id="rsRetry" aria-label="重新开始">↻</button><div class="rs-profile">' + esc(profileName()) + '<br>RKS ' + (rks > 0 ? rks.toFixed(2) : '--') + '</div></div>' +
       '<div class="rs-main">' +
         '<div class="rs-jacket">' + cov + '</div>' +
         '<div class="rs-info"><div class="bt-kicker">RESULT · ' + (ch.ai ? 'AI CHART' : 'PEC CHART') + (r.trial ? ' · TRIAL' : '') + '</div><h2>' + esc(s.name || '—') + '</h2><small>' + esc(s.artist || '未知歌手') + '</small><div><span class="rs-diff ' + DIFFS[G.diff].cls + '">' + G.diff + ' Lv.' + (ch.level || 0).toFixed(1) + ' · ' + (r.trial ? 'TRIAL' : '定数 ' + (ch.level || 0).toFixed(1)) + '</span></div><div class="rs-credits">' + credits + '</div></div>' +
-        '<div class="rs-scorebox"><div class="rs-rank ' + r.grade.cls + '">' + r.grade.label + '</div><div class="rs-score">' + padScore(r.score) + '</div><div class="rs-best' + (r.isNew ? ' new' : '') + '">' + bestLine + '</div>' + flag + '</div>' +
+        '<div class="rs-scorebox"><div class="rs-rank ' + r.grade.cls + '">' + r.grade.label + '</div><div class="rs-score">' + padScore(r.score) + '</div><div class="rs-best' + (r.isNew ? ' new' : '') + '">' + bestLine + '</div>' + flag + '<div class="rs-delta">' + deltaLine + '</div></div>' +
       '</div>' +
       '<div class="rs-bottom">' +
         '<div class="rs-col"><b>JUDGEMENT</b><small><span>Perfect</span><span>' + r.counts.perfect + '</span></small><small><span>Good</span><span>' + r.counts.good + '</span></small><small><span>Bad</span><span>' + r.counts.bad + '</span></small><small><span>Miss</span><span>' + r.counts.miss + '</span></small></div>' +
         '<div class="rs-col"><b>COMBO / ACC</b><small><span>Max Combo</span><span>' + r.maxCombo + ' / ' + r.N + '</span></small><small><span>Accuracy</span><span>' + (r.acc * 100).toFixed(2) + '%</span></small><small><span>Early / Late</span><span>' + r.early + ' / ' + r.late + '</span></small><div class="rs-reward"><i style="width:' + Math.min(100, r.score / 10000) + '%"></i></div></div>' +
         '<div class="rs-col" style="text-align:right"><b>FLUID BEAT · 非官方</b><small><span></span><span>' + (r.grade.key === 'phi' ? '1000000 · ALL PERFECT' : (r.grade.key === 'fc' ? 'FULL COMBO · 蓝 V' : (r.score >= 960000 ? '白色 V' : '通关线 700000'))) + '</span></small><small><span></span><span>Tap / Drag / Flick / Hold</span></small></div>' +
       '</div>' +
-      '<div class="rs-actions"><button type="button" class="rs-back" id="rsBack">返回选歌</button><button type="button" class="rs-next" id="rsNext">继续下一首 ▸</button></div>' +
+      '<div class="rs-actions"><button type="button" class="rs-share" id="rsShare">生成分享卡 PNG</button><button type="button" class="rs-back" id="rsBack">返回选歌</button><button type="button" class="rs-next" id="rsNext">继续下一首 ▸</button></div>' +
     '</div>';
     var rw = $('#resultWrap'), card = $('#resultCard');
     card.innerHTML = html; rw.classList.add('on');
     $('#rsRetry').onclick = function () { startGame(G.rd, G.diff, G.len, G.chart); };
     $('#rsBack').onclick = function () { quitGame(); showView('select'); renderSelect(); };
     $('#rsNext').onclick = function () { quitGame(); enterSelect('recent'); };
+    var shb = $('#rsShare'); if (shb) shb.onclick = function () { makeShareCard(G.result || r); };
+  }
+  function makeShareCard(r) {
+    if (!r) return;
+    var rd = G.rd || {}, s = rd.song || {}, ch = G.chart || {};
+    var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    var x = c.getContext('2d');
+    var g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, '#0d1018'); g.addColorStop(.55, '#161d2c'); g.addColorStop(1, '#0a0c12'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    x.save(); x.translate(780, 120); x.rotate(-0.36); x.fillStyle = 'rgba(64,201,255,.16)'; x.fillRect(-900, -70, 1800, 140); x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(-900, 120, 1800, 70); x.restore();
+    // 品牌
+    x.fillStyle = '#fff'; x.font = '900 74px "Saira Condensed","Arial Narrow",sans-serif'; x.fillText('FLUID BEAT', 70, 130);
+    x.fillStyle = '#8b93a3'; x.font = '700 26px "Space Grotesk",monospace'; x.fillText('RESULT CARD · 非官方同人音游', 72, 176);
+    // 评级
+    var gcol = r.grade.key === 'phi' ? '#ffd76a' : (r.grade.key === 'fc' ? '#6db8ff' : '#fff');
+    x.fillStyle = gcol; x.font = '900 280px "Saira Condensed","Arial Narrow",sans-serif'; x.textAlign = 'right'; x.fillText(r.grade.label, 1010, 480); x.textAlign = 'left';
+    // 歌名两行折行
+    function wrap(txt, maxW, font) { x.font = font; var lines = [], cur = ''; for (var i = 0; i < txt.length; i++) { var t2 = cur + txt[i]; if (x.measureText(t2).width > maxW && cur) { lines.push(cur); cur = txt[i]; } else cur = t2; } if (cur) lines.push(cur); return lines.slice(0, 2); }
+    var nameLines = wrap(String(s.name || '—'), 900, '900 64px "Noto Sans SC","PingFang SC",sans-serif');
+    x.fillStyle = '#fff'; x.font = '900 64px "Noto Sans SC","PingFang SC",sans-serif';
+    nameLines.forEach(function (l, i) { x.fillText(l, 72, 290 + i * 76); });
+    var afterName = 290 + nameLines.length * 76;
+    x.fillStyle = '#c7cfdd'; x.font = '600 32px "Noto Sans SC","PingFang SC",sans-serif'; x.fillText(String(s.artist || '未知歌手').slice(0, 32), 72, afterName);
+    x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(72, afterName + 26, 330, 52);
+    x.fillStyle = '#fff'; x.font = '800 28px "Space Grotesk",monospace'; x.fillText(G.diff + ' Lv.' + (ch.level || 0).toFixed(1) + (r.trial ? ' · TRIAL' : '') + ' · ' + (ch.ai ? 'AI 谱' : 'PEC 谱'), 92, afterName + 62);
+    // 分数
+    x.fillStyle = '#fff'; x.font = '900 150px "Saira Condensed","Arial Narrow",sans-serif'; x.fillText(padScore(r.score), 64, 780);
+    x.fillStyle = '#40c9ff'; x.font = '700 34px "Space Grotesk",monospace'; x.fillText('ACC ' + (r.acc * 100).toFixed(2) + '%  ·  MAX COMBO ' + r.maxCombo + '/' + r.N, 72, 832);
+    // 判定统计
+    var counts = [['Perfect', r.counts.perfect, '#ffe7a6'], ['Good', r.counts.good, '#8fd4ff'], ['Bad', r.counts.bad, '#ffb35c'], ['Miss', r.counts.miss, '#ff6b84']];
+    counts.forEach(function (it, i) {
+      var yy = 922 + i * 62;
+      x.fillStyle = it[2]; x.font = '800 38px "Space Grotesk",monospace'; x.fillText(it[0], 72, yy);
+      x.textAlign = 'right'; x.fillText(String(it[1]), 1008, yy); x.textAlign = 'left';
+      x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(72, yy + 18, 936, 2);
+    });
+    var rksTxt = r.trial ? 'TRIAL · 不计定数 / 不计 RKS' : ('RKS ' + (r.rksAfter > 0 ? r.rksAfter.toFixed(2) : '--') + (Math.abs(r.rksDelta || 0) >= 0.005 ? ('  (' + (r.rksDelta > 0 ? '+' : '') + r.rksDelta.toFixed(2) + ')') : ''));
+    x.fillStyle = '#ffd76a'; x.font = '700 30px "Space Grotesk",monospace'; x.fillText(rksTxt, 72, 1210);
+    x.fillStyle = '#7f8899'; x.font = '600 22px "Noto Sans SC",sans-serif'; x.fillText('AI 生成谱面 · 非官方同人 · 分享卡仅含成绩，不含音频与谱面', 72, 1270);
+    try {
+      var url = c.toDataURL('image/png');
+      G.lastShare = url;
+      var a = document.createElement('a'); a.href = url;
+      a.download = 'fluid-beat-' + String(s.name || 'result').replace(/[\\/:*?"<>|]/g, '_').slice(0, 24) + '.png';
+      document.body.appendChild(a); a.click(); setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} }, 300);
+      toast('分享卡已生成 · 已开始下载 PNG');
+    } catch (e) { toast('分享卡生成失败'); }
   }
 
   /* ================= 输入 ================= */
@@ -1480,13 +1905,13 @@
       if (G.pointers[pid]) return;
       G.pointers[pid] = { t: performance.now(), x: e.clientX, y: e.clientY, moved: false };
       var pt = stageXY(e);
-      pressHit(pid, pt.x, pt.y);
+      pressHit(pid, pt.x, pt.y, { noFlick: true });
     }, { passive: false });
     stage.addEventListener('pointermove', function (e) {
       if (e.pointerId == null) return; var pid = 'p' + e.pointerId, p = G.pointers[pid];
       if (!p || typeof p !== 'object') return;
       var dx = (e.clientX || 0) - p.x, dy = (e.clientY || 0) - p.y;
-      if (!p.moved && dx * dx + dy * dy > 900 && performance.now() - p.t < 220) {
+      if (!p.moved && dx * dx + dy * dy > 900 && performance.now() - p.t < 650) {
         p.moved = true;
         // 快速划动：只尝试命中 Flick
         if (G.playing && !G.paused) {
@@ -1536,6 +1961,7 @@
   }
   var resizeTimer = 0;
   function onWindowResize() {
+    syncEntryRotate();
     if (!G.active) return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
@@ -1574,13 +2000,47 @@
     $('#setVol').onchange = function () { if (settings.hit) { unlockHit(); playHit('tap'); } };
     $('#setOffset').oninput = function () { settings.offset = clamp(Number(this.value) || 0, -100, 100); saveSettings(); syncSettingsUI(); };
     $$('[data-testsnd]').forEach(function (b) { b.onclick = function () { unlockHit(); settings.hit = true; saveSettings(); syncSettingsUI(); playHit(b.getAttribute('data-testsnd')); }; });
-    $('#setReset').onclick = function () { settings = { hit: true, vol: 85, offset: 0 }; saveSettings(); syncSettingsUI(); toast('已恢复默认音效与延时'); };
+    $('#setReset').onclick = function () { stopCalibration('已恢复默认音效与延时。'); settings = { hit: true, vol: 85, offset: 0, lite: settings.lite }; saveSettings(); syncSettingsUI(); toast('已恢复默认音效与延时'); };
+    $('#setCalibrate').onclick = function () { if (cal.active) { stopCalibration('已取消校准，可以随时重来。'); } else startCalibration(); };
+    $('#calTap').onclick = function (e) { e.stopPropagation(); calibrationTap(); };
+    $('#setLiteToggle').onclick = function () { settings.lite = !settings.lite; saveSettings(); syncSettingsUI(); if (G.active) resizeCanvas(); toast('流畅优先（低端机）：' + (settings.lite ? '已开启' : '已关闭')); };
+    $('#selPreview').onclick = function (e) { e.stopPropagation(); unlockHit(); var sx = selectedSong(); if (!sx) { toast('先搜索并选择一首歌'); return; } previewSong(sx, true); };
+    $('#selFav').onclick = function (e) {
+      e.stopPropagation(); var sx = selectedSong(); if (!sx) { toast('先搜索并选择一首歌'); return; }
+      var added = toggleFavSong(sx);
+      toast(added ? '已收藏 · ' + sx.name : '已取消收藏 · ' + sx.name);
+      if (state.listMode === 'fav') { state.list = readFavs(); state.selIndex = Math.min(state.selIndex, Math.max(0, state.list.length - 1)); renderSelect(); if (state.list.length) renderSelectRight(); }
+      else renderSelectRight();
+    };
+    $('#entryRotateSkip').onclick = function (e) { e.stopPropagation(); entrySkip = true; syncEntryRotate(); };
+    $('#btnProfile').onclick = openProfile;
+    $('#closeProfile').onclick = closeProfile;
+    $('#profileModal').addEventListener('click', function (e) { if (e.target && e.target.id === 'profileModal') closeProfile(); });
     // 选歌
     $('#selBack').onclick = function () { closeSearch(); openSearch(state.lastQuery || '嘘月 ヨルシカ'); };
     $('#openSearch').onclick = function () { unlockHit(); openSearch(state.lastQuery || '嘘月 ヨルシカ'); };
     $$('#srcTabs button').forEach(function (b) {
       b.onclick = function () {
-        state.src = b.getAttribute('data-src');
+        var t = b.getAttribute('data-src');
+        if (t === 'fav') {
+          if (state.listMode === 'fav') return;
+          if (preview.active) stopPreview();
+          state.listMode = 'fav'; state.src = 'fav'; state.list = readFavs(); state.selIndex = 0;
+          state.results = { ncm: [], qq: [] }; state.layerList = []; state.layerOpen = false;
+          showView('select'); renderSelect();
+          if (state.list.length) { state.selDiff = defaultDiff(selectedSong()); renderSelectRight(); }
+          return;
+        }
+        // 从收藏页切回曲库：先恢复最近演奏列表（无记录时可再搜索）
+        if (state.listMode === 'fav') {
+          if (preview.active) stopPreview();
+          state.listMode = 'recent'; state.src = 'all'; state.list = readRecent(); state.selIndex = 0;
+          state.results = { ncm: [], qq: [] }; state.layerList = [];
+          renderSelect();
+          if (state.list.length) { state.selDiff = defaultDiff(selectedSong()); renderSelectRight(); }
+          return;
+        }
+        state.src = t;
         var cur = selectedSong();
         var fl = getFilteredList();
         if (cur && fl.indexOf(cur) >= 0) state.selIndex = state.list.indexOf(cur);
@@ -1636,8 +2096,8 @@
     try { if (!App) App = window.App || null; } catch (e) {}
     loadHitBuffers();
     bindUI();
-    renderProfile(); renderLobbyRecent(); syncSettingsUI();
-    // 直接进入音游：选歌界面（无最近记录时自动打开搜索），不再经过实验室介绍页
+    renderProfile(); renderLobbyRecent(); syncSettingsUI(); syncEntryRotate();
+    // 直接进入音游：选歌界面（无最近记录时自动打开搜索），不再经过实验室介绍页；竖屏手机先由横屏门拦截
     enterSelect('recent');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
@@ -1654,6 +2114,9 @@
     hitState: function () { return { ctxState: HS.ctx && HS.ctx.state, buffers: Object.keys(HS.buffers), loaded: HS.loaded, master: HS.master && HS.master.gain.value, settings: settings }; },
     setSelDiff: function (d) { state.selDiff = d; renderSelectRight(); },
     showLobby: function () { showView('lobby'); },
+    previewSong: previewSong, stopPreview: stopPreview, syncEntryRotate: syncEntryRotate, makeShareCard: makeShareCard,
+    startCalibration: startCalibration, stopCalibration: stopCalibration, finishCalibration: finishCalibration, calibrationTap: calibrationTap,
+    DENSITY: DENSITY, chartStat: chartStat, readFavs: readFavs, toggleFavSong: toggleFavSong, renderProfileModal: renderProfileModal, openProfile: openProfile,
     _internal: { gradeOf: gradeOf, buildConstMap: buildConstMap, probeDur: probeDur, rebuildReadyCharts: rebuildReadyCharts, renderSelect: renderSelect }
   };
 })();
