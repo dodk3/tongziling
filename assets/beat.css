@@ -409,3 +409,19 @@
   .rs-bottom { gap: 14px; }
   .rs-actions { margin-top: 8px; }
 }
+/* 首页 Fluid Beat 入口卡（流体云的一个功能入口，不抢首屏） */
+.beat-home { position: relative; display: block; overflow: hidden; margin: 0 0 18px; padding: 16px 18px 14px; border-radius: 26px; color: #fff; text-decoration: none; background: linear-gradient(138deg, #2a1c5e 0%, #5b3bd6 46%, #f0608f 122%); box-shadow: 0 2px 4px rgba(16,24,40,.05), 0 22px 40px -24px rgba(79,52,180,.8); -webkit-tap-highlight-color: transparent; transition: transform .22s ease; }
+.beat-home:active { transform: scale(.992); }
+.beat-home .bh-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 10px; font-weight: 800; letter-spacing: .12em; color: rgba(255,255,255,.76); }
+.beat-home .bh-badge { padding: 3px 9px; border-radius: 999px; background: rgba(20,12,54,.52); border: 1px solid rgba(255,255,255,.16); letter-spacing: 0; font-size: 10.5px; color: #fff; }
+.beat-home .bh-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.beat-home .bh-main b { display: block; font-size: 20px; line-height: 1.25; font-weight: 850; letter-spacing: -.02em; }
+.beat-home .bh-main small { display: block; margin-top: 6px; font-size: 11px; line-height: 1.55; color: rgba(255,255,255,.78); font-weight: 600; }
+.beat-home .bh-go { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 13px; border-radius: 12px; background: #fff; color: #34206f; font-size: 11.5px; font-weight: 850; white-space: nowrap; box-shadow: 0 8px 18px -10px rgba(0,0,0,.45); }
+.beat-home .bh-dots { display: flex; gap: 5px; margin-top: 12px; }
+.beat-home .bh-dots i { width: 16px; height: 3px; border-radius: 99px; background: rgba(255,255,255,.34); }
+.beat-home .bh-dots i:first-child { width: 28px; background: #fff; }
+@media (max-width: 480px) {
+  .beat-home { padding: 14px 14px 12px; }
+  .beat-home .bh-main b { font-size: 18px; }
+}

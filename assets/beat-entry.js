@@ -16,6 +16,7 @@
       '<small>网易云 / QQ 音乐双源搜歌 · Phigros 官方规则 1:1 · AI 四难度打谱 · 同源打击音效 · 先横屏再开打</small></div>' +
       '<span class="bh-go">进入音游 →</span></div>' +
       '<div class="bh-dots"><i></i><i></i><i></i><i></i></div>';
+    a.addEventListener('click', function () { try { sessionStorage.setItem('fc_enter_beat', '1'); } catch (e) {} });
     anchor.parentNode.insertBefore(a, anchor.nextSibling);
     return true;
   }

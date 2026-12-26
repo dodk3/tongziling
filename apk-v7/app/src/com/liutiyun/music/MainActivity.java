@@ -135,11 +135,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl(START_URL);
-        }
+        // 每次从桌面启动都回到流体云首页，不恢复上次停留的子页面（例如音游/短片）
+        webView.loadUrl(START_URL);
 
         pendingCmd = getIntent() != null ? getIntent().getStringExtra("cmd") : null;
         pendingShare = extractShare(getIntent());

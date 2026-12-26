@@ -7,9 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Fluid Beat · 音游</title>
+<script>
+/* APK 重新打开时可能恢复上次页面；仅当用户从流体云首页卡片进入时才停留音游 */
+(function(){try{if(/LiutiMusic\//.test(navigator.userAgent||'')){var ok=sessionStorage.getItem('fc_enter_beat')==='1';sessionStorage.removeItem('fc_enter_beat');if(!ok)location.replace('index.html');}}catch(e){}})();
+</script>
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <style>html,body{margin:0;padding:0;background:#0b0c10;overscroll-behavior:none}</style>
-<link rel="stylesheet" href="assets/beat.css?v=163">
+<link rel="stylesheet" href="assets/beat.css?v=164">
 </head>
 <body>
 <audio id="audio" preload="auto"></audio>
@@ -221,7 +225,7 @@
 
 <div class="bt-toast" id="btToast"></div>
 
-<script src="assets/app-core.js?v=163"></script>
-<script src="assets/beat.js?v=163"></script>
+<script src="assets/app-core.js?v=164"></script>
+<script src="assets/beat.js?v=164"></script>
 </body>
 </html>
