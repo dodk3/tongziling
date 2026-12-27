@@ -29,19 +29,27 @@
 
   /* ================= 状态 ================= */
   var SPEED_KEY = 'fc.play.speed';
+  var PITCH_KEY = 'fc.play.pitchShift';
   var MARK_KEY = 'fc.play.marks';
   var speed = clamp(Number(lsGet(SPEED_KEY, 1)) || 1, 0.5, 2);
+  var pitchShift = !!lsGet(PITCH_KEY, false);
   var sleep = { endAt: 0, total: 0, timer: 0 };
   var ab = { a: null, b: null, on: false };
   var FADE_MS = 8000;
 
   /* ================= 倍速 ================= */
+  function applyPitchMode() {
+    var preserve = !pitchShift;
+    try {
+      audio.preservesPitch = preserve;
+      audio.mozPreservesPitch = preserve;
+      audio.webkitPreservesPitch = preserve;
+    } catch (e) {}
+  }
   function applySpeed(silent) {
     speed = Math.round(clamp(speed, 0.5, 2) * 100) / 100;
     try {
-      audio.preservesPitch = true;
-      audio.mozPreservesPitch = true;
-      audio.webkitPreservesPitch = true;
+      applyPitchMode();
       audio.playbackRate = speed;
     } catch (e) {}
     if (!silent) lsSet(SPEED_KEY, speed);
@@ -52,7 +60,15 @@
     speed = Number(v) || 1;
     applySpeed(true);
     lsSet(SPEED_KEY, speed);
-    if (!silent) toast(speed === 1 ? '已恢复正常速度 1.00×' : '播放速度 ' + speed.toFixed(2).replace(/0$/, '') + '× · 保持原音调');
+    if (!silent) toast(speed === 1 ? '已恢复正常速度 1.00×' : '播放速度 ' + speed.toFixed(2).replace(/0$/, '') + '× · ' + (pitchShift ? '随速变调' : '保持原音调'));
+  }
+  function setPitchShift(v, silent) {
+    pitchShift = !!v;
+    lsSet(PITCH_KEY, pitchShift);
+    applyPitchMode();
+    paintSpeed();
+    paintStatus();
+    if (!silent) toast(pitchShift ? '已开启变调：速度越快音调越高（像磁带加速）' : '已关闭变调：变速保持原音调');
   }
   ['loadedmetadata', 'play', 'playing'].forEach(function (ev) {
     audio.addEventListener(ev, function () { if (Math.abs((audio.playbackRate || 1) - speed) > 0.005) applySpeed(true); });
@@ -62,6 +78,8 @@
     v.textContent = speed.toFixed(2).replace(/0$/, '');
     var rg = $('#ptSpeedRange'); if (rg && Math.abs(Number(rg.value) - speed) > 0.01) rg.value = speed;
     $$('.pt-speed').forEach(function (b) { b.classList.toggle('on', Math.abs(Number(b.getAttribute('data-speed')) - speed) < 0.011); });
+    var sw = $('#ptPitchSwitch'); if (sw) { sw.classList.toggle('on', pitchShift); sw.setAttribute('aria-checked', pitchShift ? 'true' : 'false'); }
+    var ph = $('#ptPitchHint'); if (ph) ph.textContent = pitchShift ? '开启：随速度升降调（像磁带加速 / 减速）' : '关闭：保持原音调，不变声';
   }
 
   /* ================= 睡眠定时 ================= */
@@ -250,12 +268,14 @@
   function sheetOpen() { var s = $('#ptSheet'); return !!(s && s.classList.contains('show')); }
   function paintStatus() {
     var song = $('#ptStatusSong'); if (song) song.textContent = current() ? songTitle() : '未播放歌曲';
-    var cSpeed = $('#ptChipSpeed'), cSleep = $('#ptChipSleep'), cAB = $('#ptChipAB');
-    if (cSpeed) { cSpeed.classList.toggle('on', Math.abs(speed - 1) > 0.011); cSpeed.textContent = speed.toFixed(2).replace(/0$/, '') + '× 倍速'; }
+    var cSpeed = $('#ptChipSpeed'), cSleep = $('#ptChipSleep'), cAB = $('#ptChipAB'), cPitch = $('#ptChipPitch');
+    var changed = Math.abs(speed - 1) > 0.011;
+    if (cSpeed) { cSpeed.classList.toggle('on', changed); cSpeed.textContent = speed.toFixed(2).replace(/0$/, '') + '× 倍速'; }
+    if (cPitch) { cPitch.classList.toggle('on', changed && pitchShift); }
     var left = sleep.endAt ? Math.max(0, sleep.endAt - Date.now()) : 0;
     if (cSleep) { cSleep.classList.toggle('on', left > 0); cSleep.textContent = '定时 ' + fmt(Math.ceil(left / 1000)); }
     if (cAB) cAB.classList.toggle('on', ab.on);
-    var active = Math.abs(speed - 1) > 0.011 || left > 0 || ab.on;
+    var active = changed || left > 0 || ab.on;
     $$('.pt-btn-dot').forEach(function (b) { b.classList.toggle('on', active); });
   }
 
@@ -266,7 +286,7 @@
       '<div class="pt-mask" data-pt-close></div>' +
       '<div class="pt-panel" role="dialog" aria-modal="true" aria-label="播放助手">' +
         '<div class="pt-head"><div><small>FLUID PLAY · V19</small><b>播放助手</b></div><button type="button" class="pt-x" data-pt-close aria-label="关闭">✕</button></div>' +
-        '<div class="pt-status"><b id="ptStatusSong">未播放歌曲</b><div class="pt-chips"><span class="pt-chip blue" id="ptChipSpeed"></span><span class="pt-chip amber" id="ptChipAB">A-B 复读</span><span class="pt-chip" id="ptChipSleep"></span></div></div>' +
+        '<div class="pt-status"><b id="ptStatusSong">未播放歌曲</b><div class="pt-chips"><span class="pt-chip blue" id="ptChipSpeed"></span><span class="pt-chip amber" id="ptChipPitch">随速变调</span><span class="pt-chip amber" id="ptChipAB">A-B 复读</span><span class="pt-chip" id="ptChipSleep"></span></div></div>' +
         '<div class="pt-tabs" role="tablist">' +
           '<button type="button" class="pt-tab on" data-tab="sleep">睡眠定时</button>' +
           '<button type="button" class="pt-tab" data-tab="speed">播放速度</button>' +
@@ -288,7 +308,7 @@
           '<div class="pt-sub">选一个时长后立即开始计时；切歌不影响定时，到点自动暂停当前歌曲。</div>' +
         '</section>' +
         '<section class="pt-pane" data-pane="speed">' +
-          '<p class="pt-lead">听长歌、播客或外语歌时用：<b>倍速播放但保持原音调</b>，不会变成“小黄人”。</p>' +
+          '<p class="pt-lead">听长歌、播客或外语歌时用：<b>0.5×～2.0× 倍速播放</b>；默认保持原音调，需要时打开「变速变调」，像磁带一样随速度升降调。</p>' +
           '<div class="pt-box"><div class="pt-row pt-between"><div><div class="pt-label">当前速度</div><div class="pt-big"><span id="ptSpeedVal">1</span><small>×</small></div></div><button type="button" class="pt-btn" id="ptSpeedReset">恢复 1.0×</button></div>' +
           '<input type="range" class="pt-range" id="ptSpeedRange" min="0.5" max="2" step="0.05" value="1" aria-label="播放速度">' +
           '<div class="pt-speeds">' +
@@ -299,8 +319,9 @@
             '<button type="button" class="pt-speed" data-speed="1.5">1.5×</button>' +
             '<button type="button" class="pt-speed" data-speed="1.75">1.75×</button>' +
             '<button type="button" class="pt-speed" data-speed="2">2.0×</button>' +
-          '</div></div>' +
-          '<div class="pt-sub" style="margin-top:9px">速度会自动记忆，下次打开继续使用；支持 0.5× ~ 2.0× 无级微调。</div>' +
+          '</div>' +
+          '<div class="pt-switchrow"><div><b>变速变调</b><small id="ptPitchHint">关闭：保持原音调，不变声</small></div><button type="button" class="pt-switch" id="ptPitchSwitch" role="switch" aria-checked="false" aria-label="变速变调"><i></i></button></div></div>' +
+          '<div class="pt-sub" style="margin-top:9px">速度和变调开关都会自动记忆；支持 0.5× ~ 2.0× 无级微调。</div>' +
         '</section>' +
         '<section class="pt-pane" data-pane="ab">' +
           '<p class="pt-lead">把一首歌的某一段（比如<b>副歌、solo、难唱的一句</b>）圈起来反复听，适合扒谱、练唱和学外语歌。</p>' +
@@ -323,14 +344,14 @@
 
   function inject() {
     if (d.getElementById('ptSheet')) return;
-    var pTop = d.querySelector('#player .p-top') || d.querySelector('.p-top');
-    if (pTop) {
+    var times = d.querySelector('#player .p-progress .times') || d.querySelector('#player .times');
+    if (times) {
       var open = d.createElement('button');
-      open.type = 'button'; open.id = 'ptOpen'; open.className = 'pbtn pt-open pt-btn-dot';
-      open.setAttribute('aria-label', '打开播放助手'); open.title = '播放助手：睡眠定时 / 倍速 / A-B 复读 / 时间书签';
-      open.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>工具</span><i class="pt-dot"></i>';
-      var closeBtn = pTop.querySelector('#pClose');
-      pTop.insertBefore(open, closeBtn || null);
+      open.type = 'button'; open.id = 'ptOpen'; open.className = 'pt-timebtn pt-btn-dot';
+      open.setAttribute('aria-label', '打开播放工具'); open.title = '播放工具：睡眠定时 / 倍速变速变调 / A-B 复读 / 时间书签';
+      open.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>播放工具</span><i class="pt-dot"></i>';
+      var allEl = times.querySelector('#tAll');
+      times.insertBefore(open, allEl || null);
     }
     var mini = d.getElementById('mini');
     if (mini) {
@@ -382,6 +403,7 @@
     });
     var sc = $('#ptSleepCancel'); if (sc) sc.addEventListener('click', function () { cancelSleep(false); });
     var sr = $('#ptSpeedReset'); if (sr) sr.addEventListener('click', function () { setSpeed(1); });
+    var ps = $('#ptPitchSwitch'); if (ps) ps.addEventListener('click', function () { setPitchShift(!pitchShift); });
     var sa = $('#ptSetA'); if (sa) sa.addEventListener('click', setA);
     var sb = $('#ptSetB'); if (sb) sb.addEventListener('click', setB);
     var sx = $('#ptClearAB'); if (sx) sx.addEventListener('click', function () { clearAB(false); });
@@ -412,11 +434,12 @@
   w.FluidPlay = {
     open: openSheet, close: closeSheet,
     setSpeed: function (v) { setSpeed(Number(v)); },
+    setPitchShift: function (v) { setPitchShift(v); },
     startSleep: function (min) { startSleep(Number(min)); },
     cancelSleep: function () { cancelSleep(false); },
     setA: setA, setB: setB, clearAB: function () { clearAB(false); },
     state: function () {
-      return { speed: speed, sleepLeft: sleep.endAt ? Math.max(0, sleep.endAt - Date.now()) : 0, ab: { a: ab.a, b: ab.b, on: ab.on }, marks: marksOf(songKey()).length };
+      return { speed: speed, pitchShift: pitchShift, sleepLeft: sleep.endAt ? Math.max(0, sleep.endAt - Date.now()) : 0, ab: { a: ab.a, b: ab.b, on: ab.on }, marks: marksOf(songKey()).length };
     }
   };
 
