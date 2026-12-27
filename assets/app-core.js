@@ -338,13 +338,70 @@
   }
 
   /* ---------------- QQ 音乐 ---------------- */
+  var qqMetaCache = {};
   function mapQQSong(x) {
     return {
       id: String(x.id || x.mid || x.songmid || ''), mid: x.mid || x.songmid || '',
       src: 'qq', name: x.song || x.name || '', artist: x.singer || x.artist || '未知歌手',
       album: x.album || '', cover: https(x.cover || ''), dur: parseInterval(x.interval) || Number(x.dur) || 0,
-      vip: /付费|VIP/i.test(x.pay || '')
+      /* vkeys 的 pay 字符串只有「付费/免费」，不等于 VIP（免费曲也会被标成付费）。
+         这里先留空，拿到 QQ 详情里的 pay_play / pay_month / price_album 后再判定。 */
+      vip: null, paid: false
     };
+  }
+  /* 用 QQ 详情接口批量校准曲目权限：pay_play=1 且 pay_month=1 才是 VIP，
+     pay_play=0 的普通曲/免费下载曲是免费；付费专辑或单曲单独标「付费」，避免给免费曲打 VIP。 */
+  function qqClassify(list) {
+    var out = list || [];
+    if (typeof document === 'undefined') return Promise.resolve(out);
+    var todo = [], byMid = {};
+    out.forEach(function (s) {
+      if (!s || s.src !== 'qq' || !s.mid) return;
+      var c = qqMetaCache[s.mid];
+      if (c) { s.vip = c.vip; s.paid = c.paid; return; }
+      if (!byMid[s.mid]) { byMid[s.mid] = []; todo.push(s.mid); }
+      byMid[s.mid].push(s);
+    });
+    if (!todo.length) return Promise.resolve(out);
+    var chunks = [];
+    for (var i = 0; i < todo.length; i += 20) chunks.push(todo.slice(i, i + 20));
+    return Promise.all(chunks.map(function (mids) {
+      return new Promise(function (resolve) {
+        var settled = false, script = null;
+        var seq = '__qqj' + Date.now() + Math.floor(Math.random() * 100000);
+        var timer = setTimeout(function () { finish(); }, 6500);
+        function finish(j) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try { delete window[seq]; } catch (e) { window[seq] = undefined; }
+          if (script && script.parentNode) script.parentNode.removeChild(script);
+          if (j) {
+            mids.forEach(function (mid, idx) {
+              var ti = (((j['req_' + idx] || {}).data || {}).track_info) || {};
+              var p = ti.pay;
+              if (!p || p.pay_play == null) return;
+              var payPlay = Number(p.pay_play) === 1;
+              var payMonth = Number(p.pay_month) === 1;
+              var albumOnly = !payPlay && Number(p.price_album) > 0 && Number(p.pay_down) === 0;
+              var meta = { vip: payPlay && payMonth, paid: (payPlay && !payMonth) || albumOnly };
+              qqMetaCache[mid] = meta;
+              (byMid[mid] || []).forEach(function (s) { s.vip = meta.vip; s.paid = meta.paid; });
+            });
+          }
+          resolve();
+        }
+        window[seq] = finish;
+        script = document.createElement('script');
+        script.onerror = function () { finish(); };
+        var data = { comm: { ct: 24, cv: 0 } };
+        mids.forEach(function (mid, idx) {
+          data['req_' + idx] = { module: 'music.pf_song_detail_svr', method: 'get_song_detail_yqq', param: { song_mid: mid, song_type: 0 } };
+        });
+        script.src = 'https://u.y.qq.com/cgi-bin/musicu.fcg?format=jsonp&callback=' + seq + '&data=' + encodeURIComponent(JSON.stringify(data));
+        (document.head || document.documentElement).appendChild(script);
+      });
+    })).then(function () { return out; });
   }
   function qqSearch(kw, n, page) {
     /* vkeys 上游对 num>20 会直接报"没有找到相关歌曲"，这里压到 20 */
@@ -352,7 +409,8 @@
     var direct = function () {
       return http(cfg('qqMeta') + '/v2/music/tencent?word=' + encodeURIComponent(kw) + '&num=' + n + '&page=' + page).then(function (j) {
         if (j.code !== 200 || !j.data) throw new Error(j.message || 'QQ 搜索失败');
-        return j.data.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
+        var list = j.data.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
+        return qqClassify(list);
       });
     };
     if (relay() && LIVE !== false) {
@@ -361,7 +419,7 @@
         var arr = j.data || j.songs || [];
         var out = arr.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
         if (!out.length) throw new Error('empty');
-        return out;
+        return qqClassify(out);
       }).catch(direct);
     }
     return direct();
@@ -1478,7 +1536,7 @@
     emailCode: emailCode, registerEmail: registerEmail, loginEmail: loginEmail,
     loginEmailCode: loginEmailCode, passwordStrength: passwordStrength,
     ncm: ncm, mapNcmSong: mapNcmSong, findArtistId: findArtistId, findAlbumId: findAlbumId,
-    artistInfo: artistInfo, artistAlbums: artistAlbums, albumInfo: albumInfo, qqSearch: qqSearch, qqRepair: qqRepair, qqDebug: qqDebug, qqPlaylists: qqPlaylists, qqPlaylistSongs: qqPlaylistSongs, qqUin: qqUin, songURL: songURL,
+    artistInfo: artistInfo, artistAlbums: artistAlbums, albumInfo: albumInfo, qqSearch: qqSearch, qqClassify: qqClassify, qqRepair: qqRepair, qqDebug: qqDebug, qqPlaylists: qqPlaylists, qqPlaylistSongs: qqPlaylistSongs, qqUin: qqUin, songURL: songURL,
     topPlaylists: topPlaylists, newSongs: newSongs, myPlaylists: myPlaylists,
     playlistDetail: playlistDetail, playlistTracks: playlistTracks, account: account, ncmImportSong: ncmImportSong,
     playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: 'Fluid Cloud', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },

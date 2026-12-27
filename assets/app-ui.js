@@ -69,6 +69,7 @@
     if (!s || s.src !== 'qq') return '';
     if (s._blocked) return '<span class="qstat blocked">不可播</span>';
     if (s.vip === true) return '<span class="qstat vip">VIP</span>';
+    if (s.paid === true) return '<span class="qstat vip">付费</span>';
     if (s.vip === false) return '<span class="qstat free">免费</span>';
     return '';
   }
@@ -77,8 +78,8 @@
     $$('.row[data-src="qq"]').forEach(function (row) {
       if (String(row.dataset.id) !== String(s.id)) return;
       var el = row.querySelector('.qstat'); if (!el) return;
-      el.className = 'qstat ' + (s._blocked ? 'blocked' : s.vip ? 'vip' : 'free');
-      el.textContent = s._blocked ? '不可播' : s.vip ? 'VIP' : '免费';
+      el.className = 'qstat ' + (s._blocked ? 'blocked' : (s.vip || s.paid) ? 'vip' : 'free');
+      el.textContent = s._blocked ? '不可播' : s.vip ? 'VIP' : s.paid ? '付费' : '免费';
     });
   }
 
@@ -270,7 +271,7 @@
   }
   function impFind(id) { return impGet().filter(function (p) { return p.id === id; })[0] || null; }
   function compactSong(s) {
-    return { id: s.id, mid: s.mid, src: s.src, name: s.name, artist: s.artist || s.singer || '', album: s.album || '', cover: s.cover || s.pic || '', dur: s.dur || 0, vip: s.vip };
+    return { id: s.id, mid: s.mid, src: s.src, name: s.name, artist: s.artist || s.singer || '', album: s.album || '', cover: s.cover || s.pic || '', dur: s.dur || 0, vip: s.vip, paid: s.paid };
   }
   function localPlCard(p) {
     var cover = p.cover ? '<img src="' + esc(p.cover) + '" loading="lazy" alt="">' : '<span class="local-ic">' + esc(p.icon || '♪') + '</span>';
@@ -1175,8 +1176,9 @@
     b.push('<span class="bg lyric-src" data-badge="l"' + (hasLrc ? '' : ' style="display:none"') + '><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>' + esc(lyc) + '</span>');
     if (s.src === 'qq') {
       if (S.blocked || s._blocked) b.push('<span class="bg danger">不可播</span>');
-      else if (S.trial) b.push('<span class="bg warn">VIP</span>');
+      else if (S.trial) b.push('<span class="bg warn">' + (s.paid && !s.vip ? '付费' : 'VIP') + '</span>');
       else if (s.vip === true) b.push('<span class="bg member">VIP · 会员</span>');
+      else if (s.paid === true) b.push('<span class="bg warn">付费</span>');
       else if (s.vip === false) b.push('<span class="bg free">免费</span>');
     }
     if (extra && !(s.src === 'qq' && (S.blocked || s._blocked))) b.push('<span class="bg warn">' + esc(extra) + '</span>');
