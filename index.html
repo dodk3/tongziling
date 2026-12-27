@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://zm.wwoyun.cn" crossorigin>
 <link rel="preconnect" href="https://api.vkeys.cn" crossorigin>
 <link rel="preconnect" href="https://p1.music.126.net" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=168">
+<link rel="stylesheet" href="assets/app.css?v=174">
 <link rel="stylesheet" href="assets/v4.css?v=168">
 <style>
 /* 首屏骨架兜底：外部样式未加载完成/偶发失败时，页面也不裸排堆叠 */
@@ -103,14 +103,14 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
 <link rel="stylesheet" href="assets/v13-ui.css?v=168">
 <link rel="stylesheet" href="assets/v14-social.css?v=168">
   <link rel="stylesheet" href="assets/v12-link.css?v=168">
-<link rel="stylesheet" href="assets/v16.css?v=168">
+<link rel="stylesheet" href="assets/v16.css?v=174">
 <link rel="stylesheet" href="assets/tide.css?v=168">
 <link rel="stylesheet" href="assets/time.css?v=168">
 <link rel="stylesheet" href="assets/offline.css?v=168">
 <link rel="stylesheet" href="assets/studio.css?v=168">
 <link rel="stylesheet" href="assets/beat.css?v=168">
 <link rel="stylesheet" href="assets/playtools.css?v=173">
-<link rel="stylesheet" href="assets/std-dark.css?v=173">
+<link rel="stylesheet" href="assets/std-dark.css?v=174">
 </head>
 <body>
 
@@ -174,7 +174,6 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
         <button class="go" id="btnSearch">搜索</button>
       </div>
       <div class="hischips" id="searchHist"></div>
-      <div class="hintbar" id="searchHint">搜一次，两个源一起搜：点标签切换 <b>网易云</b> / <b>QQ音乐</b>。</div>
       <div class="tabs" id="srcTabs"></div>
       <div id="searchBody"></div>
     </section>
@@ -367,19 +366,10 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
 
     <div class="p-dots" id="pDots"><i class="on"></i><i></i></div>
 
-    <div class="p-trial" id="pTrial">
-      <div class="pt-card">
-        <b id="pTrialTitle">试听到这里</b>
-        <small id="pTrialNote">VIP 曲目非会员试听 60 秒；免费曲目可直接完整播放</small>
-        <button class="btn-primary" id="pTrialBtn">开通会员听完整版</button>
-        <button class="btn-ghost" id="pTrialClose">换一首</button>
-      </div>
-    </div>
-
     <div class="p-foot" id="pFoot">
       <div class="p-dock">
         <div class="p-progress">
-          <div class="seek" id="seek"><div class="bar"><div class="fill" id="seekFill"></div><i class="capmark" id="capMark"></i><div class="knob" id="seekKnob"></div></div></div>
+          <div class="seek" id="seek"><div class="bar"><div class="fill" id="seekFill"></div><div class="knob" id="seekKnob"></div></div></div>
           <div class="times"><span id="tNow">00:00</span><span id="tAll">00:00</span></div>
         </div>
         <div class="p-ctrl">
@@ -531,8 +521,8 @@ body{background:var(--bg,#06070b);color:var(--txt,#f2f4fa);overflow:hidden;
 <audio id="audio" preload="metadata"></audio>
 <script src="assets/v12-boot.js?v=168"></script>
 <script src="assets/fx.js?v=168"></script>
-<script src="assets/app-core.js?v=168"></script>
-<script src="assets/app-ui.js?v=168"></script>
+<script src="assets/app-core.js?v=174"></script>
+<script src="assets/app-ui.js?v=174"></script>
 <script src="assets/v6.js?v=168"></script>
   <script src="assets/v7.js?v=168"></script>
 <script src="assets/cloud.js?v=168"></script>

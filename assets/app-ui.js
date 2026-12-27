@@ -60,8 +60,26 @@
       '<div class="ck">' + (s.cover ? '<img src="' + esc(s.cover) + '" loading="lazy" alt="">' : '♪') + '</div>' +
       '<div class="ri"><b>' + esc(s.name) + '</b><small>' + aLink(s) + bLink(s) +
       (s.src === 'qq' ? ' <em class="tagq">QQ</em>' : '') + '</small></div>' +
+      qStatBadge(s) +
       '<span class="du">' + (s.dur ? fmt(s.dur) : '') + '</span>' +
       '<button class="row-more" data-more aria-label="更多操作">⋯</button></div>';
+  }
+
+  function qStatBadge(s) {
+    if (!s || s.src !== 'qq') return '';
+    if (s._blocked) return '<span class="qstat blocked">不可播</span>';
+    if (s.vip === true) return '<span class="qstat vip">VIP</span>';
+    if (s.vip === false) return '<span class="qstat free">免费</span>';
+    return '';
+  }
+  function syncQQRowState(s) {
+    if (!s || s.src !== 'qq') return;
+    $$('.row[data-src="qq"]').forEach(function (row) {
+      if (String(row.dataset.id) !== String(s.id)) return;
+      var el = row.querySelector('.qstat'); if (!el) return;
+      el.className = 'qstat ' + (s._blocked ? 'blocked' : s.vip ? 'vip' : 'free');
+      el.textContent = s._blocked ? '不可播' : s.vip ? 'VIP' : '免费';
+    });
   }
 
   function paintServerTip() {
@@ -173,7 +191,7 @@
       bar = '<div class="qtools">' +
         '<button id="qqPlayAll">▶ 播放全部</button>' +
         (st.qqMore ? '<button id="qqMore">加载更多</button>' : '') +
-        '<span class="qs">QQ 音乐 · ' + (App.S.qqCk ? '已登录 · 免费曲完整播放 / 会员曲 60 秒试听' : '未登录 · QQ 曲目 60 秒试听') + '</span></div>';
+        '</div>';
     }
     box.innerHTML = bar + '<div class="rows">' + list.map(songRow).join('') + '</div>';
     box.onclick = function (e) {
@@ -252,7 +270,7 @@
   }
   function impFind(id) { return impGet().filter(function (p) { return p.id === id; })[0] || null; }
   function compactSong(s) {
-    return { id: s.id, mid: s.mid, src: s.src, name: s.name, artist: s.artist || s.singer || '', album: s.album || '', cover: s.cover || s.pic || '', dur: s.dur || 0 };
+    return { id: s.id, mid: s.mid, src: s.src, name: s.name, artist: s.artist || s.singer || '', album: s.album || '', cover: s.cover || s.pic || '', dur: s.dur || 0, vip: s.vip };
   }
   function localPlCard(p) {
     var cover = p.cover ? '<img src="' + esc(p.cover) + '" loading="lazy" alt="">' : '<span class="local-ic">' + esc(p.icon || '♪') + '</span>';
@@ -1015,7 +1033,6 @@
       img.classList.remove('cover-swap');
     }
 
-    $('#pTrial').classList.remove('on');
     paintBadges('');
     /* 同步歌词屏顶部小封面条 */
     var lhT = $('#lhTitle'), lhA = $('#lhArtist'), lhImg = $('#lhArtImg'), lhArt = $('#lhArt');
@@ -1156,8 +1173,13 @@
     var lyc = s.src === 'qq' ? 'Vkeys·LRC' : '网易云·LRC';
     var hasLrc = cleanLyric(App.lyric()).length > 0;
     b.push('<span class="bg lyric-src" data-badge="l"' + (hasLrc ? '' : ' style="display:none"') + '><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>' + esc(lyc) + '</span>');
-    if (S.trial) b.push('<span class="bg warn">试听 ' + (S.cap || 60) + 's</span>');
-    if (extra) b.push('<span class="bg warn">' + esc(extra) + '</span>');
+    if (s.src === 'qq') {
+      if (S.blocked || s._blocked) b.push('<span class="bg danger">不可播</span>');
+      else if (S.trial) b.push('<span class="bg warn">VIP</span>');
+      else if (s.vip === true) b.push('<span class="bg member">VIP · 会员</span>');
+      else if (s.vip === false) b.push('<span class="bg free">免费</span>');
+    }
+    if (extra && !(s.src === 'qq' && (S.blocked || s._blocked))) b.push('<span class="bg warn">' + esc(extra) + '</span>');
     var box = $('#pBadges');
     var html = b.join('');
     // meta 事件可能高频到达；徽章内容没变时不要重建 DOM，避免播放页局部闪烁。
@@ -1198,15 +1220,12 @@
   }
 
   function paintTime(t, d) {
-    if (S.trial) {
-      var tag = $('#pTrialTag');
-      if (tag) tag.textContent = S.trialEnded ? '试听已结束' : (S.cap ? ('试听 · 剩 ' + Math.max(0, Math.ceil(S.cap - t)) + 's') : '试听');
+    if (S.trial && S.cap) {
+      d = Math.min(d || S.cap, S.cap);
+      t = Math.max(0, Math.min(t, S.cap));
     }
     $('#tNow').textContent = fmt(t);
     $('#tAll').textContent = fmt(d);
-    var capMark = $('#capMark');
-    if (S.trial && S.cap && d > S.cap) { capMark.classList.add('on'); capMark.style.left = (S.cap / d * 100) + '%'; }
-    else capMark.classList.remove('on');
     var pct = d ? (t / d) * 100 : 0;
     $('#seekFill').style.width = pct + '%';
     $('#seekKnob').style.left = pct + '%';
@@ -2046,7 +2065,7 @@
         '<button class="btn-ghost" id="qqDbg" style="width:100%;margin-top:8px">诊断登录态</button>' +
         (u.nick ? '' : '<button class="btn-ghost" id="qqRef" style="width:100%;margin-top:8px">刷新头像昵称</button>')
     });
-    note.innerHTML = '登录态只保存在这台设备；退出后 VIP 曲目回到 60 秒试听。';
+    note.innerHTML = '登录态只保存在这台设备。';
     var out = $('#qqOut');
     if (out) out.onclick = function () {
       App.qqLogout().then(function () {
@@ -2092,7 +2111,7 @@
       btns: '<div class="acbtns"><button class="btn-primary" id="ncmGoPl">我的网易云歌单</button>' +
         '<button class="btn-ghost" id="ncmOut">退出登录</button></div>'
     });
-    note.innerHTML = 'Cookie 只保存在这台设备；退出后会员曲目需要重新扫码。';
+    note.innerHTML = 'Cookie 只保存在这台设备。';
     var out = $('#ncmOut');
     if (out) out.onclick = function () {
       App.ncmLogout().then(function () {
@@ -2168,7 +2187,6 @@
             App.saveQQCookie(r.cookie || '');
             var noKey = (r.cookie || '').indexOf('qm_keyst=') < 0 && (r.cookie || '').indexOf('qqmusic_key=') < 0;
             st.textContent = noKey ? '已登录，播放权限还没生效，点「换一张二维码」再来一次' : '已登录';
-            $('#pTrial').classList.remove('on');
             toast('QQ 音乐已登录');
             renderMe(); paintHeader();
             App.qqProfile().then(function () {
@@ -2550,10 +2568,11 @@
     /* 进度条 */
     var seeking = false;
     function seekAt(e) {
+      if (App.S.blocked) return;
       var box = $('#seek').getBoundingClientRect();
       var x = (e.touches ? e.touches[0].clientX : e.clientX) - box.left;
       var p = Math.max(0, Math.min(1, x / box.width));
-      var d = App.audio.duration || 0;
+      var d = (App.S.trial && App.S.cap) ? App.S.cap : (App.audio.duration || 0);
       if (d) App.setSeek(p * d);
     }
     $('#seek').addEventListener('pointerdown', function (e) { seeking = true; seekAt(e); });
@@ -2641,7 +2660,7 @@
     var pNoteTimer = 0;
     var pnNext = $('#pNoteNext');
     if (pnNext) pnNext.onclick = function () { $('#pNote').classList.remove('on'); App.next(false); };
-    App.on('meta', function () { paintBadges(''); });
+    App.on('meta', function () { var cs = App.current(); if (cs) syncQQRowState(cs); paintBadges(''); });
     App.on('netmsg', function (txt) { if (txt) toast(String(txt)); });
     App.on('error', function (m) {
       var t = String((m && m.message) || m || '');
@@ -2665,13 +2684,18 @@
         paintBadges('扫完码自动播放');
         return;
       }
+      var curQ = App.current();
+      if (m && m.qqBlocked) {
+        if (curQ) { curQ._blocked = true; syncQQRowState(curQ); }
+        var pnB = $('#pNote'); if (pnB) pnB.classList.remove('on');
+        var peB = $('#pErr'); if (peB) peB.classList.remove('on');
+        paintBadges('');
+        return;
+      }
       var isVip = /会员|权限|版权/.test(t);
-      if (isVip) {
-        /* 会员曲：QQ 给不了片段就只留一行轻提示，不遮画面、不叫报错 */
-        var pnV = $('#pNote'), pnT = $('#pNoteTxt');
-        if (pnT) pnT.textContent = '会员专享 · 这首放不了';
-        if (pnV) { pnV.classList.add('on'); clearTimeout(pNoteTimer); pNoteTimer = setTimeout(function () { pnV.classList.remove('on'); }, 6000); }
-        paintBadges('会员专享');
+      if (isVip && curQ && curQ.src === 'qq') {
+        curQ._blocked = true; syncQQRowState(curQ);
+        paintBadges('');
         return;
       }
       toast(t);
@@ -2685,27 +2709,8 @@
       }
     });
     App.on('recent', paintRecent);
-    $('#pTrialBtn').onclick = function () {
-      $('#pTrial').classList.remove('on');
-      /* 已登录 = 会员过期/无权限，引导开通会员；未登录先扫码 */
-      if (S.qqCk) window.open('https://y.qq.com/vip', '_blank');
-      else openLogin('qq');
-    };
-    $('#pTrialClose').onclick = function () {
-      $('#pTrial').classList.remove('on');
-      App.next(false);
-    };
     App.on('trialend', function () {
-      var tip = $('#pTrialNote'), btn = $('#pTrialBtn');
-      if (tip) {
-        tip.textContent = S.qqCk
-          ? '这个账号没有该曲目的完整权限（会员专享），开通 QQ 音乐会员后可听完整版'
-          : '未登录只能试听 60 秒；登录后有权限的曲目可完整播放';
-      }
-      if (btn) btn.textContent = S.qqCk ? '开通会员听完整版' : '用 QQ 扫码登录';
-      $('#pTrial').classList.add('on');
       paintBadges('');
-      toast('VIP 曲目 60 秒试听结束');
     });
     App.on('auth', function () { paintHeader(); if (S.view === 'me') renderMe(); });
     App.on('song', function () { paintFav(); });

@@ -151,7 +151,7 @@
 
   /* ---------------- 状态 ---------------- */
   var S = {
-    view: 'home', queue: [], qi: -1, playing: false, trial: false, cap: 0, trialEnded: false, br: 0, note: '',
+    view: 'home', queue: [], qi: -1, playing: false, trial: false, cap: 0, trialEnded: false, blocked: false, br: 0, note: '',
     ncmCk: read(LS.ncm, ''), qqCk: read(LS.qq, ''),
     recent: readJSON(LS.recent, []), loop: read(LS.loop, 'seq'), loopLimit: Math.max(0, parseInt(read(LS.loopLimit, '0'), 10) || 0), oneCount: 0, vol: Number(read(LS.vol, '0.7')),
     search: { q: '', src: 'netease', res: { netease: null, qq: null }, err: { netease: '', qq: '' }, loading: { netease: false, qq: false } },
@@ -564,6 +564,11 @@
       return r.arrayBuffer();
     }).then(function (b) { return b.byteLength > 1024; }).catch(function () { return true; });
   }
+  function blockedQQ() {
+    var e = new Error('没有可用地址');
+    e.qqBlocked = true;
+    return e;
+  }
   function qqDirect(song) {
     var mid = song.mid || song.id;
     if (!mid) return Promise.reject(new Error('缺少 QQ songmid'));
@@ -585,20 +590,17 @@
         if (dd.midurlinfo[i] && dd.midurlinfo[i].purl) { purl = dd.midurlinfo[i].purl; break; }
       }
       var sip = qqSip(dd.sip);
-      /* 有 purl 就是完整曲目（免费曲 / 会员曲），没有就退回官方试听片段 */
+      /* 有 purl 就是完整曲目（免费曲 / 会员曲），没有就退回 30 秒试听片段 */
       if (purl) return { url: https(sip + purl), trial: false, cap: 0, br: 320, note: '' };
       var test = dd.testfilewifi || dd.testfile || '';
       if (test) {
         var tu = https(sip + test);
         return probeAudio(tu).then(function (ok) {
-          if (!ok) throw new Error('会员专享：QQ 没给非会员试听片段，换一首或开通会员');
-          return {
-            url: tu, trial: true, cap: 60, br: 128,
-            note: authst ? '会员专享：非会员 60 秒试听' : '未登录 QQ：60 秒试听'
-          };
+          if (!ok) throw blockedQQ();
+          return { url: tu, trial: true, cap: 30, br: 128, note: '' };
         });
       }
-      throw new Error('这首 QQ 曲目没有可用地址（会员专享或版权限制）');
+      throw blockedQQ();
     });
   }
 
@@ -614,18 +616,23 @@
     if (song.src === 'qq') {
       var viaBackend = (relay() && LIVE !== false)
         ? http(relay() + '/api/qq/url?mid=' + encodeURIComponent(song.mid || song.id) + '&id=' + encodeURIComponent(song.id) + '&uin=' + encodeURIComponent(qqUin() || '') + '&ck=' + encodeURIComponent(S.qqCk || ''), null, 22000).then(function (j) {
-          if (j && j.url) return { url: https(j.url), trial: !!j.trial, cap: j.cap || (j.trial ? 30 : 0), br: j.br || 0, note: j.note || '' };
-          throw new Error((j && j.note) || '后端没返回地址');
+          if (j && j.url) return { url: https(j.url), trial: !!j.trial, cap: j.trial ? 30 : 0, br: j.br || 0, note: '' };
+          var be = blockedQQ(); be.fromBackend = true; throw be;
         })
         : Promise.reject(new Error('后端不在线'));
-      return viaBackend.catch(function () { return qqDirect(song); }).then(function (r) {
-        if (!r || !r.url) throw new Error('这首 QQ 曲目没有可用地址（会员专享或版权限制）');
+      return viaBackend.catch(function (e) {
+        if (e && e.qqBlocked && e.fromBackend) throw e;
+        return qqDirect(song);
+      }).then(function (r) {
+        if (!r || !r.url) throw blockedQQ();
+        if (r.trial) { r.cap = 30; r.note = ''; }
         urlCache[urlKey(song, 0)] = r;
         return r;
       }).catch(function (e) {
-        /* 不再用网易云同名曲顶替：QQ 放不了就如实报错 */
+        /* 不再用网易云同名曲顶替：QQ 放不了就停在不可播状态 */
         var err = e instanceof Error ? e : new Error('QQ 播放失败');
         err.qqOnly = true;
+        if (!err.qqBlocked && /没有可用地址|版权|会员|权限|放不了/.test(err.message || '')) err.qqBlocked = true;
         throw err;
       });
     }
@@ -683,7 +690,7 @@
     if (i < 0) i = S.queue.length - 1;
     if (i >= S.queue.length) i = 0;
     var s = S.queue[i]; if (!s) return;
-    S.qi = i; S.trial = false; S.cap = 0; S.trialEnded = false; S.br = 0; S.retryQQ = 0;
+    S.qi = i; S.trial = false; S.cap = 0; S.trialEnded = false; S.blocked = false; S.br = 0; S.retryQQ = 0;
     S.netRetry = 0; S.stallRetry = 0; S.oneCount = 0;
     S.wantPlay = true; S.offlineWait = false; pfKey = '';
     var token = ++PLAY_TOKEN;
@@ -705,7 +712,9 @@
     emit('loading', true);
     srcOf(s).then(function (r) {
       if (token !== PLAY_TOKEN) return;
-      S.trial = !!r.trial; S.cap = r.cap || 0; S.trialEnded = false; S.br = r.br || 0; S.note = r.note || '';
+      S.blocked = false;
+      try { delete s._blocked; } catch (e) {}
+      S.trial = !!r.trial; S.cap = S.trial ? 30 : 0; S.trialEnded = false; S.br = r.br || 0; S.note = '';
       audio._tok = token;
       audio.src = r.url;
       audio.volume = S.vol;
@@ -717,6 +726,7 @@
         emit('loading', false);
       }
       emit('meta');
+      if (S.trial) emit('time', { t: 0, d: S.cap });
       pushRecent(s);
       setupMedia(s);
       loadLyric(s);
@@ -724,6 +734,14 @@
     }).catch(function (e) {
       if (token !== PLAY_TOKEN) return;
       emit('loading', false);
+      if (e && e.qqBlocked) {
+        S.blocked = true; S.trial = false; S.cap = 0; S.trialEnded = false; S.wantPlay = false;
+        try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (x) {}
+        emit('time', { t: 0, d: 0 });
+        emit('meta');
+        emit('error', e);
+        return;
+      }
       emit('error', (e && e.needQQ) ? e : (e.message || '播放失败'));
     });
   }
@@ -731,6 +749,10 @@
   function toggle() {
     if (!current()) return;
     if (!audio.src) { S.wantPlay = true; playAt(S.qi); return; }
+    if (S.trial && S.trialEnded) {
+      S.trialEnded = false;
+      try { audio.currentTime = 0; } catch (e) {}
+    }
     if (audio.paused) { S.wantPlay = true; audio.play().catch(function () {}); }
     else { S.wantPlay = false; audio.pause(); }
   }
@@ -767,26 +789,44 @@
     emit('looplimit', n);
     emit('loopcount', { count: 0, limit: n });
   }
-  function setSeek(t) { try { audio.currentTime = t; } catch (e) {} try { syncMediaPosition(); } catch (e) {} }
+  function setSeek(t) {
+    if (S.blocked) return;
+    if (S.trial && S.cap) {
+      t = Math.max(0, Math.min(Number(t) || 0, S.cap));
+      if (S.trialEnded && t < S.cap - 0.2) S.trialEnded = false;
+    }
+    try { audio.currentTime = t; } catch (e) {}
+    try { syncMediaPosition(); } catch (e) {}
+  }
   function setVol(v) { S.vol = Math.max(0, Math.min(1, v)); audio.volume = S.vol; write(LS.vol, String(S.vol)); emit('vol', S.vol); }
 
-  /* 试听片段本身可能不足 60 秒：按真实时长收紧 cap，避免"没播完就跳下一首" */
+  /* 非会员 / 未登录播 VIP 曲：进度条总长固定按 30 秒算；片段更短时按真实时长收紧 */
   audio.addEventListener('loadedmetadata', function () {
-    if (S.trial && S.cap && isFinite(audio.duration) && audio.duration > 0 && audio.duration < S.cap) {
-      S.cap = Math.max(1, audio.duration - 0.2);
+    if (S.trial && S.cap) {
+      if (isFinite(audio.duration) && audio.duration > 0 && audio.duration < S.cap) {
+        S.cap = Math.max(1, audio.duration - 0.2);
+      }
+      emit('time', { t: 0, d: S.cap });
     }
   });
   audio.addEventListener('timeupdate', function () {
-    var t = audio.currentTime, d = audio.duration || 0;
-    if (S.trial && S.cap && !S.trialEnded && t >= S.cap - 0.3) {
-      S.trialEnded = true;
-      S.wantPlay = false;
-      audio.pause();
-      try { audio.currentTime = Math.min(S.cap, d || S.cap); } catch (e) {}
-      emit('trialend', { cap: S.cap });
+    var rawT = audio.currentTime, rawD = audio.duration || 0;
+    if (S.trial && S.cap) {
+      if (!S.trialEnded && rawT >= S.cap - 0.3) {
+        S.trialEnded = true;
+        S.wantPlay = false;
+        audio.pause();
+        try { audio.currentTime = S.cap; } catch (e) {}
+        rawT = S.cap;
+        emit('trialend', { cap: S.cap });
+      }
+      var td = Math.min(rawD || S.cap, S.cap);
+      var tt = Math.max(0, Math.min(rawT, S.cap));
+      emit('time', { t: tt, d: td });
+      return;
     }
-    emit('time', { t: t, d: d });
-    maybePrefetch(t, d);
+    emit('time', { t: rawT, d: rawD });
+    maybePrefetch(rawT, rawD);
   });
   audio.addEventListener('play', function () { S.playing = true; S.wantPlay = true; S.hasPlayed = true; S.failStreak = 0; emit('playing', true); });
   audio.addEventListener('pause', function () { S.playing = false; emit('playing', false); });
@@ -810,7 +850,15 @@
   ['playing', 'canplay', 'canplaythrough'].forEach(function (ev) {
     audio.addEventListener(ev, function () { clearTimeout(bufferWaitTimer); clearTimeout(stallMarkTimer); });
   });
-  audio.addEventListener('ended', function () { next(true); });
+  audio.addEventListener('ended', function () {
+    if (S.trial && S.cap) {
+      S.trialEnded = true; S.wantPlay = false;
+      try { audio.currentTime = S.cap; } catch (e) {}
+      emit('time', { t: S.cap, d: S.cap });
+      return;
+    }
+    next(true);
+  });
 
   /* 最后 90s 预解析下一首播放地址（只取 URL，不下载音频），减少海上切歌等待；
      签名地址有时效，不能提前太久，随机 / 单曲循环不预测顺序。 */
@@ -837,8 +885,12 @@
     var forceLow = (attempt || 0) >= 1 || (SeaNet.mode() !== 'off' && SeaNet.lowBitrate());
     return songURL(s, forceLow ? { br: 128000 } : undefined).then(function (r) {
       if (token !== PLAY_TOKEN) return;
-      S.trial = !!r.trial; S.cap = r.cap || 0; S.br = r.br || 0; S.note = r.note || '';
+      S.blocked = false;
+      try { delete s._blocked; } catch (e) {}
+      S.trial = !!r.trial; S.cap = S.trial ? 30 : 0; S.br = r.br || 0; S.note = '';
       var resume = seekTo && seekTo > 3 ? seekTo : 0;
+      if (S.trial && resume > S.cap - 1) resume = 0;
+      S.trialEnded = false;
       var onMeta = function () {
         audio.removeEventListener('loadedmetadata', onMeta);
         if (resume && isFinite(audio.duration) && resume < audio.duration - 1) {
@@ -905,7 +957,7 @@
           if (token !== PLAY_TOKEN) return;
           /* 取流阶段就被拒（会员/版权）：按原错误文案走，不自动跳 */
           emit('loading', false);
-          emit('error', (e && e.needQQ) ? e : ((e && e.message) || '播放失败'));
+          emit('error', (e && (e.needQQ || e.qqBlocked)) ? e : ((e && e.message) || '播放失败'));
         });
       }, delay);
       return;
@@ -984,7 +1036,7 @@
   function syncMediaPosition() {
     if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
     var s = current(); if (!s) return;
-    var d = audio.duration;
+    var d = (S.trial && S.cap) ? S.cap : audio.duration;
     if (!isFinite(d) || d <= 0) return;
     var t = Number(audio.currentTime) || 0;
     t = Math.max(0, Math.min(t, d));
@@ -1003,11 +1055,14 @@
     } catch (e) {}
   }
   function mediaSeekTo(t) {
-    var d = audio.duration;
+    if (S.blocked) return;
+    var d = (S.trial && S.cap) ? S.cap : audio.duration;
     if (!isFinite(d) || d <= 0) return;
     t = Number(t);
     if (!isFinite(t)) return;
-    try { audio.currentTime = Math.max(0, Math.min(t, d)); } catch (e) {}
+    t = Math.max(0, Math.min(t, d));
+    if (S.trial && S.trialEnded && t < S.cap - 0.2) S.trialEnded = false;
+    try { audio.currentTime = t; } catch (e) {}
     syncMediaPosition();
   }
   function setupMedia(s) {
@@ -1034,7 +1089,7 @@
       if (!setupMedia.bound) {
         setupMedia.bound = true;
         var set = function (name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} };
-        set('play', function () { if (current()) audio.play().catch(function () {}); });
+        set('play', function () { if (!current() || S.blocked) return; if (S.trial && S.trialEnded) { S.trialEnded = false; try { audio.currentTime = 0; } catch (e) {} } S.wantPlay = true; audio.play().catch(function () {}); });
         set('pause', function () { S.wantPlay = false; audio.pause(); });
         set('stop', function () { audio.pause(); try { audio.currentTime = 0; } catch (e) {} syncMediaPosition(); syncMediaState(); });
         set('previoustrack', prev);

@@ -262,3 +262,7 @@ html[data-skin="std"][data-theme="dark"] #player .v6-btn[aria-pressed="true"] sv
 html[data-skin="std"][data-theme="dark"] #player .lt-chip{background:#171b25!important;border:1px solid rgba(255,255,255,.085)!important;color:#f2f4fa!important}
 html[data-skin="std"][data-theme="dark"] #player .lt-chip i{background:#6f8cff!important}
 html[data-skin="std"][data-theme="dark"] #player .pbg{filter:blur(58px) saturate(1.15) brightness(.9)!important;opacity:.30!important}
+/* QQ 播放状态徽标：深色标准皮肤 */
+html[data-skin="std"][data-theme="dark"] #player .p-badges .bg.free{background:rgba(15,155,116,.14)!important;border:1px solid rgba(15,155,116,.28)!important;color:#5ed3ac!important}
+html[data-skin="std"][data-theme="dark"] #player .p-badges .bg.member{background:rgba(47,123,246,.16)!important;border:1px solid rgba(47,123,246,.3)!important;color:#8db8ff!important}
+html[data-skin="std"][data-theme="dark"] #player .p-badges .bg.danger{background:rgba(194,65,75,.16)!important;border:1px solid rgba(194,65,75,.3)!important;color:#ff929a!important}

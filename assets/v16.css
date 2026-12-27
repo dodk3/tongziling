@@ -425,3 +425,10 @@ html[data-skin="pro"] .fc12-sheet{background:#0f141c!important;color:#f1f6f7!imp
 html[data-skin="pro"] .fc12-opt{border:1px solid rgba(255,255,255,.085)!important;background:#141d27!important;color:#f1f6f7!important}
 html[data-skin="pro"] .fc12-opt.on{border-color:rgba(95,227,192,.5)!important;background:rgba(95,227,192,.1)!important}
 html[data-skin="pro"] .fc12-ot b em{background:#5fe3c0!important;color:#06130f!important}
+/* QQ 播放状态徽标：在白色标准皮肤里保留状态色 */
+html[data-skin="std"] #player .p-badges .bg.free{background:#e9f8f2!important;border:1px solid rgba(15,155,116,.18)!important;color:#0f9b74!important}
+html[data-skin="std"] #player .p-badges .bg.member{background:#eaf3ff!important;border:1px solid rgba(47,123,246,.18)!important;color:#1e63d6!important}
+html[data-skin="std"] #player .p-badges .bg.danger{background:#fff0f1!important;border:1px solid rgba(194,65,75,.18)!important;color:#c2414b!important}
+html[data-skin="pro"] #player .p-badges .bg.free{background:rgba(15,155,116,.14)!important;border:1px solid rgba(15,155,116,.28)!important;color:#5ed3ac!important}
+html[data-skin="pro"] #player .p-badges .bg.member{background:rgba(47,123,246,.16)!important;border:1px solid rgba(47,123,246,.3)!important;color:#8db8ff!important}
+html[data-skin="pro"] #player .p-badges .bg.danger{background:rgba(194,65,75,.16)!important;border:1px solid rgba(194,65,75,.3)!important;color:#ff929a!important}

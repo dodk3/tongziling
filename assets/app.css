@@ -539,3 +539,19 @@ html[data-theme=light] #toast{background:rgba(20,24,40,.9)}
 .p-panel{-webkit-mask-image:none;mask-image:none}
 .diagbox{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);
   font-size:11.5px;line-height:1.75;color:var(--dim);word-break:break-all}
+
+/* QQ 音乐播放状态徽标：免费 / VIP / 会员 / 不可播 */
+.qstat{flex:none;display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:3px 7px;font-size:9.5px;font-weight:800;line-height:1.1;white-space:nowrap}
+.qstat::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.85}
+.qstat.free{background:#e9f8f2;color:#0f9b74}
+.qstat.vip{background:#fff3e2;color:#b45d08}
+.qstat.blocked{background:#fff0f1;color:#c2414b}
+.p-badges .bg.free{background:#e9f8f2;border-color:rgba(15,155,116,.18);color:#0f9b74}
+.p-badges .bg.member{background:#eaf3ff;border-color:rgba(47,123,246,.18);color:#1e63d6}
+.p-badges .bg.danger{background:#fff0f1;border-color:rgba(194,65,75,.18);color:#c2414b}
+html[data-skin="std"] #player .p-badges .bg.free{background:#e9f8f2!important;border-color:rgba(15,155,116,.18)!important;color:#0f9b74!important}
+html[data-skin="std"] #player .p-badges .bg.member{background:#eaf3ff!important;border-color:rgba(47,123,246,.18)!important;color:#1e63d6!important}
+html[data-skin="std"] #player .p-badges .bg.danger{background:#fff0f1!important;border-color:rgba(194,65,75,.18)!important;color:#c2414b!important}
+html[data-skin="pro"] #player .p-badges .bg.free{background:rgba(15,155,116,.14)!important;border-color:rgba(15,155,116,.28)!important;color:#5ed3ac!important}
+html[data-skin="pro"] #player .p-badges .bg.member{background:rgba(47,123,246,.16)!important;border-color:rgba(47,123,246,.3)!important;color:#8db8ff!important}
+html[data-skin="pro"] #player .p-badges .bg.danger{background:rgba(194,65,75,.16)!important;border-color:rgba(194,65,75,.3)!important;color:#ff929a!important}
