@@ -1,0 +1,136 @@
+/* ============================================================
+   V17.7 播放器精修
+   1) 手机歌词页顶栏左对齐，去掉 84px 左侧空洞，标题不再被快捷按钮挤没
+   2) 歌词/评论分段与快捷按钮同一视觉层，收紧顶部占用，给歌词更多空间
+   3) 底部设置钮/分页点对齐安全区，歌词上下渐隐留白更干净
+   ============================================================ */
+@media (max-width: 819px) {
+  #player .lyr-head {
+    top: calc(20px + env(safe-area-inset-top));
+    height: 44px;
+    padding: 0 16px;
+    gap: 10px;
+  }
+  #player .lh-art {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+  }
+  #player .lh-art img { border-radius: 11px; }
+  #player .lh-meta { gap: 3px; }
+  #player .lh-meta b {
+    font-size: 16px;
+    line-height: 1.2;
+    letter-spacing: -.01em;
+  }
+  #player .lh-meta i {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  #player .lyr-quick {
+    margin-left: auto;
+    gap: 5px;
+    flex: none;
+  }
+  #player .lyr-quick button {
+    width: 30px;
+    height: 26px;
+    border-radius: 9px;
+    font-size: 11px;
+  }
+
+  #player .p-seg {
+    top: calc(72px + env(safe-area-inset-top));
+    left: 16px;
+    right: auto;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 12px;
+  }
+  #player .p-seg .seg-btn {
+    padding: 6px 14px;
+    gap: 5px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  #player .p-seg .seg-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+  #player .p-seg .seg-btn em { font-size: 10px; }
+
+  #player .p-slide.panel-lyr { padding-top: 116px; }
+  #player.page1 #lyrBox {
+    -webkit-mask-image: linear-gradient(180deg,
+      transparent 0%, #000 12%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(180deg,
+      transparent 0%, #000 12%, #000 78%, transparent 100%);
+  }
+
+  #player.page1 .lyr-toolbar-btn {
+    right: 16px;
+    bottom: calc(50px + env(safe-area-inset-bottom));
+    width: 34px;
+    height: 34px;
+  }
+  #player.page1 .lyr-set-pop {
+    right: 16px;
+    bottom: calc(94px + env(safe-area-inset-bottom));
+  }
+  #player.page1 .p-dots {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  /* 评论页：分段按钮仍悬浮在同一位置，不占用流高度；评论层覆盖在歌词层上 */
+  #player.is-cmt .p-seg {
+    position: absolute !important;
+    top: calc(20px + env(safe-area-inset-top)) !important;
+    left: 16px !important;
+    right: auto !important;
+    margin: 0 !important;
+    align-self: flex-start !important;
+    padding: 3px;
+    z-index: 55 !important;
+  }
+  #player.is-cmt #slideCmt { padding-top: 116px; }
+  #player.is-cmt .lyr-head { display: none; }
+}
+
+@media (max-width: 360px) {
+  #player .lyr-head { padding: 0 12px; gap: 8px; }
+  #player .lh-art { width: 38px; height: 38px; }
+  #player .lh-meta b { font-size: 15px; }
+  #player .lh-meta i { font-size: 11px; }
+  #player .lyr-quick button { width: 28px; height: 24px; font-size: 10.5px; }
+  #player .p-seg { left: 12px; }
+  #player.is-cmt .p-seg { left: 12px !important; }
+  #player .p-seg .seg-btn { padding: 6px 12px; font-size: 11.5px; }
+  #player .p-slide.panel-lyr { padding-top: 112px; }
+  #player.is-cmt #slideCmt { padding-top: 112px; }
+  #player.page1 .lyr-toolbar-btn { right: 12px; }
+  #player.page1 .lyr-set-pop { right: 12px; }
+}
+
+/* 评论页覆盖在歌词层上方：歌词层保持尺寸不被 AMLL 卸载，切回歌词零闪屏 */
+#player .p-body { position: relative; }
+#player #slideCmt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  z-index: 2;
+}
+#player.is-cmt #slideLyr {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 全屏播放器打开时隐藏顶部弱网横幅，避免压住关闭/分段按钮 */
+body.player-open .fc-netbar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 旧的悬浮提示条（含“下一首”按钮）会盖在歌词上拦截手势，统一隐藏；错误信息走轻提示 */
+#pNote, #player .p-note { display: none !important; }

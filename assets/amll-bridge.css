@@ -41,6 +41,11 @@
   font-weight: 700;
 }
 
+#lyrBox.amll-hide-trans .amll-lyric-player [data-amll-role="translation"],
+#lyrBox.amll-hide-roma .amll-lyric-player [data-amll-role="romanization"] {
+  display: none !important;
+}
+
 #lyrBox.amll-on .amll-lyric-player [data-amll-role="translation"] {
   margin-top: 8px;
   font-size: 0.58em;

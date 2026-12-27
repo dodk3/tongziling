@@ -37,7 +37,7 @@
       var r = this.resolved();
       document.documentElement.setAttribute('data-fc-lyr', r);
       var box = $('#lyrBox'); if (box) box.setAttribute('data-fc-style', r);
-      var btn = $('#lqStyle'); if (btn) { btn.classList.add('on'); btn.title = '歌词样式 · ' + (this.current().name); }
+      var btn = $('#lqStyle'); if (btn) { btn.classList.remove('on'); btn.title = '歌词样式 · ' + (this.current().name); }
       var lab = $('#lyrSetStyleName'); if (lab) lab.textContent = this.current().name;
       try { window.dispatchEvent(new CustomEvent('fc:lyrstyle', { detail: r })); } catch (e) {}
     },

@@ -1254,7 +1254,9 @@
     }
   }
   function loadLyric(song) {
-    lyr = []; lyricFor = song.id + song.src; emit('lyric', lyr);
+    lyr = []; lyricFor = song.id + song.src;
+    S.lyricLoading = true;
+    emit('lyric', lyr);
     var job = song.src === 'qq'
       ? qqLyric(song).catch(function () { return ''; }).then(function (txt) {
           return { main: txt, tr: '', ro: '' };
@@ -1274,9 +1276,15 @@
       if (d.tr) attachSub(main, parseLRC(d.tr), 'tr');
       if (d.ro) attachSub(main, parseLRC(d.ro), 'ro');
       lyr = main;
+      S.lyricLoading = false;
       emit('lyric', lyr);
       emit('lyricsub', { tr: !!d.tr, ro: !!d.ro });
-    }).catch(function () {});
+    }).catch(function () {
+      if (lyricFor !== song.id + song.src) return;
+      lyr = [];
+      S.lyricLoading = false;
+      emit('lyric', lyr);
+    });
   }
   /* 不改变当前播放器歌词状态，按歌曲读取一份带时间轴的歌词（供短片工坊/其它模块使用） */
   function fetchLyricFor(song) {

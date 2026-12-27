@@ -879,16 +879,14 @@
   function wide() { return window.innerWidth >= 820; }
   function openPlayer() {
     $('#player').classList.add('on');
+    document.body.classList.add('player-open');
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(function () {
+      lyrPlaced = false;
       paintLyric(App.audio.currentTime || 0);
-      requestAnimationFrame(function () {
-        lyrPlaced = false;
-        paintLyric(App.audio.currentTime || 0);
-      });
     });
   }
-  function closePlayer() { $('#player').classList.remove('on'); document.body.style.overflow = ''; }
+  function closePlayer() { $('#player').classList.remove('on'); document.body.classList.remove('player-open'); document.body.style.overflow = ''; }
 
   function setPage(n) {
     page = Math.max(0, Math.min(1, n));
@@ -900,7 +898,6 @@
     var foot = $('#pFoot');
     if (foot) foot.classList.toggle('hidden', page === 1);
     if (page === 1) {
-      lyrKey = '';
       requestAnimationFrame(function () {
         lyrPlaced = false;
         paintLyric(App.audio.currentTime || 0);
@@ -912,7 +909,8 @@
   function switchPanel(panel) {
     activePanel = panel; lastPanel = panel;
     var lyr = $('#slideLyr'), cmt = $('#slideCmt');
-    if (lyr) lyr.hidden = panel !== 'lyr';
+    /* 歌词层只隐藏视觉，不用 display:none 卸载，避免 AMLL 尺寸归零后清空行、切回再重排闪屏 */
+    if (lyr) lyr.hidden = false;
     if (cmt) cmt.hidden = panel !== 'cmt';
     var head = $('#lyrHead');
     if (head) head.style.display = panel === 'lyr' ? '' : 'none';
@@ -924,10 +922,8 @@
       b.classList.toggle('on', b.dataset.panel === panel);
     });
     if (panel === 'lyr') {
-      lyrKey = '';
       requestAnimationFrame(function () {
-        lyrPlaced = false;
-        paintLyric(App.audio.currentTime || 0);
+        if (page === 1) paintLyric(App.audio.currentTime || 0);
       });
     }
   }
@@ -1019,16 +1015,23 @@
     var coverURL = s.cover ? hiResCover(s.cover, 800) : '';
     art.classList.toggle('noimg', !s.cover);
     art.classList.remove('art-in');
-    void art.offsetWidth;
-    art.classList.add('art-in');
-    setTimeout(function () { art.classList.remove('art-in'); }, 700);
     if (s.cover) {
-      img.classList.add('cover-swap');
-      img.onload = function () { art.classList.remove('noimg'); img.classList.remove('cover-swap'); };
-      img.onerror = function () { art.classList.add('noimg'); img.classList.remove('cover-swap'); };
-      img.src = coverURL;
-      /* 缓存命中时 load 仍异步触发；此为同步完成兜底，避免一直停在透明态 */
-      if (img.complete && img.naturalWidth) { art.classList.remove('noimg'); img.classList.remove('cover-swap'); }
+      /* 新封面先离屏加载，旧图保持可见，加载完再原位切换，切歌不出现空白闪一下 */
+      var coverReq = seq;
+      var pre = new Image();
+      pre.onload = function () {
+        if (coverReq !== paintSeq) return;
+        img.src = coverURL;
+        art.classList.remove('noimg');
+        img.classList.remove('cover-swap');
+      };
+      pre.onerror = function () {
+        if (coverReq !== paintSeq) return;
+        art.classList.add('noimg');
+      };
+      pre.src = coverURL;
+      if (pre.complete && pre.naturalWidth) pre.onload();
+      if (img.getAttribute('src') === coverURL && img.complete && img.naturalWidth) art.classList.remove('noimg');
     } else {
       img.removeAttribute('src');
       img.classList.remove('cover-swap');
@@ -1041,7 +1044,8 @@
     if (lhA) lhA.textContent = s.artist;
     if (lhArt) lhArt.classList.toggle('noimg', !s.cover);
     if (lhImg) { if (s.cover) lhImg.src = s.cover; else lhImg.removeAttribute('src'); }
-    setPage(0);
+    /* 自动/手动切歌时保持用户当前所在页，避免从歌词页被横滑弹回封面造成整屏闪动 */
+    if (!pl.classList.contains('on')) setPage(0);
 
     var bg = $('#pBg');
     var blobsWrap = $('#pBlobs');
@@ -1252,9 +1256,9 @@
     var want = el.offsetTop - boxH * 0.34;
     lyrCur = Math.max(0, Math.min(want, maxY));
     var ty = (-lyrCur).toFixed(2);
-    // timeupdate 约每秒触发多次；目标位移不变时不重复写 transform，减少歌词层合成/闪烁。
-    if (!instant && el._liutiAlignY === ty && track.dataset.alignInstant === '0') return;
-    el._liutiAlignY = ty;
+    // timeupdate 约每秒触发多次；目标位移真的没变时不重复写 transform，避免合成抖动。
+    if (!instant && track.dataset.alignY === ty && track.dataset.alignInstant === '0') return;
+    track.dataset.alignY = ty;
     track.dataset.alignInstant = instant ? '1' : '0';
     track.style.transition = instant ? 'none' : 'transform .6s cubic-bezier(.25,.8,.3,1)';
     track.style.transform = 'translate3d(0,' + ty + 'px,0)';
@@ -1341,7 +1345,8 @@
     var list = cleanLyric(App.lyric());
     var box = $('#lyrBox'), track = lyrTrackEl();
     if (!box || !track) return;
-    applyLyrFont();
+    var lyricLoading = !!(App.S && App.S.lyricLoading);
+    if (!list.length && lyricLoading) return;
     var lrcBadge = $('#pBadges .lyric-src');
     if (lrcBadge) lrcBadge.style.display = list.length ? '' : 'none';
     if (list.length && window.AMLLBridge && window.AMLLBridge.available()) {
@@ -1352,6 +1357,7 @@
       return;
     }
     if (window.AMLLBridge) window.AMLLBridge.clear();
+    applyLyrFont();
     if (!list.length) {
       if (lyrKey !== 'empty') {
         track.innerHTML = '<div class="lyric-message-container"><span class="message-text">纯音乐，请欣赏</span></div>';
@@ -1382,9 +1388,8 @@
       lyrKey = key; lastLyrIdx = -2; lyrCur = 0; lyrPlaced = false;
       track.style.transition = 'none';
       track.style.transform = 'translate3d(0,0,0)';
+      track.dataset.alignY = '';
       track.classList.remove('lyr-in');
-      void track.offsetWidth;
-      track.classList.add('lyr-in');
     }
     var eff = t - lyrSet.offset / 1000;
     var idx = -1;
@@ -1404,7 +1409,8 @@
     }
   }
 
-  /* 歌词区手势：跟手拖动，松手 2.6s 后自动回到当前行 */
+  /* 歌词区手势：跟手拖动，松手 2.2s 后自动回到当前行 */
+  var lyrDragReturnTimer = 0;
   function initLyricDrag() {
     var box = $('#lyrBox');
     if (!box || box.dataset.dg) return;
@@ -1420,32 +1426,25 @@
       var dy = e.clientY - startY;
       if (!moved && Math.abs(dy) < 8) return;
       moved = true; lyrDragging = true;
+      clearTimeout(lyrDragReturnTimer);
       var track = lyrTrackEl();
       var maxY = Math.max(0, track.scrollHeight - box.clientHeight);
       lyrCur = Math.max(0, Math.min(baseY - dy, maxY));
+      track.dataset.alignY = 'drag';
       track.style.transition = 'none';
       track.style.transform = 'translate3d(0,' + (-lyrCur).toFixed(2) + 'px,0)';
     });
-    function up(e) {
+    function up() {
       if (!active) return;
       active = false;
       if (moved) {
         lyrDragging = false;
-        lyrPauseUntil = Date.now() + 2600;
-        if (lastLyrIdx >= 0 && lyrItems[lastLyrIdx]) lyrAlign(lyrItems[lastLyrIdx], false);
-      } else if (Date.now() - (window.__lyrLongPressAt || 0) > 700 && e && e.type === 'pointerup' && e.target && e.target.closest && window.App && App.setSeek) {
-        /* 轻点某行歌词：seek 到该行；拖动翻歌词 / 长按复制不走这里 */
-        var line = e.target.closest('.lrc-line');
-        if (line && line.dataset.t != null) {
-          var t = parseFloat(line.dataset.t);
-          if (!isNaN(t)) {
-            App.setSeek(t);
-            line.classList.remove('lrc-tap');
-            void line.offsetWidth;
-            line.classList.add('lrc-tap');
-            setTimeout(function () { line.classList.remove('lrc-tap'); }, 480);
-          }
-        }
+        window.__lyrDragEndAt = Date.now();
+        lyrPauseUntil = Date.now() + 2200;
+        clearTimeout(lyrDragReturnTimer);
+        lyrDragReturnTimer = setTimeout(function () {
+          if (page === 1) paintLyric(App.audio.currentTime || 0);
+        }, 2220);
       }
     }
     box.addEventListener('pointerup', up);
@@ -2598,8 +2597,11 @@
     window.addEventListener('pointermove', function (e) { if (voling) volAt(e); });
     window.addEventListener('pointerup', function () { voling = false; });
 
-    /* 歌词点击跳转 */
+  
+    /* 歌词点击跳转（拖动松手不误触 seek） */
     $('#lyrBox').onclick = function (e) {
+      if (Date.now() - (window.__lyrLongPressAt || 0) < 700) return;
+      if (lyrDragging || Date.now() - (window.__lyrDragEndAt || 0) < 420) return;
       var sp = e.target.closest('[data-t]'); if (!sp) return;
       App.setSeek(Number(sp.dataset.t));
     };
@@ -2647,7 +2649,30 @@
     });
     App.on('loop', paintLoop);
     App.on('vol', paintVol);
-    App.on('lyric', function () { lyrKey = ''; lyrItems = []; lastLyrIdx = -2; if (page === 1) paintLyric(App.audio.currentTime || 0); });
+    var lyrEmptyTimer = 0;
+    function clearLyricDisplay() {
+      clearTimeout(lyrEmptyTimer); lyrEmptyTimer = 0;
+      if (window.AMLLBridge) window.AMLLBridge.clear();
+      var tr = lyrTrackEl();
+      if (tr) { tr.innerHTML = ''; tr.style.transition = 'none'; tr.style.transform = 'translate3d(0,0,0)'; tr.dataset.alignY = ''; }
+      var b = $('#pBadges .lyric-src'); if (b) b.style.display = 'none';
+      lyrKey = 'empty'; lyrItems = []; lastLyrIdx = -2; lyrCur = 0; lyrPlaced = false;
+    }
+    App.on('lyric', function () {
+      var list = cleanLyric(App.lyric());
+      var loading = !!(App.S && App.S.lyricLoading);
+      lyrKey = ''; lyrItems = []; lastLyrIdx = -2;
+      clearTimeout(lyrEmptyTimer); lyrEmptyTimer = 0;
+      if (!list.length && loading) {
+        /* 新歌加载歌词期间先保留旧画面，超过 160ms 仍没回来再清空，避免“纯音乐”占位闪一下 */
+        lyrEmptyTimer = setTimeout(function () {
+          if (cleanLyric(App.lyric()).length || !(App.S && App.S.lyricLoading)) return;
+          clearLyricDisplay();
+        }, 160);
+        return;
+      }
+      if (page === 1) paintLyric(App.audio.currentTime || 0);
+    });
     App.on('loading', function (on) {
       var pl = $('#player');
       if (pl) pl.classList.toggle('loading', !!on);

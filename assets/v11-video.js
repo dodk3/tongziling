@@ -191,10 +191,11 @@
       '<button data-n="3">3 遍</button>' +
       '<button data-n="5">5 遍</button>' +
       '<button data-n="10">10 遍</button>' +
-      '</div><small>达到设定遍数后自动切下一首</small>';
+      '</div>';
     document.body.appendChild(loopPop);
 
     function currentLimit() { return App.S && App.S.loopLimit || 0; }
+    function isOneLoop() { return !!(App.S && App.S.loop === 'one'); }
     function syncLoop() {
       var m = App.S && App.S.loop || 'seq';
       player.dataset.loop = m;
@@ -202,20 +203,29 @@
       Array.prototype.forEach.call(loopPop.querySelectorAll('button'), function (b) {
         b.classList.toggle('on', Number(b.dataset.n) === currentLimit());
       });
+      if (m !== 'one') closePop();
     }
     function placePop() {
       var r = loopBtn.getBoundingClientRect();
       loopPop.style.left = Math.max(12, Math.min(window.innerWidth - 236, r.left - 78)) + 'px';
       loopPop.style.bottom = Math.max(90, window.innerHeight - r.top + 12) + 'px';
     }
-    function openPop() { syncLoop(); placePop(); loopPop.classList.add('on'); }
+    function openPop() {
+      if (!isOneLoop()) return;
+      syncLoop(); placePop(); loopPop.classList.add('on');
+    }
     function closePop() { loopPop.classList.remove('on'); }
 
     var pressTimer = 0;
+    var pressAt = 0;
     var longFired = false;
     loopBtn.addEventListener('pointerdown', function () {
       longFired = false;
+      pressAt = Date.now();
+      clearTimeout(pressTimer);
+      if (!isOneLoop()) return;
       pressTimer = setTimeout(function () {
+        if (!isOneLoop()) return;
         longFired = true;
         openPop();
         if (navigator.vibrate) navigator.vibrate(12);
@@ -224,34 +234,28 @@
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
       loopBtn.addEventListener(ev, function () { clearTimeout(pressTimer); });
     });
-    loopBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); openPop(); });
+    loopBtn.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      if (isOneLoop()) openPop();
+    });
     loopBtn.addEventListener('click', function (e) {
-      if (longFired) {
+      var held = pressAt && Date.now() - pressAt > 430;
+      if (longFired || held) {
         e.stopImmediatePropagation();
         e.preventDefault();
         longFired = false;
+        pressAt = 0;
       } else {
-        closePop();
+        pressAt = 0;
+        if (loopPop.classList.contains('on')) closePop();
       }
     }, true);
-    loopBtn.addEventListener('click', function () {
-      setTimeout(function () {
-        if (App.S.loop === 'one') {
-          try {
-            if (!localStorage.getItem('fc3.loopHint')) {
-              localStorage.setItem('fc3.loopHint', '1');
-              if (App.toast) App.toast('长按循环按钮，可设置播放遍数');
-            }
-          } catch (e) {}
-        }
-      }, 0);
-    });
     loopPop.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-n]');
       if (!b) return;
+      if (!isOneLoop()) { closePop(); return; }
       var n = Number(b.dataset.n);
       if (App.setLoopLimit) App.setLoopLimit(n);
-      if (App.S.loop !== 'one' && App.setLoop) App.setLoop('one');
       syncLoop();
       closePop();
     });
