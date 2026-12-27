@@ -1,7 +1,7 @@
 /* Fluid Cloud · 离线外壳
    策略：页面与脚本「网络优先 + 缓存兜底」，图片字体「缓存优先」。
    这样断网能开，联网永远拿最新，不会被旧缓存卡住版本。 */
-var CACHE = 'liuti-v11-172';
+var CACHE = 'liuti-v11-173';
 var SHELL = [
   './',
   './index.html',
@@ -56,6 +56,7 @@ var SHELL = [
   './assets/beat.js',
   './assets/beat-entry.js',
   './assets/playtools.css',
+  './assets/std-dark.css',
   './assets/playtools.js',
   './assets/beat-hit-tap.ogg',
   './assets/beat-hit-drag.ogg',
