@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INDEX = ROOT / "legacy" / "index.html"  # Nuxt 4 入口壳由 legacy 模板生成，版本号改在模板里
+INDEX = ROOT / "index.html"
 SW = ROOT / "sw.js"
 
 
@@ -51,10 +51,10 @@ def main():
     INDEX.write_text(html, encoding="utf-8")
 
     sw = SW.read_text(encoding="utf-8")
-    sw2, n = re.subn(r"liuti-v\d+-\d+", "liuti-v27-%d" % new_v, sw, count=1)
+    sw2, n = re.subn(r"liuti-v\d+-\d+", "liuti-v11-%d" % new_v, sw, count=1)
     if n:
         SW.write_text(sw2, encoding="utf-8")
-        print("sw cache -> liuti-v27-%d" % new_v)
+        print("sw cache -> liuti-v11-%d" % new_v)
     else:
         print("警告：未匹配到 SW CACHE 名，未改 sw.js")
 
@@ -64,7 +64,7 @@ def main():
     if pro.exists():
         subprocess.run([sys.executable, str(pro)], check=True)
 
-    print("\n完成。检查无误后执行 npm run build:pages 重新生成 Nuxt 入口：")
+    print("\n完成。检查无误后提交：")
     print("  git add -A && git commit -m 'release v%s (?v=%d)'" % (sem or "bump", new_v))
     print("  git push origin main && bash scripts/sync-pro-repo.sh")
 

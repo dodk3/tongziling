@@ -8,11 +8,3 @@ __pycache__/
 
 # 本地截图与回归产物
 verify/
-
-# Nuxt 4
-.nuxt/
-.output/
-node_modules/
-.dist/
-
-dist

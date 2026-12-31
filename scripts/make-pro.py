@@ -4,7 +4,7 @@
 任何对 index.html 的改动，跑一次这个脚本，Pro 版自动同步，不会漂移。"""
 import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
-src = (root / 'legacy' / 'index.html').read_text(encoding='utf-8')
+src = (root / 'index.html').read_text(encoding='utf-8')
 out = src
 out = out.replace('<html lang="zh-CN" data-theme="dark" data-skin="std">',
                   '<html lang="zh-CN" data-theme="dark" data-skin="pro">', 1)

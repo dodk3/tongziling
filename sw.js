@@ -1,7 +1,7 @@
 /* Fluid Cloud · 离线外壳
    策略：页面与脚本「网络优先 + 缓存兜底」，图片字体「缓存优先」。
    这样断网能开，联网永远拿最新，不会被旧缓存卡住版本。 */
-var CACHE = 'liuti-v27-278';
+var CACHE = 'liuti-v11-178';
 var SHELL = [
   './',
   './index.html',
@@ -58,8 +58,6 @@ var SHELL = [
   './assets/playtools.css',
   './assets/std-dark.css',
   './assets/v177-player.css',
-  './assets/v27-2027.css',
-  './assets/v27-2027.js',
   './assets/playtools.js',
   './assets/beat-hit-tap.ogg',
   './assets/beat-hit-drag.ogg',
@@ -75,15 +73,7 @@ var SHELL = [
   './assets/icon.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/icon-maskable-512.png',
-  './_nuxt/BjHdBb8x.js',
-  './_nuxt/CfSGV3_d.js',
-  './_nuxt/QSCmwuBe.js',
-  './_nuxt/ak0u_cz5.js',
-  './_nuxt/builds/latest.json',
-  './_nuxt/builds/meta/c57bc2c0-7600-47ca-9954-4c2f7116ccab.json',
-  './_nuxt/error-404.DpKY_dMl.css',
-  './_nuxt/error-500.CmR4p1fc.css',
+  './assets/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', function (e) {

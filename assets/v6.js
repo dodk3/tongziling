@@ -925,6 +925,8 @@
     w.addEventListener('resize', function () { Vis.resize(); });
     Float.init();
   }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot);
+  else boot();
 
 
   /* ================= 桌面歌词（APK 原生悬浮窗） ================= */
@@ -1052,10 +1054,6 @@
     }
     return { supported: supported, on: isOn, toggle: toggle, start: start, stop: stop, init: init, paint: paintRow };
   })();
-
-  /* 启动：必须放在 Float 等全部模块赋值之后；即使脚本晚到（readyState 已不是 loading）也不会读到 undefined */
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot);
-  else boot();
 
   /* 对外 */
   w.LiuV6 = { Queue: QueueUI, Offline: Off, Vis: Vis, Share: Share, Rep: Rep, Stats: Stats, Bus: Bus, Float: Float };
