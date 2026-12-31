@@ -146,11 +146,23 @@ async function mountLegacy() {
     console.warn('[fc27/nuxt] readyState lock unavailable', e)
   }
   try {
-    for (const item of scripts) {
-      if (item.src) {
-        await loadLegacyScript(item.src)
-      } else if (item.code.trim()) {
-        runInline(item.code, item.type, 'body')
+    const hasInlineBody = scripts.some((it) => !it.src && it.code.trim())
+    if (!hasInlineBody) {
+      // 26 个业务脚本全部是外链：并行下载，async=false 保证按原始顺序执行，
+      // 避免串行 await 在 GitHub Pages / 弱网下累积 26 次 RTT。
+      let loaded = 0
+      const total = scripts.length
+      await Promise.all(scripts.map((it) => loadLegacyScript(it.src as string).then(() => {
+        loaded++
+        logNuxt('running-scripts', { scripts: total, loaded })
+      })))
+    } else {
+      for (const item of scripts) {
+        if (item.src) {
+          await loadLegacyScript(item.src)
+        } else if (item.code.trim()) {
+          runInline(item.code, item.type, 'body')
+        }
       }
     }
   } finally {
