@@ -60,10 +60,16 @@ if (fs.existsSync(swPath)) {
   const shellRe = /var SHELL = \[([\s\S]*?)\];/
   const m = sw.match(shellRe)
   if (m) {
-    const oldLines = m[1].split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && !l.includes('./_nuxt/') && l !== './')
-    const entries = ["  './',", ...oldLines, ...files.map((f) => `  '${f}',`)]
+    // 用字符串字面量解析旧列表，自动补逗号、去重、并剔除上一轮构建的 _nuxt 哈希文件
+    const items = new Set()
+    for (const hit of m[1].matchAll(/'([^']+)'/g)) {
+      const v = hit[1]
+      if (v.startsWith('./_nuxt/')) continue
+      items.add(v)
+    }
+    items.add('./')
+    for (const f of files) items.add(f)
+    const entries = Array.from(items).map((v) => `  '${v}',`)
     sw = sw.replace(shellRe, 'var SHELL = [\n' + entries.join('\n') + '\n];')
   } else {
     console.warn('[assemble] 未找到 sw.js 的 SHELL 列表，跳过离线登记')
