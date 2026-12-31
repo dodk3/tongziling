@@ -14,7 +14,7 @@
   var lastPlaying = null;
   var lastRenderMs = -1;
 
-  /* 用户手动拖动/滚动歌词时暂停自动跟随，松手 2.2s 后平滑回到当前行 */
+  /* 用户手动拖动/滚动歌词时暂停自动跟随，松手 2.5s 后平滑回到当前行（V13.0 B04） */
   var followPaused = false;
   var followTimer = 0;
   var pointerDownY = null;
@@ -135,7 +135,7 @@
       if (!player) return;
       if (!viewActive()) return;
       syncNow(currentMs());
-    }, typeof delay === 'number' ? delay : 2200);
+    }, typeof delay === 'number' ? delay : 2500);
   }
 
   function bindScrollGuard() {
@@ -165,7 +165,7 @@
       pointerDownY = null;
       if (pointerMoved) {
         pointerMoved = false;
-        scheduleFollow(2200);
+        scheduleFollow(2500);
       } else {
         followPaused = false;
       }
@@ -195,7 +195,7 @@
       touchStartY = null;
       if (touchMoved) {
         touchMoved = false;
-        scheduleFollow(2200);
+        scheduleFollow(2500);
       } else {
         followPaused = false;
       }
@@ -205,7 +205,7 @@
       touchMoved = false;
     }, { passive: true, capture: true });
     window.addEventListener('wheel', function (e) {
-      if (inHost(e)) scheduleFollow(2000);
+      if (inHost(e)) scheduleFollow(2500);
     }, { passive: true, capture: true });
   }
 
@@ -348,6 +348,7 @@
   window.AMLLBridge = {
     available: function () { return !!(window.AMLL && AMLL.LyricPlayer); },
     render: render,
-    clear: clear
+    clear: clear,
+    syncNow: function () { if (player) syncNow(currentMs()); }
   };
 })();

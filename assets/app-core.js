@@ -5,7 +5,7 @@
   var LS = {
     theme: 'fc3.theme', cfg: 'fc3.cfg', ncm: 'fc3.ncmCk', qq: 'fc3.qqCk',
     recent: 'fc3.recent', comm: 'fc3.comm', vol: 'fc3.vol', loop: 'fc3.loop',
-    loopLimit: 'fc3.loopLimit',
+    loopLimit: 'fc3.loopLimit', transition: 'fc3.transition',
     token: 'fc3.token', user: 'fc3.user', users: 'fc3.localUsers', qqUser: 'fc3.qqUser', miniPos: 'fc3.miniPos',
     netMode: 'fc5.netMode'
   };
@@ -156,6 +156,7 @@
     recent: readJSON(LS.recent, []), loop: read(LS.loop, 'seq'), loopLimit: Math.max(0, parseInt(read(LS.loopLimit, '0'), 10) || 0), oneCount: 0, vol: Number(read(LS.vol, '0.7')),
     search: { q: '', src: 'netease', res: { netease: null, qq: null }, err: { netease: '', qq: '' }, loading: { netease: false, qq: false } },
     netMode: read(LS.netMode, 'auto'), wantPlay: false, hasPlayed: false,
+    transition: (function () { var v = read(LS.transition, 'melt'); return /^(melt|flip|cut|off)$/.test(v) ? v : 'melt'; })(),
     pl: { id: '', name: '', cover: '', songs: [], done: false, fetching: false, rendered: 0, ids: {}, total: 0 }
   };
 
@@ -732,6 +733,7 @@
   function playList(list, index) {
     if (!list || !list.length) return;
     S.queue = list.slice();
+    emit('queue', S.queue.length);
     playAt(index || 0);
   }
 
@@ -742,6 +744,52 @@
       if (u) return { url: u, local: true, trial: false, cap: 0, br: 0, note: '' };
       return songURL(s);
     });
+  }
+
+  /* ---------------- 切歌过渡（V13.0 标准版后端播放器） ----------------
+     单 audio 元素 + 音量包络：旧曲淡出 → 换源 → 新曲淡入；换取源期间旧曲不会先被 pause 造成白闪/断音。
+     playToken 在每次切歌递增，旧请求与旧淡入回调全部丢弃；系统离线由 error/online 流程接管。 */
+  var XF_STYLES = {
+    melt: { out: 180, gap: 20, in: 220 },
+    flip: { out: 240, gap: 30, in: 350 },
+    cut:  { out: 70,  gap: 20, in: 150 },
+    off:  null
+  };
+  var xfRaf = 0;
+  function reduceMotion() {
+    try { return !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  }
+  function xfCfg() {
+    var c = XF_STYLES[S.transition] || XF_STYLES.melt;
+    if (!c) return null;
+    if (reduceMotion()) return { out: 0, gap: 0, in: 0 };
+    return c;
+  }
+  function setTransition(style) {
+    style = /^(melt|flip|cut|off)$/.test(style) ? style : 'melt';
+    S.transition = style;
+    write(LS.transition, style);
+    emit('transition', style);
+    return style;
+  }
+  function xfCancel() {
+    if (xfRaf) { cancelAnimationFrame(xfRaf); xfRaf = 0; }
+  }
+  function xfFade(from, to, ms, done) {
+    xfCancel();
+    if (!(ms > 0)) {
+      try { audio.volume = Math.max(0, Math.min(1, to)); } catch (e) {}
+      if (done) done();
+      return;
+    }
+    var t0 = performance.now();
+    function step(now) {
+      var k = Math.max(0, Math.min(1, (now - t0) / ms));
+      try { audio.volume = Math.max(0, Math.min(1, from + (to - from) * k)); } catch (e) {}
+      if (k < 1) xfRaf = requestAnimationFrame(step);
+      else { xfRaf = 0; if (done) done(); }
+    }
+    xfRaf = requestAnimationFrame(step);
   }
 
   function playAt(i) {
@@ -766,42 +814,112 @@
         }
       }
     } catch (e) {}
-    audio.pause();
+
+    var cfg = xfCfg();
+    var oldActive = !!(audio.src && !audio.paused && !audio.ended && audio.readyState > 0);
+    var doFadeOut = !!(cfg && cfg.out > 0 && oldActive && document.visibilityState !== 'hidden');
+    var doFadeIn = !!(cfg && cfg.in > 0 && document.visibilityState !== 'hidden');
+    xfCancel();
+    S._xfPhase = doFadeOut ? 'out' : '';
+    var fadeDone = !doFadeOut;
+    var fetchDone = false, got = null, failed = null, starting = false;
     emit('loading', true);
-    srcOf(s).then(function (r) {
+
+    function restoreOld() {
+      xfCancel();
+      S._xfPhase = '';
+      try { audio.pause(); } catch (e) {}
+      try { audio.volume = S.vol; } catch (e) {}
+    }
+    function fetchFail(e) {
       if (token !== PLAY_TOKEN) return;
-      S.blocked = false;
-      try { delete s._blocked; } catch (e) {}
-      S.trial = !!r.trial; S.cap = S.trial ? 30 : 0; S.trialEnded = false; S.br = r.br || 0; S.note = '';
-      audio._tok = token;
-      audio.src = r.url;
-      audio.volume = S.vol;
-      var p = audio.play();
-      if (p && p.then) {
-        p.then(function () { if (token === PLAY_TOKEN) emit('loading', false); })
-         .catch(function () { if (token === PLAY_TOKEN) emit('loading', false); emit('needtap'); });
-      } else {
-        emit('loading', false);
-      }
-      emit('meta');
-      if (S.trial) emit('time', { t: 0, d: S.cap });
-      pushRecent(s);
-      setupMedia(s);
-      loadLyric(s);
-      loadComments(s);
-    }).catch(function (e) {
-      if (token !== PLAY_TOKEN) return;
+      failed = e || new Error('播放失败');
+      if (fadeDone) onFail();
+    }
+    function onFail() {
+      restoreOld();
       emit('loading', false);
-      if (e && e.qqBlocked) {
+      if (failed && failed.qqBlocked) {
         S.blocked = true; S.trial = false; S.cap = 0; S.trialEnded = false; S.wantPlay = false;
         try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (x) {}
         emit('time', { t: 0, d: 0 });
         emit('meta');
-        emit('error', e);
+        emit('error', failed);
         return;
       }
-      emit('error', (e && e.needQQ) ? e : (e.message || '播放失败'));
-    });
+      if (navigator.onLine === false || (failed && failed.offline)) {
+        S.offlineWait = true;
+        emit('loading', true);
+        netMsg('网络已断开，恢复后自动续播', 'offline');
+        return;
+      }
+      emit('error', (failed && failed.needQQ) ? failed : (failed.message || '播放失败'));
+    }
+    function maybeStart() {
+      if (token !== PLAY_TOKEN || starting) return;
+      if (failed) { if (fadeDone) onFail(); return; }
+      if (!fadeDone || !fetchDone) return;
+      starting = true;
+      var r = got, gap = (cfg && cfg.gap) || 0;
+      function swap() {
+        if (token !== PLAY_TOKEN) { S._xfPhase = ''; return; }
+        S.blocked = false;
+        try { delete s._blocked; } catch (e) {}
+        S.trial = !!r.trial; S.cap = S.trial ? 30 : 0; S.trialEnded = false; S.br = r.br || 0; S.note = '';
+        audio._tok = token;
+        audio.src = r.url;
+        S._xfPhase = S.wantPlay ? (doFadeIn ? 'in' : '') : '';
+        try { audio.volume = S.wantPlay && doFadeIn ? 0 : S.vol; } catch (e) {}
+        if (!S.wantPlay) {
+          /* 过渡期间用户主动暂停：只换好源，不自动开播 */
+          emit('loading', false);
+          emit('meta');
+          emit('time', { t: 0, d: 0 });
+          if (S.trial) emit('time', { t: 0, d: S.cap });
+          pushRecent(s);
+          setupMedia(s);
+          loadLyric(s);
+          loadComments(s);
+          S._xfPhase = '';
+          return;
+        }
+        var p = audio.play();
+        if (doFadeIn) xfFade(0, S.vol, cfg.in, function () { S._xfPhase = ''; audio.volume = S.vol; });
+        if (p && p.then) {
+          p.then(function () {
+            if (token === PLAY_TOKEN) emit('loading', false);
+          }).catch(function () {
+            if (token !== PLAY_TOKEN) return;
+            xfCancel(); S._xfPhase = ''; try { audio.volume = S.vol; } catch (e) {}
+            emit('loading', false); emit('needtap');
+          });
+        } else {
+          emit('loading', false);
+        }
+        emit('meta');
+        if (S.trial) emit('time', { t: 0, d: S.cap });
+        pushRecent(s);
+        setupMedia(s);
+        loadLyric(s);
+        loadComments(s);
+      }
+      if (gap > 0) setTimeout(function () { if (token === PLAY_TOKEN) swap(); }, gap);
+      else swap();
+    }
+
+    var srcP = srcOf(s);
+    if (doFadeOut) {
+      xfFade(audio.volume, 0, cfg.out, function () {
+        if (token !== PLAY_TOKEN) return;
+        /* 保持 out 状态直到真正换源，屏蔽旧曲在交接间隙的 ended/timeupdate */
+        fadeDone = true;
+        maybeStart();
+      });
+    }
+    srcP.then(function (r) {
+      if (token !== PLAY_TOKEN) return;
+      got = r; fetchDone = true; maybeStart();
+    }).catch(function (e) { fetchFail(e); });
   }
 
   function toggle() {
@@ -815,7 +933,7 @@
     else { S.wantPlay = false; audio.pause(); }
   }
   function next(auto) {
-    if (!S.queue.length) return;
+    if (!S.queue.length) { emit('queue', 0); return; }
     if (S.loop === 'one' && auto) {
       S.oneCount = (S.oneCount || 0) + 1;
       var limit = S.loopLimit || 0;
@@ -834,7 +952,7 @@
     playAt(S.qi + 1);
   }
   function prev() {
-    if (!S.queue.length) return;
+    if (!S.queue.length) { emit('queue', 0); return; }
     if (audio.currentTime > 4) { audio.currentTime = 0; return; }
     playAt(S.qi - 1);
   }
@@ -856,10 +974,16 @@
     try { audio.currentTime = t; } catch (e) {}
     try { syncMediaPosition(); } catch (e) {}
   }
-  function setVol(v) { S.vol = Math.max(0, Math.min(1, v)); audio.volume = S.vol; write(LS.vol, String(S.vol)); emit('vol', S.vol); }
+  function setVol(v) {
+    S.vol = Math.max(0, Math.min(1, v));
+    if (S._xfPhase === 'in') { xfCancel(); S._xfPhase = ''; audio.volume = S.vol; }
+    else if (!S._xfPhase) audio.volume = S.vol;
+    write(LS.vol, String(S.vol)); emit('vol', S.vol);
+  }
 
   /* 非会员 / 未登录播 VIP 曲：进度条总长固定按 30 秒算；片段更短时按真实时长收紧 */
   audio.addEventListener('loadedmetadata', function () {
+    if (S._xfPhase === 'out') return;
     if (S.trial && S.cap) {
       if (isFinite(audio.duration) && audio.duration > 0 && audio.duration < S.cap) {
         S.cap = Math.max(1, audio.duration - 0.2);
@@ -868,6 +992,7 @@
     }
   });
   audio.addEventListener('timeupdate', function () {
+    if (S._xfPhase === 'out') return;
     var rawT = audio.currentTime, rawD = audio.duration || 0;
     if (S.trial && S.cap) {
       if (!S.trialEnded && rawT >= S.cap - 0.3) {
@@ -887,6 +1012,18 @@
     maybePrefetch(rawT, rawD);
   });
   audio.addEventListener('play', function () { S.playing = true; S.wantPlay = true; S.hasPlayed = true; S.failStreak = 0; emit('playing', true); });
+  /* B05：后台回前台立刻按 currentTime 重算进度/歌词，不等下一次 timeupdate */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || S._xfPhase === 'out') return;
+    try {
+      var t = audio.currentTime || 0, d = audio.duration || 0;
+      if (S.trial && S.cap) { emit('time', { t: Math.min(t, S.cap), d: Math.min(d || S.cap, S.cap) }); }
+      else emit('time', { t: t, d: d });
+      if (w.AMLLBridge && typeof w.AMLLBridge.syncNow === 'function') {
+        try { w.AMLLBridge.syncNow(); } catch (e) {}
+      }
+    } catch (e) {}
+  });
   audio.addEventListener('pause', function () { S.playing = false; emit('playing', false); });
   audio.addEventListener('playing', function () { emit('loading', false); });
   audio.addEventListener('canplay', function () { emit('loading', false); });
@@ -909,6 +1046,7 @@
     audio.addEventListener(ev, function () { clearTimeout(bufferWaitTimer); clearTimeout(stallMarkTimer); });
   });
   audio.addEventListener('ended', function () {
+    if (S._xfPhase === 'out') return;
     if (S.trial && S.cap) {
       S.trialEnded = true; S.wantPlay = false;
       try { audio.currentTime = S.cap; } catch (e) {}
@@ -938,6 +1076,7 @@
 
   /* 重新取流并从原进度续播（vkey 过期 / 断流都走这里）；attempt≥1 时降 128k 兜底 */
   function freshReload(s, token, seekTo, attempt) {
+    xfCancel(); S._xfPhase = '';
     invalidateURL(s);
     emit('loading', true);
     var forceLow = (attempt || 0) >= 1 || (SeaNet.mode() !== 'off' && SeaNet.lowBitrate());
@@ -958,6 +1097,7 @@
       audio.addEventListener('loadedmetadata', onMeta);
       audio._tok = token;
       audio.src = r.url + (r.url.indexOf('?') > -1 ? '&' : '?') + '_r=' + Date.now();
+      try { audio.volume = S.vol; } catch (e) {}
       var p = audio.play();
       if (p && p.then) {
         p.then(function () { if (token === PLAY_TOKEN) emit('loading', false); })
@@ -1039,6 +1179,10 @@
       netMsg('网络恢复，继续播放', 'back');
       clearTimeout(stallTimer);
       freshReload(s, PLAY_TOKEN, audio.currentTime || 0, 0).catch(function () {});
+    } else if (s && S.wantPlay) {
+      netMsg('网络恢复，继续播放', 'back');
+      clearTimeout(stallTimer);
+      playAt(S.qi);
     }
   });
 
@@ -1549,6 +1693,7 @@
     playlistDetail: playlistDetail, playlistTracks: playlistTracks, account: account, ncmImportSong: ncmImportSong,
     playList: playList, playAt: playAt, toggle: toggle, next: next, prev: prev, mediaSessionV2: true, syncMedia: function () { setupMedia(current() || { name: 'Fluid Cloud', artist: '', album: '' }); syncMediaState(); syncMediaPosition(); },
     current: current, setSeek: setSeek, setVol: setVol, setLoop: setLoop, setLoopLimit: setLoopLimit, audio: audio,
+    transition: function () { return S.transition; }, setTransition: setTransition, transitionCfg: xfCfg,
     netInfo: function () { return SeaNet.snap(); }, setNetMode: setNetMode, invalidateURL: invalidateURL,
     lyric: function () { return lyr; }, fetchLyric: fetchLyricFor, loadComments: loadComments,
     backendVer: backendVer, probeRelay: probeRelay, getBVer: function () { return BV; }, ncmQR: ncmQR, ncmQRCheck: ncmQRCheck, saveNcmCookie: saveNcmCookie, saveQQCookie: saveQQCookie, qqProfile: qqProfile, qqAccount: qqAccount, qqLogout: qqLogout, ncmLogout: ncmLogout, ncmProfile: ncmProfile,

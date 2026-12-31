@@ -1,0 +1,617 @@
+/* ============================================================
+   Fluid Cloud 标准版 V13.0 · 2027 新年大更新（仅 html[data-skin="std"]）
+   1) 切歌过渡视觉  2) 烟花播放器  3) 2027 新年季 5 活动
+   4) Bug 修复补丁（空封面占位 / 安全区 / 空队列态 / 主题切换锁）
+   不使用绿色；沿用标准版清透白 + 蓝 #2f7bf6，节日色只用金/珊瑚/玫红/紫/天蓝/白
+   ============================================================ */
+
+/* ---------- Bug 修复补丁 ---------- */
+html[data-skin="std"] #toast{z-index:280}
+html[data-skin="std"] #app .view{padding-bottom:calc(182px + env(safe-area-inset-bottom))!important}
+html[data-skin="std"] .sheet .panel,
+html[data-skin="std"] .v14-sheet .panel{padding-bottom:calc(22px + env(safe-area-inset-bottom))!important}
+html[data-skin="std"] .dt-list{padding-bottom:calc(140px + env(safe-area-inset-bottom))!important}
+html[data-skin="std"] .hi-ph{
+  width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,rgba(47,123,246,.14),rgba(123,97,255,.12));color:#2f7bf6;font-size:20px;
+}
+html[data-skin="std"] #btnNext.is-off,
+html[data-skin="std"] #btnPrev.is-off,
+html[data-skin="std"] #miniNext.is-off{opacity:.32;pointer-events:none}
+html[data-skin="std"] #miniNext.is-off{display:none}
+
+/* 主题切换锁：暂停封面取色动画，底色/文字统一 320ms 过渡，避免播放器底色闪跳 */
+html[data-skin="std"].fc-theme-lock,
+html[data-skin="std"].fc-theme-lock body,
+html[data-skin="std"].fc-theme-lock #app,
+html[data-skin="std"].fc-theme-lock #player,
+html[data-skin="std"].fc-theme-lock .detail,
+html[data-skin="std"].fc-theme-lock .sheet,
+html[data-skin="std"].fc-theme-lock .fc-ny,
+html[data-skin="std"].fc-theme-lock .fc-xf-panel{
+  transition:background-color .32s ease,color .32s ease,border-color .32s ease!important;
+}
+html[data-skin="std"].fc-theme-lock .aurora i,
+html[data-skin="std"].fc-theme-lock #player .pblobs i,
+html[data-skin="std"].fc-theme-lock #player .pwash .wl,
+html[data-skin="std"].fc-theme-lock #player .pbg,
+html[data-skin="std"].fc-theme-lock #player .p-art,
+html[data-skin="std"].fc-theme-lock #player .p-art img{
+  animation:none!important;
+  transition:none!important;
+}
+
+/* ---------- 播放器顶栏新增入口（切歌过渡 / 烟花播放器） ---------- */
+html[data-skin="std"] #player .p-top{gap:6px!important;align-items:center}
+html[data-skin="std"] #player .p-top .fc-pbtn{
+  width:32px!important;height:32px!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important;flex:none;
+  color:#18181b!important;background:#fff!important;border:1px solid rgba(24,24,27,.07)!important;
+  box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 16px -12px rgba(16,24,40,.25)!important;
+  transition:transform .16s ease,background .16s ease;
+}
+html[data-skin="std"] #player .p-top .fc-pbtn:active{transform:scale(.92)}
+html[data-skin="std"] #player .p-top .fc-pbtn svg{width:15px!important;height:15px!important;display:block}
+html[data-skin="std"] #player .p-top #btnFireworks{
+  color:#fff!important;border-color:transparent!important;
+  background:linear-gradient(135deg,#ff4d6d,#7b61ff)!important;
+  box-shadow:0 8px 20px -8px rgba(123,97,255,.6)!important;
+}
+html[data-skin="std"][data-theme="dark"] #player .p-top .fc-pbtn{
+  color:#f2f4fa!important;background:#171b25!important;border-color:rgba(255,255,255,.09)!important;
+}
+html[data-skin="std"][data-theme="dark"] #player .p-top #btnFireworks{
+  color:#fff!important;background:linear-gradient(135deg,#ff4d6d,#7b61ff)!important;border-color:transparent!important;
+}
+
+/* ---------- 切歌过渡 CSS（单 audio 音量包络 + 新封面/标题进场） ---------- */
+@keyframes fcXfMeltImg{
+  0%{opacity:.28;filter:blur(16px) saturate(140%);transform:scale(1.055)}
+  55%{opacity:.92;filter:blur(2px) saturate(110%);transform:scale(1.008)}
+  100%{opacity:1;filter:none;transform:scale(1)}
+}
+@keyframes fcXfMeltText{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:none}}
+@keyframes fcXfFlip{
+  0%{opacity:.35;transform:perspective(900px) rotateY(-82deg) scale(.94)}
+  55%{opacity:.95;transform:perspective(900px) rotateY(8deg) scale(1.01)}
+  100%{opacity:1;transform:perspective(900px) rotateY(0) scale(1)}
+}
+@keyframes fcXfFlipMeta{0%{opacity:0;transform:translateX(18px)}100%{opacity:1;transform:none}}
+@keyframes fcXfCut{
+  0%{opacity:.45;transform:scale(1.018)}
+  100%{opacity:1;transform:scale(1)}
+}
+html[data-skin="std"] #player.fc-xf-melt #pArtImg{
+  animation:fcXfMeltImg 260ms cubic-bezier(.2,.82,.25,1) both;
+}
+html[data-skin="std"] #player.fc-xf-melt .p-title,
+html[data-skin="std"] #player.fc-xf-melt .p-artist,
+html[data-skin="std"] #player.fc-xf-melt .p-badges,
+html[data-skin="std"] #player.fc-xf-melt .lyr-head{
+  animation:fcXfMeltText 320ms cubic-bezier(.2,.82,.25,1) both;
+}
+html[data-skin="std"] #player.fc-xf-melt .p-artist{animation-delay:35ms}
+html[data-skin="std"] #player.fc-xf-melt .p-badges{animation-delay:60ms}
+html[data-skin="std"] #player.fc-xf-flip .p-page{perspective:900px}
+html[data-skin="std"] #player.fc-xf-flip #pArtImg{
+  animation:fcXfFlip 420ms cubic-bezier(.2,.8,.22,1) both;
+  backface-visibility:hidden;
+}
+html[data-skin="std"] #player.fc-xf-flip .p-title,
+html[data-skin="std"] #player.fc-xf-flip .p-artist,
+html[data-skin="std"] #player.fc-xf-flip .p-badges,
+html[data-skin="std"] #player.fc-xf-flip .lyr-head{
+  animation:fcXfFlipMeta 360ms cubic-bezier(.2,.82,.25,1) both;
+}
+html[data-skin="std"] #player.fc-xf-flip .p-artist{animation-delay:40ms}
+html[data-skin="std"] #player.fc-xf-flip .p-badges{animation-delay:70ms}
+html[data-skin="std"] #player.fc-xf-cut #pArtImg{animation:fcXfCut 180ms ease-out both}
+html[data-skin="std"] #player.fc-xf-cut .p-title,
+html[data-skin="std"] #player.fc-xf-cut .p-artist{animation:fcXfCut 200ms ease-out both}
+@media (prefers-reduced-motion: reduce){
+  html[data-skin="std"] #player.fc-xf-melt #pArtImg,
+  html[data-skin="std"] #player.fc-xf-flip #pArtImg,
+  html[data-skin="std"] #player.fc-xf-cut #pArtImg,
+  html[data-skin="std"] #player [class*="fc-xf-"] .p-title{animation:none!important}
+}
+
+/* ---------- 切歌过渡设置面板 ---------- */
+.fc-xf-sheet{
+  position:absolute;inset:0;z-index:150;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(15,18,30,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.fc-xf-sheet.on{display:flex}
+.fc-xf-panel{
+  width:100%;max-width:520px;border-radius:26px 26px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));
+  background:#fff;color:#18181b;border:1px solid rgba(24,24,27,.07);border-bottom:0;
+  box-shadow:0 -20px 50px -24px rgba(16,24,40,.38);animation:fcSheetUp .28s cubic-bezier(.2,.85,.25,1) both;
+}
+@keyframes fcSheetUp{from{transform:translateY(48px);opacity:.6}to{transform:none;opacity:1}}
+.fc-xf-grab{width:38px;height:4px;border-radius:99px;background:rgba(120,120,128,.32);margin:4px auto 14px}
+.fc-xf-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.fc-xf-head b{font-size:17px;font-weight:800;letter-spacing:-.2px}
+.fc-xf-head span{font-size:11px;color:#71717a;font-weight:600}
+.fc-xf-opt{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 12px;border-radius:16px;
+  background:transparent;border:1px solid transparent;color:inherit;margin-top:6px;
+  transition:background .16s ease,border-color .16s ease;
+}
+.fc-xf-opt:hover{background:rgba(24,24,27,.035)}
+.fc-xf-opt.on{background:rgba(47,123,246,.08);border-color:rgba(47,123,246,.32)}
+.fc-xf-ico{
+  width:38px;height:38px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(47,123,246,.1);color:#2f7bf6;font-size:16px;font-weight:800;
+}
+.fc-xf-opt.on .fc-xf-ico{background:#2f7bf6;color:#fff}
+.fc-xf-txt{flex:1;min-width:0}
+.fc-xf-txt b{display:block;font-size:14.5px;font-weight:700;color:#18181b}
+.fc-xf-txt small{display:block;font-size:11.5px;color:#71717a;margin-top:2px;line-height:1.45}
+.fc-xf-check{font-size:13px;color:#2f7bf6;font-weight:800;opacity:0}
+.fc-xf-opt.on .fc-xf-check{opacity:1}
+html[data-skin="std"][data-theme="dark"] .fc-xf-sheet{background:rgba(0,0,0,.58)}
+html[data-skin="std"][data-theme="dark"] .fc-xf-panel{background:#151922;color:#f2f4fa;border-color:rgba(255,255,255,.085)}
+html[data-skin="std"][data-theme="dark"] .fc-xf-opt:hover{background:rgba(255,255,255,.045)}
+html[data-skin="std"][data-theme="dark"] .fc-xf-opt.on{background:rgba(111,140,255,.16);border-color:rgba(111,140,255,.45)}
+html[data-skin="std"][data-theme="dark"] .fc-xf-txt b{color:#f2f4fa}
+html[data-skin="std"][data-theme="dark"] .fc-xf-txt small{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-xf-head span{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-xf-opt.on .fc-xf-ico{background:#6f8cff;color:#fff}
+html[data-skin="std"][data-theme="dark"] .fc-xf-check{color:#aab8ff}
+
+/* ---------- 首页「2027 新年季」入口卡 ---------- */
+html[data-skin="std"] .fc-ny-entry{
+  position:relative;overflow:hidden;margin:0 0 22px;border-radius:24px;padding:18px 16px 16px;
+  background:
+    radial-gradient(120% 110% at 100% 0%,rgba(255,77,109,.15),transparent 55%),
+    radial-gradient(100% 90% at 0% 100%,rgba(123,97,255,.15),transparent 58%),
+    #ffffff;
+  border:1px solid rgba(24,24,27,.07);
+  box-shadow:0 1px 2px rgba(16,24,40,.04),0 14px 34px -20px rgba(123,97,255,.35);
+  cursor:pointer;transition:transform .18s ease,box-shadow .18s ease;
+}
+html[data-skin="std"] .fc-ny-entry:active{transform:scale(.985)}
+html[data-skin="std"] .fc-ny-entry::after{
+  content:"2027";position:absolute;right:-8px;top:-18px;font-family:"Noto Serif SC",Georgia,serif;
+  font-size:92px;font-weight:900;letter-spacing:-6px;line-height:1;color:rgba(123,97,255,.075);
+  pointer-events:none;user-select:none;
+}
+html[data-skin="std"] .fc-ny-e-top{display:flex;align-items:center;gap:8px;position:relative;z-index:1}
+html[data-skin="std"] .fc-ny-e-tag{
+  display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.08em;
+  padding:4px 9px;border-radius:99px;color:#fff;
+  background:linear-gradient(135deg,#ff4d6d,#ff8a3d);
+}
+html[data-skin="std"] .fc-ny-e-date{font-size:10.5px;font-weight:700;color:#71717a;letter-spacing:.02em}
+html[data-skin="std"] .fc-ny-e-go{margin-left:auto;font-size:11.5px;font-weight:800;color:#2f7bf6;display:flex;align-items:center;gap:3px}
+html[data-skin="std"] .fc-ny-e-title{
+  position:relative;z-index:1;margin:11px 0 4px;font-family:"Noto Serif SC","Songti SC",Georgia,serif;
+  font-size:23px;font-weight:900;letter-spacing:-.5px;color:#18181b;line-height:1.25;
+}
+html[data-skin="std"] .fc-ny-e-title em{
+  font-style:normal;background:linear-gradient(100deg,#ff4d6d 0%,#ff8a3d 42%,#7b61ff 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+html[data-skin="std"] .fc-ny-e-sub{position:relative;z-index:1;margin:0;font-size:12px;line-height:1.6;color:#71717a}
+html[data-skin="std"] .fc-ny-e-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:13px;position:relative;z-index:1}
+html[data-skin="std"] .fc-ny-e-chip{
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:5px 9px;border-radius:99px;
+  background:rgba(24,24,27,.045);color:#3f3f46;border:1px solid rgba(24,24,27,.05);
+}
+html[data-skin="std"] .fc-ny-e-chip i{font-style:normal;font-size:11px;color:#ff4d6d}
+html[data-skin="std"] .fc-ny-e-chip:nth-child(2) i{color:#7b61ff}
+html[data-skin="std"] .fc-ny-e-chip:nth-child(3) i{color:#ff8a3d}
+html[data-skin="std"] .fc-ny-e-chip:nth-child(4) i{color:#4cc9f0}
+html[data-skin="std"] .fc-ny-e-chip:nth-child(5) i{color:#ff7aa2}
+html[data-skin="std"] .fc-ny-e-prog{
+  position:relative;z-index:1;display:flex;align-items:center;gap:8px;margin-top:12px;
+  font-size:10.5px;font-weight:700;color:#71717a;
+}
+html[data-skin="std"] .fc-ny-e-bar{flex:1;height:4px;border-radius:99px;background:rgba(24,24,27,.07);overflow:hidden}
+html[data-skin="std"] .fc-ny-e-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ff4d6d,#ffb020,#7b61ff);transition:width .35s ease}
+html[data-skin="std"][data-theme="dark"] .fc-ny-entry{
+  background:
+    radial-gradient(120% 110% at 100% 0%,rgba(255,77,109,.18),transparent 55%),
+    radial-gradient(100% 90% at 0% 100%,rgba(123,97,255,.2),transparent 58%),
+    #151922;
+  border-color:rgba(255,255,255,.085);
+  box-shadow:0 18px 44px -24px rgba(0,0,0,.9);
+}
+html[data-skin="std"][data-theme="dark"] .fc-ny-entry::after{color:rgba(255,255,255,.06)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-e-date,
+html[data-skin="std"][data-theme="dark"] .fc-ny-e-sub,
+html[data-skin="std"][data-theme="dark"] .fc-ny-e-prog{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-e-title{color:#f4f6fb}
+html[data-skin="std"][data-theme="dark"] .fc-ny-e-go{color:#aab8ff}
+html[data-skin="std"][data-theme="dark"] .fc-ny-e-chip{background:rgba(255,255,255,.055);color:#d8dce8;border-color:rgba(255,255,255,.06)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-e-bar{background:rgba(255,255,255,.1)}
+
+/* ---------- 新年季全屏活动层 ---------- */
+.fc-ny{
+  position:absolute;inset:0;z-index:170;display:none;flex-direction:column;
+  background:var(--bg,#f3f4f6);color:#18181b;overflow:hidden;
+  animation:fcNyIn .32s cubic-bezier(.2,.82,.25,1) both;
+}
+.fc-ny.on{display:flex}
+@keyframes fcNyIn{from{opacity:0;transform:translateY(18px) scale(.992)}to{opacity:1;transform:none}}
+.fc-ny-head{
+  flex:none;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 10px;
+  background:rgba(243,244,246,.88);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+  border-bottom:1px solid rgba(24,24,27,.06);z-index:2;
+}
+.fc-ny-back{
+  width:38px;height:38px;border-radius:50%;border:1px solid rgba(24,24,27,.07);background:#fff;color:#18181b;
+  font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.fc-ny-head-txt{flex:1;min-width:0}
+.fc-ny-head-txt b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.2px;line-height:1.2}
+.fc-ny-head-txt small{display:block;font-size:10.5px;color:#71717a;margin-top:2px;font-weight:600;letter-spacing:.03em}
+.fc-ny-days{font-size:10.5px;font-weight:800;color:#2f7bf6;background:rgba(47,123,246,.1);padding:5px 9px;border-radius:99px;white-space:nowrap}
+.fc-ny-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:14px 16px calc(34px + env(safe-area-inset-bottom))}
+.fc-ny-scroll>*{max-width:880px;margin-left:auto;margin-right:auto}
+@media (min-width:760px){ .fc-ny-scroll{padding-left:26px;padding-right:26px} }
+.fc-ny-hero{
+  position:relative;overflow:hidden;border-radius:26px;padding:20px 18px 18px;margin-bottom:14px;
+  background:
+    radial-gradient(120% 120% at 100% 0%,rgba(255,77,109,.2),transparent 55%),
+    radial-gradient(100% 100% at 0% 100%,rgba(123,97,255,.2),transparent 58%),
+    #fff;
+  border:1px solid rgba(24,24,27,.07);box-shadow:0 14px 36px -24px rgba(123,97,255,.35);
+}
+.fc-ny-hero::after{
+  content:"2027";position:absolute;right:-10px;bottom:-34px;font-family:"Noto Serif SC",Georgia,serif;
+  font-size:116px;font-weight:900;line-height:1;letter-spacing:-8px;color:rgba(123,97,255,.075);pointer-events:none;
+}
+.fc-ny-kicker{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;letter-spacing:.12em;color:#ff4d6d}
+.fc-ny-kicker i{width:16px;height:1px;background:#ff4d6d;display:block}
+.fc-ny-hero h2{
+  position:relative;z-index:1;margin:8px 0 6px;font-family:"Noto Serif SC","Songti SC",Georgia,serif;
+  font-size:30px;font-weight:900;line-height:1.16;letter-spacing:-1px;
+  background:linear-gradient(105deg,#ff4d6d 0%,#ff8a3d 38%,#7b61ff 78%,#2f7bf6 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.fc-ny-hero p{position:relative;z-index:1;margin:0;font-size:12px;line-height:1.65;color:#71717a;max-width:520px}
+.fc-ny-hero-stats{position:relative;z-index:1;display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.fc-ny-stat{
+  flex:1;min-width:88px;background:rgba(24,24,27,.04);border:1px solid rgba(24,24,27,.05);
+  border-radius:16px;padding:9px 10px;
+}
+.fc-ny-stat small{display:block;font-size:9.5px;font-weight:700;color:#71717a;letter-spacing:.04em}
+.fc-ny-stat b{display:block;font-size:17px;font-weight:900;letter-spacing:-.3px;margin-top:2px;color:#18181b}
+.fc-ny-stat b em{font-style:normal;font-size:10px;font-weight:700;color:#71717a;margin-left:2px}
+.fc-ny-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 12px;scrollbar-width:none}
+.fc-ny-tabs::-webkit-scrollbar{display:none}
+.fc-ny-tab{
+  flex:none;display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:99px;
+  border:1px solid rgba(24,24,27,.07);background:#fff;color:#71717a;font-size:11.5px;font-weight:700;
+  transition:all .16s ease;
+}
+.fc-ny-tab i{font-style:normal;font-size:9.5px;font-weight:800;opacity:.55;letter-spacing:.02em}
+.fc-ny-tab.on{background:#18181b;color:#fff;border-color:#18181b;box-shadow:0 8px 18px -12px rgba(24,24,27,.55)}
+.fc-ny-body{animation:fcNyBody .26s ease both}
+@keyframes fcNyBody{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.fc-ny-banner{
+  display:flex;align-items:flex-start;gap:10px;border-radius:18px;padding:12px 13px;margin-bottom:12px;
+  background:linear-gradient(120deg,rgba(255,77,109,.1),rgba(123,97,255,.1));
+  border:1px solid rgba(123,97,255,.16);font-size:11.5px;line-height:1.6;color:#3f3f46;
+}
+.fc-ny-banner i{font-style:normal;font-size:15px;line-height:1.3}
+.fc-ny-banner b{color:#18181b}
+.fc-ny-card{
+  background:#fff;border:1px solid rgba(24,24,27,.07);border-radius:22px;padding:15px 14px;margin-bottom:12px;
+  box-shadow:0 1px 2px rgba(16,24,40,.03),0 10px 26px -22px rgba(16,24,40,.25);
+}
+.fc-ny-card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+.fc-ny-card-h b{font-size:14px;font-weight:800;letter-spacing:-.1px;color:#18181b}
+.fc-ny-card-h small{font-size:10.5px;color:#71717a;font-weight:600}
+.fc-ny-label{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;color:#71717a;margin:2px 0 6px}
+.fc-ny-song{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:16px;
+  background:rgba(24,24,27,.04);border:1px solid rgba(24,24,27,.05);margin-bottom:13px;
+}
+.fc-ny-song .cv{width:40px;height:40px;border-radius:12px;overflow:hidden;flex:none;background:rgba(123,97,255,.12);display:flex;align-items:center;justify-content:center;color:#7b61ff;font-size:17px}
+.fc-ny-song .cv img{width:100%;height:100%;object-fit:cover;display:block}
+.fc-ny-song .mt{min-width:0;flex:1}
+.fc-ny-song .mt b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#18181b}
+.fc-ny-song .mt small{display:block;font-size:10.5px;color:#71717a;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-ny-song .tag{font-size:9.5px;font-weight:800;color:#2f7bf6;background:rgba(47,123,246,.1);padding:4px 7px;border-radius:99px;white-space:nowrap}
+.fc-ny-wishrow{position:relative;display:flex;align-items:center;gap:8px;margin-bottom:11px}
+.fc-ny-wishrow input{
+  flex:1;min-width:0;height:44px;border-radius:14px;border:1px solid rgba(24,24,27,.08);
+  background:rgba(24,24,27,.035);padding:0 54px 0 12px;font-size:13px;color:#18181b;outline:none;
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+.fc-ny-wishrow input:focus{border-color:#7b61ff;box-shadow:0 0 0 3px rgba(123,97,255,.12)}
+.fc-ny-wishrow span{position:absolute;right:11px;font-size:10px;font-weight:700;color:#a1a1aa}
+.fc-ny-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:42px;padding:0 16px;
+  border-radius:14px;font-size:12.5px;font-weight:800;border:1px solid transparent;cursor:pointer;
+  transition:transform .14s ease,opacity .14s ease,filter .14s ease;
+}
+.fc-ny-btn:active{transform:scale(.97)}
+.fc-ny-btn.primary{width:100%;color:#fff;background:linear-gradient(105deg,#ff4d6d 0%,#ff7a59 45%,#7b61ff 100%);box-shadow:0 12px 24px -14px rgba(255,77,109,.65)}
+.fc-ny-btn.blue{color:#fff;background:#2f7bf6;box-shadow:0 10px 22px -14px rgba(47,123,246,.7)}
+.fc-ny-btn.ghost{background:rgba(24,24,27,.045);color:#18181b;border-color:rgba(24,24,27,.07)}
+.fc-ny-btn:disabled{opacity:.42;filter:grayscale(.2);pointer-events:none}
+.fc-ny-btn.sm{height:34px;padding:0 12px;border-radius:11px;font-size:11px}
+.fc-ny-btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.fc-ny-wishwall{display:flex;flex-direction:column;gap:8px}
+.fc-ny-wishitem{
+  display:flex;gap:10px;align-items:flex-start;padding:10px 10px;border-radius:16px;background:rgba(24,24,27,.035);
+  border:1px solid rgba(24,24,27,.045);
+}
+.fc-ny-wishitem.mine{background:linear-gradient(120deg,rgba(255,77,109,.09),rgba(123,97,255,.09));border-color:rgba(123,97,255,.2)}
+.fc-ny-wishitem .no{
+  flex:none;width:34px;height:34px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#ff4d6d,#7b61ff);color:#fff;font-size:10px;font-weight:900;letter-spacing:.02em;
+}
+.fc-ny-wishitem .bd{flex:1;min-width:0}
+.fc-ny-wishitem .bd p{margin:0;font-size:12.5px;font-weight:700;line-height:1.45;color:#18181b;word-break:break-word}
+.fc-ny-wishitem .bd small{display:block;margin-top:3px;font-size:10px;color:#71717a;line-height:1.45}
+.fc-ny-wishitem .bd small b{color:#7b61ff;font-weight:700}
+.fc-ny-burst{position:absolute;left:50%;top:42%;width:0;height:0;pointer-events:none;z-index:5}
+.fc-ny-burst i{
+  position:absolute;width:5px;height:5px;border-radius:50%;background:#ffd166;
+  box-shadow:0 0 10px currentColor;animation:fcBurst .78s cubic-bezier(.16,.7,.3,1) both;
+}
+@keyframes fcBurst{
+  0%{transform:translate(0,0) scale(.4);opacity:1}
+  70%{opacity:1}
+  100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}
+}
+/* 年度报告 */
+.fc-ny-report-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}
+.fc-ny-report-head h3{margin:0;font-family:"Noto Serif SC",Georgia,serif;font-size:22px;font-weight:900;letter-spacing:-.4px;color:#18181b}
+.fc-ny-report-head span{font-size:10.5px;font-weight:700;color:#71717a}
+.fc-ny-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.fc-ny-rcard{
+  position:relative;overflow:hidden;border-radius:19px;padding:13px 12px;min-height:96px;
+  background:#fff;border:1px solid rgba(24,24,27,.07);display:flex;flex-direction:column;justify-content:space-between;
+  box-shadow:0 1px 2px rgba(16,24,40,.03),0 8px 22px -20px rgba(16,24,40,.25);
+}
+.fc-ny-rcard.wide{grid-column:1 / -1;min-height:110px;background:linear-gradient(120deg,rgba(255,77,109,.1),rgba(123,97,255,.1)),#fff}
+.fc-ny-rcard small{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#71717a}
+.fc-ny-rcard b{display:block;font-size:16px;font-weight:900;line-height:1.3;letter-spacing:-.2px;color:#18181b;word-break:break-word}
+.fc-ny-rcard.wide b{font-size:21px;font-family:"Noto Serif SC",Georgia,serif}
+.fc-ny-rcard em{font-style:normal;display:block;font-size:10px;color:#71717a;margin-top:3px;line-height:1.5}
+.fc-ny-rcard .num{position:absolute;right:8px;bottom:-6px;font-size:44px;font-weight:900;line-height:1;color:rgba(123,97,255,.08);pointer-events:none}
+/* 票根 */
+.fc-ny-ticket{
+  position:relative;overflow:hidden;border-radius:22px;padding:16px 15px 15px;margin-bottom:12px;
+  background:linear-gradient(150deg,#1b1630 0%,#241b45 48%,#101733 100%);color:#fff;
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 20px 40px -24px rgba(20,15,55,.8);
+}
+.fc-ny-ticket::before,.fc-ny-ticket::after{
+  content:"";position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:var(--bg,#f3f4f6);
+  transform:translateY(-50%);
+}
+.fc-ny-ticket::before{left:-11px}
+.fc-ny-ticket::after{right:-11px}
+.fc-ny-ticket-top{display:flex;align-items:center;justify-content:space-between;font-size:9.5px;font-weight:800;letter-spacing:.12em;color:rgba(255,255,255,.56)}
+.fc-ny-ticket-top span{color:#ffd166}
+.fc-ny-ticket-no{margin:12px 0 2px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:#ffd166;letter-spacing:.12em}
+.fc-ny-ticket h3{margin:0;font-family:"Noto Serif SC",Georgia,serif;font-size:24px;font-weight:900;letter-spacing:-.5px;line-height:1.25}
+.fc-ny-ticket .ar{font-size:11.5px;color:rgba(255,255,255,.66);margin-top:3px}
+.fc-ny-ticket-line{border-top:1px dashed rgba(255,255,255,.22);margin:13px 0 11px}
+.fc-ny-ticket-row{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;color:rgba(255,255,255,.66);margin-top:5px}
+.fc-ny-ticket-row b{color:#fff;font-weight:700}
+.fc-ny-ticket-empty{
+  border-radius:22px;padding:26px 16px;text-align:center;background:#fff;border:1px dashed rgba(123,97,255,.35);margin-bottom:12px;
+}
+.fc-ny-ticket-empty i{font-style:normal;display:block;font-size:30px;margin-bottom:8px}
+.fc-ny-ticket-empty b{display:block;font-size:14px;font-weight:800;color:#18181b}
+.fc-ny-ticket-empty small{display:block;font-size:11px;color:#71717a;line-height:1.6;margin-top:5px}
+/* 五音 */
+.fc-ny-five{display:flex;justify-content:space-between;gap:6px;margin:4px 0 14px}
+.fc-ny-tone{flex:1;text-align:center}
+.fc-ny-tone .pc{
+  width:48px;height:48px;margin:0 auto 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:"Noto Serif SC",Georgia,serif;font-size:20px;font-weight:900;position:relative;
+  background:rgba(24,24,27,.045);color:#a1a1aa;border:1px solid rgba(24,24,27,.07);
+  transition:all .28s cubic-bezier(.2,.85,.3,1);
+}
+.fc-ny-tone.on .pc{
+  color:#fff;border-color:transparent;
+  background:linear-gradient(135deg,#ff4d6d,#7b61ff);
+  box-shadow:0 10px 22px -10px rgba(255,77,109,.6);
+  transform:scale(1.04);
+}
+.fc-ny-tone .pc::after{
+  content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid rgba(123,97,255,.26);opacity:0;
+  transition:opacity .25s ease;
+}
+.fc-ny-tone.on .pc::after{opacity:1}
+.fc-ny-tone small{display:block;font-size:9px;font-weight:700;color:#71717a;line-height:1.3}
+.fc-ny-tone.on small{color:#7b61ff}
+.fc-ny-prog{display:flex;align-items:center;gap:9px;font-size:10.5px;font-weight:700;color:#71717a;margin-bottom:12px}
+.fc-ny-prog .bar{flex:1;height:5px;border-radius:99px;background:rgba(24,24,27,.07);overflow:hidden}
+.fc-ny-prog .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ff4d6d,#ffb020,#7b61ff);transition:width .35s ease}
+.fc-ny-task{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid rgba(24,24,27,.05);font-size:11.5px;color:#3f3f46}
+.fc-ny-task:last-child{border-bottom:0}
+.fc-ny-task .ic{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(24,24,27,.05);color:#a1a1aa;font-size:11px;font-weight:800}
+.fc-ny-task.done .ic{background:rgba(47,123,246,.12);color:#2f7bf6}
+.fc-ny-task .tx{flex:1;min-width:0}
+.fc-ny-task .tx b{font-weight:700;color:#18181b;margin-right:5px}
+.fc-ny-task .st{font-size:10px;font-weight:700;color:#a1a1aa;white-space:nowrap}
+.fc-ny-task.done .st{color:#2f7bf6}
+.fc-ny-draw{
+  border-radius:20px;padding:14px;margin-top:12px;
+  background:linear-gradient(125deg,rgba(255,77,109,.11),rgba(255,176,32,.1),rgba(123,97,255,.12));
+  border:1px solid rgba(123,97,255,.18);
+}
+.fc-ny-draw b{display:block;font-size:13px;font-weight:800;color:#18181b;margin-bottom:4px}
+.fc-ny-draw small{display:block;font-size:10.5px;color:#71717a;line-height:1.55;margin-bottom:10px}
+.fc-ny-prize{display:flex;align-items:center;gap:9px;margin-top:10px;padding:10px 11px;border-radius:14px;background:rgba(255,255,255,.7);border:1px solid rgba(123,97,255,.16)}
+.fc-ny-prize i{font-style:normal;font-size:18px;color:#ffb020}
+.fc-ny-prize b{display:block;font-size:12px;font-weight:800;color:#18181b;margin:0}
+.fc-ny-prize small{display:block;font-size:10px;color:#71717a;margin:2px 0 0}
+/* 共创歌单 */
+.fc-ny-co{display:flex;align-items:center;gap:9px;padding:10px 9px;border-radius:16px;background:rgba(24,24,27,.035);border:1px solid rgba(24,24,27,.045);margin-bottom:7px}
+.fc-ny-co .rank{width:24px;text-align:center;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;font-weight:800;color:#a1a1aa;flex:none}
+.fc-ny-co:nth-child(-n+3) .rank{color:#ff4d6d}
+.fc-ny-co .cv{width:38px;height:38px;border-radius:11px;overflow:hidden;flex:none;background:rgba(123,97,255,.12);display:flex;align-items:center;justify-content:center;color:#7b61ff;font-size:16px}
+.fc-ny-co .cv img{width:100%;height:100%;object-fit:cover;display:block}
+.fc-ny-co .bd{flex:1;min-width:0}
+.fc-ny-co .bd b{display:block;font-size:12.5px;font-weight:700;color:#18181b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-ny-co .bd small{display:block;font-size:10px;color:#71717a;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-ny-co .bd em{font-style:normal;color:#7b61ff;font-weight:700;font-size:10px}
+.fc-ny-vote{
+  flex:none;display:flex;align-items:center;gap:4px;height:32px;padding:0 9px;border-radius:11px;
+  background:#fff;border:1px solid rgba(24,24,27,.08);color:#18181b;font-size:10.5px;font-weight:800;
+}
+.fc-ny-vote i{font-style:normal;color:#ff4d6d}
+.fc-ny-vote.on{background:rgba(255,77,109,.1);border-color:rgba(255,77,109,.3);color:#ff4d6d}
+.fc-ny-coform{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.fc-ny-coform input{flex:1;min-width:110px;height:38px;border-radius:12px;border:1px solid rgba(24,24,27,.08);background:rgba(24,24,27,.035);padding:0 10px;font-size:12px;color:#18181b;outline:none}
+.fc-ny-coform input:focus{border-color:#7b61ff;box-shadow:0 0 0 3px rgba(123,97,255,.1)}
+.fc-ny-foot{text-align:center;font-size:10px;color:#a1a1aa;line-height:1.6;margin-top:14px}
+/* 深色适配（活动层） */
+html[data-skin="std"][data-theme="dark"] .fc-ny{background:#0b0d12;color:#f2f4fa}
+html[data-skin="std"][data-theme="dark"] .fc-ny-head{background:rgba(11,13,18,.88);border-bottom-color:rgba(255,255,255,.075)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-back{background:#171b25;color:#f2f4fa;border-color:rgba(255,255,255,.09)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-head-txt small{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-days{background:rgba(111,140,255,.16);color:#aab8ff}
+html[data-skin="std"][data-theme="dark"] .fc-ny-hero{background:radial-gradient(120% 120% at 100% 0%,rgba(255,77,109,.18),transparent 55%),radial-gradient(100% 100% at 0% 100%,rgba(123,97,255,.22),transparent 58%),#151922;border-color:rgba(255,255,255,.085)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-hero::after{color:rgba(255,255,255,.055)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-hero p{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-stat{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.055)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-stat small{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-stat b{color:#f2f4fa}
+html[data-skin="std"][data-theme="dark"] .fc-ny-stat b em{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-tab{background:#151922;border-color:rgba(255,255,255,.085);color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-tab.on{background:#f2f4fa;color:#0b0d12;border-color:#f2f4fa}
+html[data-skin="std"][data-theme="dark"] .fc-ny-banner{background:linear-gradient(120deg,rgba(255,77,109,.14),rgba(123,97,255,.16));border-color:rgba(123,97,255,.25);color:#c9d0e0}
+html[data-skin="std"][data-theme="dark"] .fc-ny-banner b{color:#f2f4fa}
+html[data-skin="std"][data-theme="dark"] .fc-ny-card{background:#151922;border-color:rgba(255,255,255,.085);box-shadow:none}
+html[data-skin="std"][data-theme="dark"] .fc-ny-card-h b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-song .mt b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-wishitem .bd p,
+html[data-skin="std"][data-theme="dark"] .fc-ny-rcard b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-report-head h3,
+html[data-skin="std"][data-theme="dark"] .fc-ny-ticket-empty b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-task .tx b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-draw b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-prize b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-co .bd b,
+html[data-skin="std"][data-theme="dark"] .fc-ny-btn.ghost,
+html[data-skin="std"][data-theme="dark"] .fc-ny-vote{color:#f2f4fa}
+html[data-skin="std"][data-theme="dark"] .fc-ny-card-h small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-song .mt small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-wishitem .bd small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-rcard small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-rcard em,
+html[data-skin="std"][data-theme="dark"] .fc-ny-report-head span,
+html[data-skin="std"][data-theme="dark"] .fc-ny-prog,
+html[data-skin="std"][data-theme="dark"] .fc-ny-draw small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-prize small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-co .bd small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-ticket-empty small,
+html[data-skin="std"][data-theme="dark"] .fc-ny-label{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-song,
+html[data-skin="std"][data-theme="dark"] .fc-ny-wishitem,
+html[data-skin="std"][data-theme="dark"] .fc-ny-co{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.055)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-wishrow input,
+html[data-skin="std"][data-theme="dark"] .fc-ny-coform input{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.085);color:#f2f4fa}
+html[data-skin="std"][data-theme="dark"] .fc-ny-btn.ghost{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.085)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-rcard{background:#151922;border-color:rgba(255,255,255,.085);box-shadow:none}
+html[data-skin="std"][data-theme="dark"] .fc-ny-rcard.wide{background:linear-gradient(120deg,rgba(255,77,109,.14),rgba(123,97,255,.18)),#151922}
+html[data-skin="std"][data-theme="dark"] .fc-ny-tone .pc{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.085);color:#6c7487}
+html[data-skin="std"][data-theme="dark"] .fc-ny-tone.on .pc{color:#fff;background:linear-gradient(135deg,#ff4d6d,#7b61ff)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-tone small{color:#9aa3b5}
+html[data-skin="std"][data-theme="dark"] .fc-ny-tone.on small{color:#aab8ff}
+html[data-skin="std"][data-theme="dark"] .fc-ny-prog .bar{background:rgba(255,255,255,.1)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-task{border-bottom-color:rgba(255,255,255,.055);color:#c9d0e0}
+html[data-skin="std"][data-theme="dark"] .fc-ny-task .ic{background:rgba(255,255,255,.055);color:#6c7487}
+html[data-skin="std"][data-theme="dark"] .fc-ny-task.done .ic{background:rgba(111,140,255,.16);color:#aab8ff}
+html[data-skin="std"][data-theme="dark"] .fc-ny-task .st{color:#6c7487}
+html[data-skin="std"][data-theme="dark"] .fc-ny-task.done .st{color:#aab8ff}
+html[data-skin="std"][data-theme="dark"] .fc-ny-draw{background:linear-gradient(125deg,rgba(255,77,109,.15),rgba(255,176,32,.1),rgba(123,97,255,.18));border-color:rgba(123,97,255,.28)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-prize{background:rgba(255,255,255,.06);border-color:rgba(123,97,255,.24)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-ticket-empty{background:#151922;border-color:rgba(123,97,255,.4)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-vote{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.085)}
+html[data-skin="std"][data-theme="dark"] .fc-ny-vote.on{background:rgba(255,77,109,.14);border-color:rgba(255,77,109,.32);color:#ff8aa0}
+html[data-skin="std"][data-theme="dark"] .fc-ny-ticket{--bg:#0b0d12}
+html[data-skin="std"][data-theme="light"] .fc-ny-ticket{--bg:#f3f4f6}
+
+/* ---------- 烟花播放器（全屏独立场景，固定深色夜空） ---------- */
+.fc-fw{
+  position:fixed;inset:0;z-index:340;display:none;overflow:hidden;color:#fff;
+  background:radial-gradient(130% 86% at 50% 0%,#171d3b 0%,#0a0e21 48%,#03040a 100%);
+  font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC",sans-serif;
+}
+.fc-fw.on{display:block}
+.fc-fw canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.fc-fw-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(110% 80% at 50% 50%,transparent 45%,rgba(0,0,0,.45) 100%)}
+.fc-fw-ui{
+  position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
+  padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  max-width:920px;margin:0 auto;
+}
+.fc-fw-ui button{pointer-events:auto;font-family:inherit}
+.fc-fw-top{display:flex;align-items:center;gap:8px}
+.fc-fw-brand{display:flex;align-items:center;gap:9px;min-width:0;margin-right:auto}
+.fc-fw-brand .mark{
+  width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;
+  background:linear-gradient(135deg,#ff4d6d,#7b61ff);box-shadow:0 10px 24px -10px rgba(123,97,255,.7);
+  font-size:16px;color:#fff;
+}
+.fc-fw-brand b{display:block;font-size:14px;font-weight:800;letter-spacing:.01em;line-height:1.2}
+.fc-fw-brand small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.16em;color:rgba(255,255,255,.46);margin-top:2px}
+.fc-fw-badge{
+  font-size:10px;font-weight:700;color:rgba(255,255,255,.7);padding:6px 9px;border-radius:99px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  white-space:nowrap;
+}
+.fc-fw-icon{
+  height:34px;padding:0 11px;border-radius:99px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.08);color:#fff;font-size:11px;font-weight:700;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  display:flex;align-items:center;justify-content:center;white-space:nowrap;transition:background .16s ease,transform .14s ease;
+}
+.fc-fw-icon:active{transform:scale(.94)}
+.fc-fw-icon.off{opacity:.55}
+.fc-fw-icon.on{border-color:rgba(255,209,102,.5);color:#ffd166}
+.fc-fw-bottom{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.fc-fw-lyric{
+  min-height:24px;font-family:"Noto Serif SC","Songti SC",Georgia,serif;font-size:15px;font-weight:700;
+  letter-spacing:.02em;color:rgba(255,255,255,.9);text-shadow:0 2px 18px rgba(0,0,0,.5);
+  padding:0 14px;line-height:1.55;transition:opacity .18s ease;
+}
+.fc-fw-lyric.ph{font-family:inherit;font-weight:500;font-size:11.5px;color:rgba(255,255,255,.44);letter-spacing:.02em}
+.fc-fw-song{
+  width:100%;max-width:460px;display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:22px;
+  background:rgba(16,20,40,.58);border:1px solid rgba(255,255,255,.13);
+  backdrop-filter:blur(26px) saturate(160%);-webkit-backdrop-filter:blur(26px) saturate(160%);
+  box-shadow:0 22px 50px -20px rgba(0,0,0,.7);text-align:left;
+}
+.fc-fw-cover{
+  width:46px;height:46px;border-radius:13px;flex:none;overflow:hidden;background:rgba(255,255,255,.1);
+  display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7);font-size:20px;
+}
+.fc-fw-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.fc-fw-meta{flex:1;min-width:0}
+.fc-fw-meta b{display:block;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-fw-meta small{display:block;font-size:10.5px;color:rgba(255,255,255,.55);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-fw-play{
+  width:42px;height:42px;border-radius:50%;flex:none;border:0;color:#18181b;font-size:14px;font-weight:800;
+  background:linear-gradient(135deg,#ffd166,#ff9f43);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 10px 24px -10px rgba(255,209,102,.65);transition:transform .14s ease;
+}
+.fc-fw-play:active{transform:scale(.92)}
+.fc-fw-prog{width:100%;max-width:460px;height:2px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.fc-fw-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff4d6d,#ffd166,#7b61ff);border-radius:99px}
+.fc-fw-types{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.fc-fw-types button{
+  height:28px;padding:0 11px;border-radius:99px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.07);color:rgba(255,255,255,.65);font-size:10.5px;font-weight:700;
+  transition:all .15s ease;
+}
+.fc-fw-types button.on{background:rgba(255,209,102,.16);border-color:rgba(255,209,102,.55);color:#ffd166}
+.fc-fw-tip{font-size:9.5px;color:rgba(255,255,255,.34);letter-spacing:.03em}
+@media (max-width:380px){
+  .fc-fw-brand small{display:none}
+  .fc-fw-badge{display:none}
+  .fc-fw-lyric{font-size:14px}
+}
+
+/* 播放器顶栏：✦ 固定在关闭按钮左侧，过渡按钮固定最左（不受其他脚本后插入按钮影响） */
+html[data-skin="std"] #player .p-top #btnXf{order:-1}
+html[data-skin="std"] #player .p-top #btnFireworks{order:9}
+html[data-skin="std"] #player .p-top #pClose{order:10}

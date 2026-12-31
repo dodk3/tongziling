@@ -96,7 +96,8 @@
     var hi = $('#hiLast');
     if (last) {
       hi.style.display = '';
-      hi.innerHTML = '<img src="' + esc(last.cover) + '" alt=""><div><small>继续听</small><b>' + esc(last.name) + '</b></div><span>▶</span>';
+      var hiCv = last.cover ? '<img src="' + esc(last.cover) + '" alt="">' : '<span class="hi-ph" aria-hidden="true">♪</span>';
+      hi.innerHTML = hiCv + '<div><small>继续听</small><b>' + esc(last.name) + '</b></div><span>▶</span>';
       hi.onclick = function () { App.playList(S.recent, 0); };
     }
     App.newSongs(12).then(function (list) {
@@ -1440,11 +1441,11 @@
       if (moved) {
         lyrDragging = false;
         window.__lyrDragEndAt = Date.now();
-        lyrPauseUntil = Date.now() + 2200;
+        lyrPauseUntil = Date.now() + 2500;
         clearTimeout(lyrDragReturnTimer);
         lyrDragReturnTimer = setTimeout(function () {
           if (page === 1) paintLyric(App.audio.currentTime || 0);
-        }, 2220);
+        }, 2520);
       }
     }
     box.addEventListener('pointerup', up);
@@ -2272,7 +2273,16 @@
 
     /* 搜索 */
     $('#btnSearch').onclick = function () { doSearch($('#kw').value.trim()); };
-    $('#kw').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(this.value.trim()); });
+    var kwComposing = false;
+    $('#kw').addEventListener('compositionstart', function () { kwComposing = true; });
+    $('#kw').addEventListener('compositionend', function () { kwComposing = false; });
+    $('#kw').addEventListener('keydown', function (e) {
+      /* B08：中文输入法组合态按回车只上屏，不触发搜索 */
+      if (e.key === 'Enter' && !e.isComposing && !kwComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        doSearch(this.value.trim());
+      }
+    });
     $('#kwClear').onclick = function () { $('#kw').value = ''; this.style.display = 'none'; };
     $('#kw').addEventListener('input', function () { $('#kwClear').style.display = this.value ? '' : 'none'; });
     var hb = $('#searchHist');
@@ -2523,8 +2533,8 @@
     $('#miniNext').onclick = function (e) { e.stopPropagation(); App.next(false); };
     $('#pClose').onclick = closePlayer;
     $('#btnPlay').onclick = function () { App.toggle(); };
-    $('#btnPrev').onclick = function () { App.prev(); };
-    $('#btnNext').onclick = function () { App.next(false); };
+    $('#btnPrev').onclick = function () { if (!(App.S.queue && App.S.queue.length)) return toast('队列是空的，先搜首歌'); App.prev(); };
+    $('#btnNext').onclick = function () { if (!(App.S.queue && App.S.queue.length)) return toast('队列是空的，先搜首歌'); App.next(false); };
     $('#btnLoop').onclick = function () {
       var order = ['seq', 'one', 'rand'], i = order.indexOf(S.loop);
       App.setLoop(order[(i + 1) % 3]);
@@ -2635,7 +2645,20 @@
     }, { passive: true });
 
     /* 数据事件 */
+    function syncQueueBtns() {
+      var empty = !(App.S && App.S.queue && App.S.queue.length);
+      ['btnPrev', 'btnNext'].forEach(function (id) {
+        var b = $('#' + id); if (!b) return;
+        b.disabled = empty;
+        b.setAttribute('aria-disabled', empty ? 'true' : 'false');
+        b.classList.toggle('is-off', empty);
+      });
+      var mmN = $('#miniNext'); if (mmN) { mmN.disabled = empty; mmN.classList.toggle('is-off', empty); }
+    }
+    syncQueueBtns();
+    App.on('queue', syncQueueBtns);
     App.on('song', function (s) {
+      syncQueueBtns();
       paintSong(s);
       $('#mini').classList.add('on');
       $('#miniTitle').textContent = s.name;
@@ -3196,7 +3219,7 @@
       if (S.view === 'comm') renderComm();
       App.refreshMe().then(function () { paintHeader(); });
     });
-    App.newSongs(8).then(function (list) { if (!S.queue.length) S.queue = list; }).catch(function () {});
+    App.newSongs(8).then(function (list) { if (!S.queue.length && list && list.length) { S.queue = list; App.emit('queue', S.queue.length); } }).catch(function () {});
     if (App.relay()) {
       App.probeRelay().then(function (r) {
         paintServerTip(); paintHeader();
