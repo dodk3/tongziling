@@ -1,0 +1,20 @@
+{
+  "name": "fluid-cloud",
+  "private": true,
+  "type": "module",
+  "version": "27.0.0",
+  "description": "Fluid Cloud · 2027 — Nuxt 4 外壳 + 原有播放器引擎",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "build:pages": "nuxt generate && node scripts/assemble.mjs",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "nuxt": "^4.7.1"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}
