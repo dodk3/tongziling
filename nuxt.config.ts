@@ -39,7 +39,7 @@ export default defineNuxtConfig({
       style: [
         {
           key: 'fc27-shell',
-          children: 'html,body,#__nuxt{height:100%;margin:0}html:not(.fc27-legacy-on) #__nuxt{background:#080a12}.fc27-nuxt-fallback{position:fixed;inset:0;display:grid;place-items:center;color:#f4f6fb;font:600 14px/1.6 system-ui,sans-serif;text-align:center;padding:24px}'
+          children: 'html,body,#__nuxt{height:100%;margin:0}html:not(.fc27-legacy-on) #__nuxt{background:#080a12}.fc27-nuxt-fallback{position:fixed;inset:0;display:grid;place-items:center;color:#f4f6fb;font:600 14px/1.6 system-ui,sans-serif;text-align:center;padding:24px}#__nuxt:empty::after{content:"Fluid Cloud";position:fixed;inset:0;display:grid;place-items:center;color:#7f89a3;font:800 20px/1 system-ui,sans-serif;letter-spacing:.08em;animation:fc27pulse 1.4s ease infinite}@keyframes fc27pulse{50%{opacity:.4}}'
         }
       ]
     }

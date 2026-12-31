@@ -125,19 +125,14 @@ async function mountLegacy() {
     type: s.getAttribute('type') || 'text/javascript'
   }))
 
+  host.style.visibility = 'hidden' // 样式就绪前不显示未排版正文；Nuxt 壳会显示极简加载字
   host.innerHTML = doc.body.innerHTML
   host.querySelectorAll('script').forEach((s) => s.remove())
   logNuxt('mounting-scripts', { scripts: scripts.length })
 
-  // 4) 等样式就绪，避免未样式化的内容闪现；随后按原始顺序执行脚本
-  await Promise.all(styleWaits)
-  // 旧页面自己的 body / #app 背景接管整页，撤掉 Nuxt 壳的占位深色底（否则 Pro 浅色主题会被压暗）
-  document.documentElement.classList.add('fc27-legacy-on')
-  logNuxt('running-scripts', { scripts: scripts.length })
-
-  // 关键兼容：旧脚本都按「文档仍在解析」编写（readyState=loading 时先挂 DOMContentLoaded，
-  // 并在脚本末尾的 boot 中依赖同一文件后段才赋值的模块）。这里在执行期间临时把 readyState
-  // 锁为 loading，等全部脚本按原顺序执行完再恢复并派发 DOMContentLoaded，等价于原来的解析时序。
+  // 4) 关键兼容：旧脚本都按「文档仍在解析」编写（readyState=loading 时先挂 DOMContentLoaded，
+  // 并在脚本末尾的 boot 中依赖同一文件后段才赋值的模块）。执行期间把 readyState 锁为 loading，
+  // 等脚本与样式都完成后再恢复并派发 DOMContentLoaded / load，等价于原来的解析时序。
   let readyLocked = false
   try {
     Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'loading' })
@@ -145,11 +140,12 @@ async function mountLegacy() {
   } catch (e) {
     console.warn('[fc27/nuxt] readyState lock unavailable', e)
   }
-  try {
-    const hasInlineBody = scripts.some((it) => !it.src && it.code.trim())
+
+  // 5) 样式与脚本并行下载（旧站原来就靠浏览器预加载并行，串行等待会让弱网多等一倍）
+  logNuxt('running-scripts', { scripts: scripts.length, loaded: 0 })
+  const hasInlineBody = scripts.some((it) => !it.src && it.code.trim())
+  const scriptsDone = (async () => {
     if (!hasInlineBody) {
-      // 26 个业务脚本全部是外链：并行下载，async=false 保证按原始顺序执行，
-      // 避免串行 await 在 GitHub Pages / 弱网下累积 26 次 RTT。
       let loaded = 0
       const total = scripts.length
       await Promise.all(scripts.map((it) => loadLegacyScript(it.src as string).then(() => {
@@ -158,13 +154,18 @@ async function mountLegacy() {
       })))
     } else {
       for (const item of scripts) {
-        if (item.src) {
-          await loadLegacyScript(item.src)
-        } else if (item.code.trim()) {
-          runInline(item.code, item.type, 'body')
-        }
+        if (item.src) await loadLegacyScript(item.src)
+        else if (item.code.trim()) runInline(item.code, item.type, 'body')
       }
     }
+  })().catch((e) => console.warn('[fc27/nuxt] legacy script batch error', e))
+
+  try {
+    await Promise.all(styleWaits)
+    // 样式就绪：显示旧页面，背景交给旧 body / #app（否则 Pro 浅色主题会被 Nuxt 壳深色底压暗）
+    document.documentElement.classList.add('fc27-legacy-on')
+    host.style.visibility = ''
+    await scriptsDone
   } finally {
     if (readyLocked) {
       try { delete (document as any).readyState } catch (e) {}
