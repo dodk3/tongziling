@@ -52,7 +52,7 @@ function loadStyleLink(href: string): Promise<void> {
     }
     l.onload = finish
     l.onerror = finish
-    setTimeout(finish, 4500)
+    setTimeout(finish, 15000)
     document.head.appendChild(l)
   })
 }
@@ -75,7 +75,9 @@ function loadLegacyScript(src: string): Promise<void> {
       finish()
     }
     document.body.appendChild(s)
-    setTimeout(finish, 9000)
+    // 不设提前超时：弱网下脚本可能 >9s 才到，若提前解锁并派发 DOMContentLoaded，
+    // 迟到脚本会在 readyState 已恢复后立即执行 boot，导致 v6.js 读到尚未赋值的模块报错。
+    // 只有真正 onload / onerror 才继续，保证全部脚本按原时序执行完再解锁。
   })
 }
 
