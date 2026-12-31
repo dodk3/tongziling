@@ -344,9 +344,8 @@
       id: String(x.id || x.mid || x.songmid || ''), mid: x.mid || x.songmid || '',
       src: 'qq', name: x.song || x.name || '', artist: x.singer || x.artist || '未知歌手',
       album: x.album || '', cover: https(x.cover || ''), dur: parseInterval(x.interval) || Number(x.dur) || 0,
-      /* vkeys 的 pay 字符串只有「付费/免费」，不等于 VIP（免费曲也会被标成付费）。
-         这里先留空，拿到 QQ 详情里的 pay_play / pay_month / price_album 后再判定。 */
-      vip: null, paid: false
+      /* 后端已按 search 的 payplay/paytrackmouth 判定 vip/paid；vkeys 等旧源仍留空，后面再查详情校准。 */
+      vip: (x.vip === true || x.vip === false) ? !!x.vip : null, paid: !!x.paid
     };
   }
   /* 用 QQ 详情接口批量校准曲目权限：pay_play=1 且 pay_month=1 才是 VIP，
@@ -357,6 +356,7 @@
     var todo = [], byMid = {};
     out.forEach(function (s) {
       if (!s || s.src !== 'qq' || !s.mid) return;
+      if (s.vip !== null && s.vip !== undefined) return;
       var c = qqMetaCache[s.mid];
       if (c) { s.vip = c.vip; s.paid = c.paid; return; }
       if (!byMid[s.mid]) { byMid[s.mid] = []; todo.push(s.mid); }
@@ -404,8 +404,17 @@
     })).then(function () { return out; });
   }
   function qqSearch(kw, n, page) {
-    /* vkeys 上游对 num>20 会直接报"没有找到相关歌曲"，这里压到 20 */
+    /* QQ 官方搜索每页上限 20 */
     n = Math.min(n || 20, 20); page = page || 1;
+    if (relay() && LIVE !== false) {
+      return api('/api/qq/search?k=' + encodeURIComponent(kw) + '&n=' + n + '&p=' + page).then(function (j) {
+        if (j.code && j.code !== 200) throw new Error(j.message || 'QQ 搜索失败');
+        var arr = j.data || j.songs || [];
+        var out = arr.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
+        if (!out.length && j.message) throw new Error(j.message);
+        return qqClassify(out);
+      });
+    }
     var direct = function () {
       return http(cfg('qqMeta') + '/v2/music/tencent?word=' + encodeURIComponent(kw) + '&num=' + n + '&page=' + page).then(function (j) {
         if (j.code !== 200 || !j.data) throw new Error(j.message || 'QQ 搜索失败');
@@ -413,15 +422,6 @@
         return qqClassify(list);
       });
     };
-    if (relay() && LIVE !== false) {
-      return api('/api/qq/search?k=' + encodeURIComponent(kw) + '&n=' + n + '&p=' + page).then(function (j) {
-        if (j.code && j.code !== 200) throw new Error(j.message || 'QQ 搜索失败');
-        var arr = j.data || j.songs || [];
-        var out = arr.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
-        if (!out.length) throw new Error('empty');
-        return qqClassify(out);
-      }).catch(direct);
-    }
     return direct();
   }
   /* QQ 登录后读自己的歌单：cookie 里带 uin */
