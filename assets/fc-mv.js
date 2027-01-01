@@ -1,5 +1,5 @@
-/* Fluid Cloud · 站内 MV V1
-   只做前端 MV 匹配、播放、清晰度与歌词同步；不改动原有音频播放内核。 */
+/* Fluid Cloud · 纯 MV 播放器
+   只负责精确匹配、取流、清晰度和全屏播放；不改动原有音频播放内核。 */
 (function (window, document) {
   'use strict';
   var App = window.App || {};
@@ -578,7 +578,6 @@
   function video() { return $('.mv-video', layer); }
   function currentMs() {
     var v = video();
-    if (state.mode === 'follow' && audio) return audio.currentTime || 0;
     return (v && v.currentTime) || 0;
   }
   function lyricClock() {
@@ -589,21 +588,13 @@
   }
   function duration() {
     var v = video();
-    if (state.mode === 'follow' && audio && isFinite(audio.duration) && audio.duration > 0) return audio.duration;
     return (v && isFinite(v.duration) && v.duration) || (state.current && state.current.duration) || 0;
   }
   function seekTo(t) {
     t = Math.max(0, Number(t) || 0);
     var v = video();
-    if (state.mode === 'follow') {
-      if (App.setSeek) App.setSeek(t);
-      else if (audio) audio.currentTime = t;
-      if (v) { try { v.currentTime = t; } catch (e) {} }
-    } else if (v) {
-      try { v.currentTime = t; } catch (e) {}
-    }
+    if (v) { try { v.currentTime = t; } catch (e) {} }
     updateProgress();
-    syncLyricNow();
   }
   function updateProgress() {
     var v = video();
@@ -638,14 +629,10 @@
       try { v.currentTime = audio.currentTime || 0; } catch (e) {}
     }
   }
-  function loop(now) {
+  function loop() {
     rafId = requestAnimationFrame(loop);
     if (!layer || !layer.classList.contains('show')) return;
-    var delta = lastFrame ? Math.min(50, now - lastFrame) : 16;
-    lastFrame = now;
-    syncFollow();
     updateProgress();
-    updateLyric(lyricClock(), delta);
   }
   function setMode(mode) {
     state.mode = mode;
@@ -755,7 +742,8 @@
     if (cover) cover.src = url;
     if (bg) bg.src = url;
     if (videoEl && url) videoEl.poster = url;
-    $('#mvSourceTag', layer).textContent = state.source === 'qq' ? 'QQ音乐源' : '网易云源';
+    var sourceTag = $('#mvSourceTag', layer);
+    if (sourceTag) sourceTag.textContent = state.source === 'qq' ? 'QQ音乐源' : '网易云源';
   }
   function renderCandidates() {
     var box = $('.mv-list', layer);
@@ -852,13 +840,11 @@
       v.removeEventListener('loadedmetadata', onMeta);
     };
     v.addEventListener('loadedmetadata', onMeta);
-    v.muted = state.mode === 'follow';
+    v.muted = false;
     v.src = url;
     v.load();
-    if (state.mode === 'mv' && audio && !audio.paused) audio.pause();
-    if (state.mode === 'follow' && audio && !audio.paused) syncFollow();
-    var shouldPlay = play !== false && (state.mode === 'mv' || !!(audio && !audio.paused));
-    if (shouldPlay) v.play().then(function () { setPlayingUI(true); }).catch(function () { setPlayingUI(false); });
+    if (audio && !audio.paused) audio.pause();
+    if (play !== false) v.play().then(function () { setPlayingUI(true); }).catch(function () { setPlayingUI(false); });
     else setPlayingUI(false);
   }
   function resetStageForLoading() {
@@ -920,75 +906,45 @@
     layer.id = 'fcMvLayer';
     layer.setAttribute('aria-hidden', 'true');
     layer.innerHTML =
-      '<div class="mv-backdrop"><img class="mv-bg-img" alt="" onerror="this.style.display=\'none\'"></div>' +
       '<div class="mv-shell">' +
-        '<div class="mv-top">' +
-          '<button class="mv-icon-btn" data-act="close" aria-label="关闭">‹</button>' +
-          '<div class="mv-title"><b id="mvTitle">MV</b><small id="mvSub"></small></div>' +
-          '<div class="mv-source">' +
-            '<button data-source="netease">网易云</button>' +
-            '<button data-source="qq">QQ音乐</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="mv-body">' +
-          '<div class="mv-stage-col">' +
-            '<div class="mv-stage">' +
-              '<video class="mv-video" playsinline webkit-playsinline preload="metadata" poster=""></video>' +
-              '<img class="mv-poster" alt="" style="display:none">' +
-              '<div class="mv-vignette"></div>' +
-              '<div class="mv-top-gradient"></div>' +
-              '<div class="mv-amll"></div>' +
-              '<div class="mv-amll-fallback"></div>' +
-              '<div class="mv-sync-pill" aria-label="歌词校准">' +
-                '<button data-offset="-0.1" title="歌词延后 0.1 秒">−0.1</button>' +
-                '<span class="mv-offset-val">0.0s</span>' +
-                '<button data-offset="0.1" title="歌词提前 0.1 秒">+0.1</button>' +
-              '</div>' +
-              '<div class="mv-loading"><div style="text-align:center"><div class="mv-spinner"></div><div class="mv-loading-text" style="margin-top:12px;font-size:12px;color:rgba(255,255,255,.72)">加载中</div></div></div>' +
-              '<button class="mv-center-play mv-play-btn" data-act="toggle" aria-label="播放"></button>' +
-              '<div class="mv-controls">' +
-                '<button class="mv-ctl-text" data-act="prev" aria-label="后退10秒">10</button>' +
-                '<button class="mv-ctl-play mv-play-btn" data-act="toggle" aria-label="播放"></button>' +
-                '<button class="mv-ctl-text" data-act="next" aria-label="前进10秒">10</button>' +
-                '<span class="mv-time mv-time-cur">0:00</span>' +
-                '<div class="mv-seek"><input type="range" min="0" max="1000" value="0" aria-label="播放进度"></div>' +
-                '<span class="mv-time mv-time-all">0:00</span>' +
-                '<div class="mv-quality">' +
-                  '<button class="mv-icon-btn mv-q-btn" data-act="qmenu"><span class="mv-q-label">超清</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5z" fill="currentColor"/></svg></button>' +
-                  '<div class="mv-q-menu"></div>' +
-                '</div>' +
-                '<button class="mv-icon-btn mv-full-btn" data-act="full" aria-label="横屏全屏"><svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
-              '</div>' +
+        '<section class="mv-stage">' +
+          '<video class="mv-video" playsinline webkit-playsinline preload="metadata" poster=""></video>' +
+          '<img class="mv-poster" alt="" style="display:none">' +
+          '<div class="mv-scrim mv-scrim-top"></div>' +
+          '<div class="mv-scrim mv-scrim-bottom"></div>' +
+          '<div class="mv-top">' +
+            '<button class="mv-round-btn" data-act="close" aria-label="关闭">' +
+              '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' +
+            '</button>' +
+            '<div class="mv-title"><b id="mvTitle">MV</b><small id="mvSub"></small></div>' +
+            '<div class="mv-source">' +
+              '<button data-source="netease">网易云</button>' +
+              '<button data-source="qq">QQ音乐</button>' +
             '</div>' +
+            '<span id="mvSourceTag" hidden></span>' +
           '</div>' +
-          '<aside class="mv-side">' +
-            '<div class="mv-tabs"><button class="on" data-tab="versions">MV 版本</button><button data-tab="lyrics">歌词</button></div>' +
-            '<section class="mv-pane on" data-pane="versions">' +
-              '<div class="mv-song-head"><img class="mv-cover" alt="" onerror="this.style.visibility=\'hidden\'"><div><b id="mvSideTitle">正在匹配</b><small id="mvSideArtist"></small></div></div>' +
-              '<div class="mv-tags"><span class="mv-tag strong" id="mvSourceTag">网易云源</span><span class="mv-tag">站内播放</span><span class="mv-tag">AMLL 歌词</span></div>' +
-              '<div class="mv-state-box"></div>' +
-              '<div class="mv-section-label">可播放版本 <span>按匹配度排序</span></div>' +
-              '<div class="mv-list"></div>' +
-              '<div class="mv-section-label">声音同步</div>' +
-              '<div class="mv-audio-modes"><button data-audio-mode="mv">MV 原声</button><button class="on" data-audio-mode="follow">跟随播放器</button></div>' +
-            '</section>' +
-            '<section class="mv-pane" data-pane="lyrics">' +
-              '<div class="mv-offset-bar">' +
-                '<button data-offset="-0.5" title="歌词延后 0.5 秒">歌词延后</button>' +
-                '<span class="mv-offset-val">0.0s</span>' +
-                '<button data-offset="0.5" title="歌词提前 0.5 秒">歌词提前</button>' +
-                '<button class="mv-offset-reset" data-offset="0">重置</button>' +
-              '</div>' +
-              '<div class="mv-lyric-side"></div>' +
-            '</section>' +
-          '</aside>' +
-        '</div>' +
-        '<div class="mv-toast"></div>' +
+          '<div class="mv-state-box"></div>' +
+          '<div class="mv-loading"><div class="mv-loading-card"><div class="mv-spinner"></div><div class="mv-loading-text">正在加载 MV</div></div></div>' +
+          '<button class="mv-center-play mv-play-btn" data-act="toggle" aria-label="播放"></button>' +
+          '<div class="mv-controls">' +
+            '<button class="mv-ctl-play mv-play-btn" data-act="toggle" aria-label="播放"></button>' +
+            '<span class="mv-time mv-time-cur">0:00</span>' +
+            '<div class="mv-seek"><input type="range" min="0" max="1000" value="0" aria-label="播放进度"></div>' +
+            '<span class="mv-time mv-time-all">0:00</span>' +
+            '<div class="mv-quality">' +
+              '<button class="mv-pill-btn mv-q-btn" data-act="qmenu"><span class="mv-q-label">超清</span>' +
+                '<svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5z" fill="currentColor"/></svg>' +
+              '</button>' +
+              '<div class="mv-q-menu"></div>' +
+            '</div>' +
+            '<button class="mv-pill-btn mv-full-btn" data-act="full" aria-label="横屏全屏">' + ICON_FULL + '</button>' +
+          '</div>' +
+          '<div class="mv-toast"></div>' +
+        '</section>' +
       '</div>';
     document.body.appendChild(layer);
     bindEvents();
     setPlayingUI(false);
-    renderOffset();
   }
   function bindEvents() {
     layer.addEventListener('click', function (e) {
@@ -1111,22 +1067,8 @@
     if (audio) {
       audio.addEventListener('play', function () {
         if (!layer.classList.contains('show')) return;
-        if (state.mode === 'mv') {
-          var vv = video();
-          if (vv && !vv.paused) vv.pause();
-        } else {
-          syncFollow();
-          syncLyricNow();
-        }
-      });
-      audio.addEventListener('pause', function () {
-        if (layer.classList.contains('show') && state.mode === 'follow') syncLyricNow();
-      });
-      audio.addEventListener('seeked', function () {
-        if (!layer.classList.contains('show') || state.mode !== 'follow') return;
         var vv = video();
-        if (vv) { try { vv.currentTime = audio.currentTime || 0; } catch (e) {} }
-        syncLyricNow();
+        if (vv && !vv.paused) vv.pause();
       });
     }
     if (App.on) {
@@ -1138,7 +1080,7 @@
     if (!song) { toast('先播放一首歌'); return; }
     if (!layer) build();
     state.song = song;
-    state.mode = 'follow';
+    state.mode = 'mv';
     state.candidates = [];
     state.current = null;
     state.qualities = [];
@@ -1147,20 +1089,10 @@
     layer.classList.add('show');
     layer.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    $all('[data-audio-mode]', layer).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-audio-mode') === 'follow'); });
-    $all('.mv-pane', layer).forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === 'versions'); });
-    $all('.mv-tabs button', layer).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === 'versions'); });
-    $('#mvSideTitle', layer).textContent = song.name || '当前歌曲';
-    $('#mvSideArtist', layer).textContent = song.artist || '';
-    $('.mv-cover', layer).src = song.cover || '';
+    if (audio && !audio.paused) audio.pause();
     renderHeader();
-    renderCandidates();
     renderQualities();
-    loadLyrics(song);
     loadSource((song.src === 'qq') ? 'qq' : storedSource());
-    var openVideo = video();
-    if (openVideo) openVideo.muted = true;
-    if (audio && !audio.paused) syncFollow();
     cancelAnimationFrame(rafId);
     lastFrame = 0;
     rafId = requestAnimationFrame(loop);
