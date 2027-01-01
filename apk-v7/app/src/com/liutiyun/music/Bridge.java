@@ -26,6 +26,8 @@ import java.lang.ref.WeakReference;
  */
 public class Bridge {
 
+    static final String VERSION = "13.0.0";
+
     private final WeakReference<MainActivity> act;
     private final Context app;
 
@@ -35,7 +37,26 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String version() { return "8.11.0"; }
+    public String version() { return VERSION; }
+
+    @JavascriptInterface
+    public String capabilities() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("native", true);
+            o.put("version", VERSION);
+            o.put("mediaSession", true);
+            o.put("floatLyric", true);
+            o.put("appWidgets", true);
+            o.put("systemFilePicker", true);
+            o.put("mainFrameRetry", true);
+            o.put("resizeable", true);
+            o.put("sdk", Build.VERSION.SDK_INT);
+            o.put("abi", Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0
+                    ? Build.SUPPORTED_ABIS[0] : "");
+        } catch (Exception ignored) {}
+        return o.toString();
+    }
 
     @JavascriptInterface
     public boolean isVivo() { return Oem.isVivo(); }
@@ -140,7 +161,7 @@ public class Bridge {
         JSONObject o = new JSONObject();
         try {
             o.put("native", true);
-            o.put("version", "8.11.0");
+            o.put("version", VERSION);
             o.put("brand", Oem.brandLabel());
             o.put("oem", Oem.profile());
             o.put("osName", Oem.osName());

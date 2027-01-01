@@ -12,9 +12,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -36,6 +40,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private ProgressBar progressBar;
+    private View errorView;
     private ValueCallback<Uri[]> filePathCallback;
     private long lastBackTime = 0L;
     private String pendingCmd;
@@ -67,6 +72,10 @@ public class MainActivity extends Activity {
         pLp.gravity = Gravity.TOP;
         root.addView(progressBar, pLp);
 
+        errorView = createErrorView();
+        root.addView(errorView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         setContentView(root);
 
         WebSettings s = webView.getSettings();
@@ -81,7 +90,9 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/8.11.0");
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setUserAgentString(s.getUserAgentString() + " LiutiMusic/" + Bridge.VERSION);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
@@ -102,10 +113,28 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                errorView.setVisibility(View.GONE);
+                progressBar.setVisibility(View.VISIBLE);
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
-                progressBar.setVisibility(android.view.View.GONE);
+                progressBar.setVisibility(View.GONE);
                 flushCmd();
                 flushShare();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        android.webkit.WebResourceError error) {
+                if (request != null && request.isForMainFrame()) showError();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, int errorCode,
+                                        String description, String failingUrl) {
+                if (failingUrl != null && failingUrl.startsWith(START_URL)) showError();
             }
         });
 
@@ -123,12 +152,12 @@ public class MainActivity extends Activity {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = cb;
                 try {
-                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    startActivityForResult(Intent.createChooser(i, "选择文件"), REQ_FILE);
+                    Intent i = params.createIntent();
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(i, REQ_FILE);
                 } catch (ActivityNotFoundException e) {
                     filePathCallback = null;
+                    Toast.makeText(MainActivity.this, "没有可用的文件选择器", Toast.LENGTH_SHORT).show();
                     return false;
                 }
                 return true;
@@ -223,11 +252,78 @@ public class MainActivity extends Activity {
         if (url == null) return false;
         if (url.startsWith("http://") || url.startsWith("https://")) return false;
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            Intent intent;
+            if (url.startsWith("intent://")) {
+                intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                if (intent == null) return true;
+                if (intent.resolveActivity(getPackageManager()) == null) {
+                    String fallback = intent.getStringExtra("browser_fallback_url");
+                    if (fallback != null && fallback.startsWith("http")) {
+                        webView.loadUrl(fallback);
+                        return true;
+                    }
+                    return true;
+                }
+            } else {
+                intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
         } catch (Exception e) {
             Toast.makeText(this, "无法打开该链接", Toast.LENGTH_SHORT).show();
         }
         return true;
+    }
+
+    private View createErrorView() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(30), dp(30), dp(30), dp(30));
+        box.setBackgroundColor(Color.parseColor("#0A0B0F"));
+        box.setVisibility(View.GONE);
+
+        TextView title = new TextView(this);
+        title.setText("网络连接失败");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(22);
+        title.getPaint().setFakeBoldText(true);
+        title.setGravity(Gravity.CENTER);
+
+        TextView desc = new TextView(this);
+        desc.setText("检查网络或海上弱网后重试，当前播放服务不会被主动关闭。");
+        desc.setTextColor(Color.parseColor("#9AA7BA"));
+        desc.setTextSize(13);
+        desc.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dLp.topMargin = dp(10);
+        dLp.bottomMargin = dp(22);
+        desc.setLayoutParams(dLp);
+
+        Button retry = new Button(this);
+        retry.setText("重新加载");
+        retry.setTextColor(Color.WHITE);
+        retry.setBackgroundColor(Color.parseColor("#2F7BF6"));
+        retry.setPadding(dp(22), dp(10), dp(22), dp(10));
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { retryLoad(); }
+        });
+
+        box.addView(title);
+        box.addView(desc);
+        box.addView(retry);
+        return box;
+    }
+
+    private void showError() {
+        if (errorView != null) errorView.setVisibility(View.VISIBLE);
+        if (progressBar != null) progressBar.setVisibility(View.GONE);
+    }
+
+    private void retryLoad() {
+        if (errorView != null) errorView.setVisibility(View.GONE);
+        if (webView != null) webView.loadUrl(START_URL);
     }
 
     private int dp(int v) {
@@ -238,16 +334,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_FILE && filePathCallback != null) {
-            Uri[] results = null;
-            if (resultCode == RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    int n = data.getClipData().getItemCount();
-                    results = new Uri[n];
-                    for (int i = 0; i < n; i++) results[i] = data.getClipData().getItemAt(i).getUri();
-                } else if (data.getData() != null) {
-                    results = new Uri[]{data.getData()};
-                }
-            }
+            Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
         }
@@ -255,6 +342,11 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && errorView != null
+                && errorView.getVisibility() == View.VISIBLE) {
+            retryLoad();
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && webView != null && webView.canGoBack()) {
             webView.goBack();
             return true;
@@ -268,12 +360,6 @@ public class MainActivity extends Activity {
             }
         }
         return super.onKeyDown(keyCode, event);
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (webView != null) webView.saveState(outState);
     }
 
     @Override
