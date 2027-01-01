@@ -30,16 +30,26 @@
   /* ================= 状态 ================= */
   var SPEED_KEY = 'fc.play.speed';
   var PITCH_KEY = 'fc.play.pitchShift';
+  var VOICE_KEY = 'fc.play.voice';
   var MARK_KEY = 'fc.play.marks';
+  var VOICE_RATE = { off: 1, male: 0.86, female: 1.16 };
+  var VOICE_LABEL = { off: '原声', male: '男声', female: '女声' };
   var speed = clamp(Number(lsGet(SPEED_KEY, 1)) || 1, 0.5, 2);
   var pitchShift = !!lsGet(PITCH_KEY, false);
+  var savedVoice = lsGet(VOICE_KEY, 'off');
+  var voice = VOICE_RATE[savedVoice] ? savedVoice : 'off';
+  if (voice !== 'off') pitchShift = true;
   var sleep = { endAt: 0, total: 0, timer: 0 };
   var ab = { a: null, b: null, on: false };
   var FADE_MS = 8000;
 
   /* ================= 倍速 ================= */
+  function voiceFactor() { return VOICE_RATE[voice] || 1; }
+  function effectiveRate() {
+    return Math.round(clamp(speed * voiceFactor(), 0.5, 2) * 1000) / 1000;
+  }
   function applyPitchMode() {
-    var preserve = !pitchShift;
+    var preserve = !pitchShift && voice === 'off';
     try {
       audio.preservesPitch = preserve;
       audio.mozPreservesPitch = preserve;
@@ -50,7 +60,7 @@
     speed = Math.round(clamp(speed, 0.5, 2) * 100) / 100;
     try {
       applyPitchMode();
-      audio.playbackRate = speed;
+      audio.playbackRate = effectiveRate();
     } catch (e) {}
     if (!silent) lsSet(SPEED_KEY, speed);
     paintSpeed();
@@ -64,22 +74,37 @@
   }
   function setPitchShift(v, silent) {
     pitchShift = !!v;
+    if (!pitchShift && voice !== 'off') setVoice('off', true);
     lsSet(PITCH_KEY, pitchShift);
-    applyPitchMode();
-    paintSpeed();
-    paintStatus();
-    if (!silent) toast(pitchShift ? '已开启变调：速度越快音调越高（像磁带加速）' : '已关闭变调：变速保持原音调');
+    applySpeed(true);
+    if (!silent) toast(pitchShift ? '已开启变调：速度越快音调越高（像磁带加速）' : '已恢复原声：变速保持原音调');
+  }
+  function setVoice(v, silent) {
+    voice = VOICE_RATE[v] ? v : 'off';
+    lsSet(VOICE_KEY, voice);
+    if (voice !== 'off') {
+      pitchShift = true;
+      lsSet(PITCH_KEY, true);
+    }
+    applySpeed(true);
+    if (!silent) toast(voice === 'off' ? '已恢复原声' : '已切换为' + VOICE_LABEL[voice] + '变声');
   }
   ['loadedmetadata', 'play', 'playing'].forEach(function (ev) {
-    audio.addEventListener(ev, function () { if (Math.abs((audio.playbackRate || 1) - speed) > 0.005) applySpeed(true); });
+    audio.addEventListener(ev, function () { if (Math.abs((audio.playbackRate || 1) - effectiveRate()) > 0.005) applySpeed(true); });
   });
   function paintSpeed() {
     var v = $('#ptSpeedVal'); if (!v) return;
     v.textContent = speed.toFixed(2).replace(/0$/, '');
     var rg = $('#ptSpeedRange'); if (rg && Math.abs(Number(rg.value) - speed) > 0.01) rg.value = speed;
     $$('.pt-speed').forEach(function (b) { b.classList.toggle('on', Math.abs(Number(b.getAttribute('data-speed')) - speed) < 0.011); });
-    var sw = $('#ptPitchSwitch'); if (sw) { sw.classList.toggle('on', pitchShift); sw.setAttribute('aria-checked', pitchShift ? 'true' : 'false'); }
-    var ph = $('#ptPitchHint'); if (ph) ph.textContent = pitchShift ? '开启：随速度升降调（像磁带加速 / 减速）' : '关闭：保持原音调，不变声';
+    $$('.pt-voice').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-voice') === voice); });
+    var sw = $('#ptPitchSwitch'); if (sw) { sw.classList.toggle('on', pitchShift || voice !== 'off'); sw.setAttribute('aria-checked', (pitchShift || voice !== 'off') ? 'true' : 'false'); }
+    var ph = $('#ptPitchHint');
+    if (ph) ph.textContent = voice === 'male'
+      ? '男声变声：降低音高，速度会略微变慢'
+      : voice === 'female'
+        ? '女声变声：升高音高，速度会略微变快'
+        : pitchShift ? '开启：随速度升降调（像磁带加速 / 减速）' : '关闭：保持原音调，不变声';
   }
 
   /* ================= 睡眠定时 ================= */
@@ -270,12 +295,15 @@
     var song = $('#ptStatusSong'); if (song) song.textContent = current() ? songTitle() : '未播放歌曲';
     var cSpeed = $('#ptChipSpeed'), cSleep = $('#ptChipSleep'), cAB = $('#ptChipAB'), cPitch = $('#ptChipPitch');
     var changed = Math.abs(speed - 1) > 0.011;
-    if (cSpeed) { cSpeed.classList.toggle('on', changed); cSpeed.textContent = speed.toFixed(2).replace(/0$/, '') + '× 倍速'; }
-    if (cPitch) { cPitch.classList.toggle('on', changed && pitchShift); }
+    if (cSpeed) { cSpeed.classList.toggle('on', changed || voice !== 'off'); cSpeed.textContent = (voice !== 'off' ? effectiveRate() : speed).toFixed(2).replace(/0$/, '') + '× 倍速'; }
+    if (cPitch) {
+      cPitch.classList.toggle('on', (changed && pitchShift) || voice !== 'off');
+      cPitch.textContent = voice === 'male' ? '男声变声' : voice === 'female' ? '女声变声' : '随速变调';
+    }
     var left = sleep.endAt ? Math.max(0, sleep.endAt - Date.now()) : 0;
     if (cSleep) { cSleep.classList.toggle('on', left > 0); cSleep.textContent = '定时 ' + fmt(Math.ceil(left / 1000)); }
     if (cAB) cAB.classList.toggle('on', ab.on);
-    var active = changed || left > 0 || ab.on;
+    var active = changed || left > 0 || ab.on || voice !== 'off';
     $$('.pt-btn-dot').forEach(function (b) { b.classList.toggle('on', active); });
   }
 
@@ -320,8 +348,14 @@
             '<button type="button" class="pt-speed" data-speed="1.75">1.75×</button>' +
             '<button type="button" class="pt-speed" data-speed="2">2.0×</button>' +
           '</div>' +
+          '<div class="pt-label" style="margin-top:14px">声音变性</div>' +
+          '<div class="pt-voices">' +
+            '<button type="button" class="pt-voice" data-voice="off">原声</button>' +
+            '<button type="button" class="pt-voice" data-voice="male">男声</button>' +
+            '<button type="button" class="pt-voice" data-voice="female">女声</button>' +
+          '</div>' +
           '<div class="pt-switchrow"><div><b>变速变调</b><small id="ptPitchHint">关闭：保持原音调，不变声</small></div><button type="button" class="pt-switch" id="ptPitchSwitch" role="switch" aria-checked="false" aria-label="变速变调"><i></i></button></div></div>' +
-          '<div class="pt-sub" style="margin-top:9px">速度和变调开关都会自动记忆；支持 0.5× ~ 2.0× 无级微调。</div>' +
+          '<div class="pt-sub" style="margin-top:9px">速度、变调和声音变性都会自动记忆；变声通过音高偏移实现，会轻微影响播放速度。</div>' +
         '</section>' +
         '<section class="pt-pane" data-pane="ab">' +
           '<p class="pt-lead">把一首歌的某一段（比如<b>副歌、solo、难唱的一句</b>）圈起来反复听，适合扒谱、练唱和学外语歌。</p>' +
@@ -397,6 +431,8 @@
       if (min) { startSleep(Number(min.getAttribute('data-min'))); return; }
       var sp = e.target.closest('.pt-speed');
       if (sp) { setSpeed(Number(sp.getAttribute('data-speed'))); return; }
+      var vc = e.target.closest('.pt-voice');
+      if (vc) { setVoice(vc.getAttribute('data-voice')); return; }
     });
     s.addEventListener('input', function (e) {
       if (e.target && e.target.id === 'ptSpeedRange') setSpeed(Number(e.target.value), true);
@@ -435,11 +471,12 @@
     open: openSheet, close: closeSheet,
     setSpeed: function (v) { setSpeed(Number(v)); },
     setPitchShift: function (v) { setPitchShift(v); },
+    setVoice: function (v) { setVoice(v); },
     startSleep: function (min) { startSleep(Number(min)); },
     cancelSleep: function () { cancelSleep(false); },
     setA: setA, setB: setB, clearAB: function () { clearAB(false); },
     state: function () {
-      return { speed: speed, pitchShift: pitchShift, sleepLeft: sleep.endAt ? Math.max(0, sleep.endAt - Date.now()) : 0, ab: { a: ab.a, b: ab.b, on: ab.on }, marks: marksOf(songKey()).length };
+      return { speed: speed, pitchShift: pitchShift, voice: voice, rate: effectiveRate(), sleepLeft: sleep.endAt ? Math.max(0, sleep.endAt - Date.now()) : 0, ab: { a: ab.a, b: ab.b, on: ab.on }, marks: marksOf(songKey()).length };
     }
   };
 
