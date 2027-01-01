@@ -15,8 +15,9 @@
   }
 
   /* ================= 路由 ================= */
-  var views = ['home', 'search', 'pl', 'comm', 'me'];
+  var views = ['home', 'search', 'pl', 'me'];
   function go(v, silent) {
+    if (v === 'comm') v = 'home';
     if (views.indexOf(v) < 0) v = 'home';
     S.view = v;
     views.forEach(function (x) {
@@ -24,7 +25,6 @@
     });
     $$('.tabbar button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
     if (v === 'pl') renderPl();
-    if (v === 'comm') renderComm();
     if (v === 'me') renderMe();
     if (!silent) { try { history.replaceState(null, '', '#view=' + v); } catch (e) {} }
     window.scrollTo(0, 0);
@@ -798,6 +798,7 @@
   }
 
   function renderComm() {
+    if (!document.getElementById('commBody')) return;
     var me = App.user();
     $('#commSub').textContent = App.online()
       ? '所有注册用户共享一条时间线：发一首歌 + 一句话，别人点赞、点进去就能直接听。'
@@ -2404,60 +2405,7 @@
       box.addEventListener('pointerleave', function (e) { if (dragEl && e.buttons === 0) endDrag(); });
     })();
 
-    /* 社区 */
-    $('#btnPost').onclick = openComposer;
-    $('#btnCommAuth').onclick = function () { openAuth('reg'); };
-    $('#commFilter').onclick = function (e) {
-      var b = e.target.closest('[data-f]'); if (!b) return;
-      commFilter = b.dataset.f;
-      $$('#commFilter button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      renderComm(); return;
-      paintComm();
-    };
-    $('#commBody').onclick = function (e) {
-      var like = e.target.closest('[data-like]');
-      if (like) {
-        if (!App.user()) { openAuth('reg'); return; }
-        var id = like.dataset.like;
-        App.commLike(id).then(function () {
-          var p = commCache.filter(function (x) { return x.id === id; })[0];
-          if (p) { p.likes = Math.max(0, (p.likes || 0) + (p.liked ? -1 : 1)); p.liked = !p.liked; }
-          paintComm();
-        }).catch(function (err) { toast(err.message); });
-        return;
-      }
-      var del = e.target.closest('[data-del]');
-      if (del) {
-        if (!confirm('删除这条动态？')) return;
-        App.commDel(del.dataset.del).then(function () {
-          commCache = commCache.filter(function (x) { return x.id !== del.dataset.del; });
-          paintComm(); toast('已删除');
-        }).catch(function (err) { toast(err.message); });
-        return;
-      }
-      var play = e.target.closest('[data-play]');
-      if (play) {
-        var p = commCache.filter(function (x) { return x.id === play.dataset.play; })[0];
-        if (p && p.song && p.song.id) { App.playList([p.song], 0); }
-      }
-    };
-
-    /* 发布 */
-    $('#cpSend').onclick = function () {
-      var txt = $('#cpText').value.trim();
-      if (!txt) return toast('写点什么再发');
-      var btn = this;
-      btn.disabled = true;
-      var kd = $('#cpKind') ? $('#cpKind').value : 'daily';
-      var an = $('#cpAnon') && $('#cpAnon').checked;
-      App.commPost(txt, (kd === 'music' ? App.current() : null), { kind: kd, anon: an }).then(function () {
-        btn.disabled = false;
-        $('#composer').classList.remove('on');
-        toast('已发布');
-        renderComm();
-      }).catch(function (err) { btn.disabled = false; toast(err.message); });
-    };
-
+    /* 社区模块已移除；账号/登录绑定从下一段继续 */
     /* 账号弹层 */
     $('#authSeg').onclick = function (e) {
       var b = e.target.closest('[data-mode]'); if (!b) return;
