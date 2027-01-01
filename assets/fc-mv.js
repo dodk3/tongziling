@@ -79,8 +79,10 @@
     renderOffset();
   }
   function renderOffset() {
-    var el = layer && $('.mv-offset-val', layer);
-    if (el) el.textContent = (state.offset > 0 ? '+' : '') + state.offset.toFixed(1) + 's';
+    if (!layer) return;
+    $all('.mv-offset-val', layer).forEach(function (el) {
+      el.textContent = (state.offset > 0 ? '+' : '') + state.offset.toFixed(1) + 's';
+    });
   }
 
   /* ---------------- JSONP：QQ 官方 musicu 接口 ---------------- */
@@ -212,6 +214,36 @@
       return App.qqSearch(keyword, 8, 1).catch(function () { return qqMobileSearch(keyword); });
     }
     return qqMobileSearch(keyword);
+  }
+
+  /* 入口只认歌曲自身绑定的 MV，不用模糊搜索结果误导用户。 */
+  var availCache = {};
+  var availPending = {};
+  function availabilityKey(song) {
+    return String((song && song.src) || '') + ':' + String((song && (song.mid || song.id)) || '');
+  }
+  function checkAvailability(song) {
+    if (!song || !song.src) return Promise.resolve(null);
+    var key = availabilityKey(song);
+    var cached = availCache[key];
+    var ttl = cached && cached.error ? 30000 : 600000;
+    if (cached && Date.now() - cached.at < ttl) return Promise.resolve(cached.item);
+    if (availPending[key]) return availPending[key];
+    var job;
+    if (song.src === 'qq') job = qqCandidates(song);
+    else if (song.src === 'netease') job = ncmDirect(song).then(function (direct) { return direct ? [direct] : []; });
+    else job = Promise.resolve([]);
+    availPending[key] = job.then(function (list) {
+      var item = (list && list[0]) || null;
+      availCache[key] = { at: Date.now(), item: item, error: false };
+      delete availPending[key];
+      return item;
+    }).catch(function () {
+      availCache[key] = { at: Date.now(), item: null, error: true };
+      delete availPending[key];
+      return null;
+    });
+    return availPending[key];
   }
 
   /* ---------------- 网易云 MV ---------------- */
@@ -585,12 +617,16 @@
     if (cur) cur.textContent = fmt(t);
     if (all) all.textContent = fmt(d);
   }
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z" fill="currentColor"/></svg>';
+  var ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/></svg>';
   function setPlayingUI(playing) {
     var stage = $('.mv-stage', layer);
     if (!stage) return;
     stage.classList.toggle('is-playing', !!playing);
-    var btn = $('.mv-play-btn', layer);
-    if (btn) btn.textContent = playing ? '❚❚' : '▶';
+    $all('.mv-play-btn', stage).forEach(function (btn) {
+      btn.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+      btn.setAttribute('aria-label', playing ? '暂停' : '播放');
+    });
   }
   function syncFollow() {
     if (state.mode !== 'follow' || !audio) return;
@@ -631,6 +667,73 @@
       v.play().catch(function () {});
       toast('使用 MV 原声');
     }
+  }
+
+  function lockLandscapeOrientation() {
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        var p = screen.orientation.lock('landscape');
+        if (p && p.catch) {
+          p.catch(function () {
+            var st = $('.mv-stage', layer);
+            if (st && layer.classList.contains('mv-landscape')) st.classList.add('mv-rotated');
+          });
+        }
+        return p;
+      }
+    } catch (e) {
+      var st0 = $('.mv-stage', layer);
+      if (st0 && layer.classList.contains('mv-landscape')) st0.classList.add('mv-rotated');
+    }
+    return null;
+  }
+  function unlockOrientation() {
+    try {
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+    } catch (e) {}
+  }
+  var ICON_FULL = '<svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var ICON_EXIT_FULL = '<svg viewBox="0 0 24 24"><path d="M9 4v4a1 1 0 0 1-1 1H4M15 4v4a1 1 0 0 0 1 1h4M9 20v-4a1 1 0 0 0-1-1H4M15 20v-4a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function setFullButton(landscape) {
+    var btn = $('[data-act="full"]', layer);
+    if (!btn) return;
+    btn.innerHTML = landscape ? ICON_EXIT_FULL : ICON_FULL;
+    btn.setAttribute('aria-label', landscape ? '退出横屏全屏' : '横屏全屏');
+  }
+  function enterLandscape() {
+    var stage = $('.mv-stage', layer);
+    if (!stage) return;
+    layer.classList.add('mv-landscape');
+    stage.classList.add('mv-landscape');
+    setFullButton(true);
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (coarse) {
+      if (!window.matchMedia('(orientation: landscape)').matches) stage.classList.add('mv-rotated');
+      return;
+    }
+    var req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+    if (req) {
+      try {
+        var p = req.call(stage);
+        if (p && p.catch) p.catch(function () { stage.classList.add('mv-rotated'); });
+      } catch (e) { stage.classList.add('mv-rotated'); }
+    } else {
+      stage.classList.add('mv-rotated');
+    }
+  }
+  function exitLandscape() {
+    var stage = $('.mv-stage', layer);
+    setFullButton(false);
+    layer.classList.remove('mv-landscape');
+    if (stage) stage.classList.remove('mv-landscape', 'mv-rotated');
+    if (document.fullscreenElement) {
+      try { document.exitFullscreen(); } catch (e) {}
+    }
+    unlockOrientation();
+  }
+  function toggleLandscape() {
+    if (layer.classList.contains('mv-landscape')) exitLandscape();
+    else enterLandscape();
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -749,10 +852,14 @@
       v.removeEventListener('loadedmetadata', onMeta);
     };
     v.addEventListener('loadedmetadata', onMeta);
+    v.muted = state.mode === 'follow';
     v.src = url;
     v.load();
     if (state.mode === 'mv' && audio && !audio.paused) audio.pause();
-    if (play !== false) v.play().then(function () { setPlayingUI(true); }).catch(function () { setPlayingUI(false); });
+    if (state.mode === 'follow' && audio && !audio.paused) syncFollow();
+    var shouldPlay = play !== false && (state.mode === 'mv' || !!(audio && !audio.paused));
+    if (shouldPlay) v.play().then(function () { setPlayingUI(true); }).catch(function () { setPlayingUI(false); });
+    else setPlayingUI(false);
   }
   function resetStageForLoading() {
     var v = video();
@@ -829,22 +936,28 @@
               '<video class="mv-video" playsinline webkit-playsinline preload="metadata" poster=""></video>' +
               '<img class="mv-poster" alt="" style="display:none">' +
               '<div class="mv-vignette"></div>' +
+              '<div class="mv-top-gradient"></div>' +
               '<div class="mv-amll"></div>' +
               '<div class="mv-amll-fallback"></div>' +
+              '<div class="mv-sync-pill" aria-label="歌词校准">' +
+                '<button data-offset="-0.1" title="歌词延后 0.1 秒">−0.1</button>' +
+                '<span class="mv-offset-val">0.0s</span>' +
+                '<button data-offset="0.1" title="歌词提前 0.1 秒">+0.1</button>' +
+              '</div>' +
               '<div class="mv-loading"><div style="text-align:center"><div class="mv-spinner"></div><div class="mv-loading-text" style="margin-top:12px;font-size:12px;color:rgba(255,255,255,.72)">加载中</div></div></div>' +
-              '<button class="mv-center-play mv-play-btn" data-act="toggle" aria-label="播放">▶</button>' +
+              '<button class="mv-center-play mv-play-btn" data-act="toggle" aria-label="播放"></button>' +
               '<div class="mv-controls">' +
-                '<button data-act="prev" aria-label="后退10秒">↺10</button>' +
-                '<button class="mv-play-btn" data-act="toggle">▶</button>' +
-                '<button data-act="next" aria-label="前进10秒">10↻</button>' +
+                '<button class="mv-ctl-text" data-act="prev" aria-label="后退10秒">10</button>' +
+                '<button class="mv-ctl-play mv-play-btn" data-act="toggle" aria-label="播放"></button>' +
+                '<button class="mv-ctl-text" data-act="next" aria-label="前进10秒">10</button>' +
                 '<span class="mv-time mv-time-cur">0:00</span>' +
                 '<div class="mv-seek"><input type="range" min="0" max="1000" value="0" aria-label="播放进度"></div>' +
                 '<span class="mv-time mv-time-all">0:00</span>' +
                 '<div class="mv-quality">' +
-                  '<button class="mv-icon-btn" data-act="qmenu"><span class="mv-q-label">清晰度</span> ▾</button>' +
+                  '<button class="mv-icon-btn mv-q-btn" data-act="qmenu"><span class="mv-q-label">超清</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5z" fill="currentColor"/></svg></button>' +
                   '<div class="mv-q-menu"></div>' +
                 '</div>' +
-                '<button class="mv-icon-btn" data-act="full" aria-label="全屏">⛶</button>' +
+                '<button class="mv-icon-btn mv-full-btn" data-act="full" aria-label="横屏全屏"><svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -857,7 +970,7 @@
               '<div class="mv-section-label">可播放版本 <span>按匹配度排序</span></div>' +
               '<div class="mv-list"></div>' +
               '<div class="mv-section-label">声音同步</div>' +
-              '<div class="mv-audio-modes"><button class="on" data-audio-mode="mv">MV 原声</button><button data-audio-mode="follow">跟随播放器</button></div>' +
+              '<div class="mv-audio-modes"><button data-audio-mode="mv">MV 原声</button><button class="on" data-audio-mode="follow">跟随播放器</button></div>' +
             '</section>' +
             '<section class="mv-pane" data-pane="lyrics">' +
               '<div class="mv-offset-bar">' +
@@ -874,6 +987,8 @@
       '</div>';
     document.body.appendChild(layer);
     bindEvents();
+    setPlayingUI(false);
+    renderOffset();
   }
   function bindEvents() {
     layer.addEventListener('click', function (e) {
@@ -933,14 +1048,7 @@
       var sw = e.target.closest('[data-act="switch-source"]');
       if (sw) { loadSource(sw.getAttribute('data-s')); return; }
       var full = e.target.closest('[data-act="full"]');
-      if (full) {
-        var stage = $('.mv-stage', layer);
-        var v = video();
-        if (document.fullscreenElement) document.exitFullscreen();
-        else if (stage.requestFullscreen) stage.requestFullscreen();
-        else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
-        return;
-      }
+      if (full) { toggleLandscape(); return; }
       var toggle = e.target.closest('[data-act="toggle"]');
       if (toggle) {
         var v0 = video();
@@ -992,6 +1100,14 @@
       if (!layer.classList.contains('show')) return;
       if (!e.target.closest('.mv-quality')) $('.mv-q-menu', layer).classList.remove('show');
     });
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement && layer) {
+        layer.classList.remove('mv-landscape');
+        var st = $('.mv-stage', layer);
+        if (st) st.classList.remove('mv-landscape', 'mv-rotated');
+        unlockOrientation();
+      }
+    });
     if (audio) {
       audio.addEventListener('play', function () {
         if (!layer.classList.contains('show')) return;
@@ -1022,7 +1138,7 @@
     if (!song) { toast('先播放一首歌'); return; }
     if (!layer) build();
     state.song = song;
-    state.mode = 'mv';
+    state.mode = 'follow';
     state.candidates = [];
     state.current = null;
     state.qualities = [];
@@ -1031,7 +1147,7 @@
     layer.classList.add('show');
     layer.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    $all('[data-audio-mode]', layer).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-audio-mode') === 'mv'); });
+    $all('[data-audio-mode]', layer).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-audio-mode') === 'follow'); });
     $all('.mv-pane', layer).forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === 'versions'); });
     $all('.mv-tabs button', layer).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === 'versions'); });
     $('#mvSideTitle', layer).textContent = song.name || '当前歌曲';
@@ -1042,7 +1158,9 @@
     renderQualities();
     loadLyrics(song);
     loadSource((song.src === 'qq') ? 'qq' : storedSource());
-    if (audio && !audio.paused && state.mode === 'mv') audio.pause();
+    var openVideo = video();
+    if (openVideo) openVideo.muted = true;
+    if (audio && !audio.paused) syncFollow();
     cancelAnimationFrame(rafId);
     lastFrame = 0;
     rafId = requestAnimationFrame(loop);
@@ -1052,6 +1170,7 @@
     layer.classList.remove('show');
     layer.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
+    exitLandscape();
     var v = video();
     if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
     if (lyricPlayer) { try { lyricPlayer.pause(); } catch (e) {} }
@@ -1068,6 +1187,7 @@
       var b = document.createElement('button');
       b.id = 'fcMvEntry';
       b.type = 'button';
+      b.hidden = true;
       b.innerHTML = '<i></i>MV';
       b.setAttribute('aria-label', '打开当前歌曲 MV');
       b.addEventListener('click', function (e) {
@@ -1085,6 +1205,7 @@
       m.id = 'fcMvMini';
       m.type = 'button';
       m.className = 'mbtn';
+      m.hidden = true;
       m.setAttribute('aria-label', 'MV');
       m.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/></svg>';
       m.addEventListener('click', function (e) {
@@ -1096,13 +1217,41 @@
       if (next && next.parentNode === mini) mini.insertBefore(m, next); else mini.appendChild(m);
     }
   }
+  function setEntryVisible(visible) {
+    ['fcMvEntry', 'fcMvMini'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = !visible;
+    });
+  }
+  function refreshEntry() {
+    if (!window.App || !App.current) return;
+    var song = App.current();
+    if (!song || !song.src || (song.src !== 'qq' && song.src !== 'netease')) {
+      setEntryVisible(false);
+      return;
+    }
+    var key = availabilityKey(song);
+    var cached = availCache[key];
+    if (cached && !cached.error) setEntryVisible(!!cached.item);
+    else if (!availPending[key]) setEntryVisible(false);
+    checkAvailability(song).then(function (item) {
+      var cur = App.current ? App.current() : null;
+      if (!cur || availabilityKey(cur) !== key) return;
+      setEntryVisible(!!item);
+    });
+  }
   var tries = 0;
   var timer = setInterval(function () {
     injectEntry();
+    refreshEntry();
     tries++;
-    if (tries > 20 || (document.getElementById('fcMvEntry') && document.getElementById('fcMvMini'))) clearInterval(timer);
+    if (tries > 20) clearInterval(timer);
   }, 700);
-  document.addEventListener('DOMContentLoaded', injectEntry);
+  document.addEventListener('DOMContentLoaded', function () { injectEntry(); refreshEntry(); });
+  if (App.on) {
+    App.on('song', function () { setEntryVisible(false); refreshEntry(); });
+    App.on('playing', refreshEntry);
+  }
 
-  window.FluidMV = { open: openLayer, close: closeLayer, toast: toast };
+  window.FluidMV = { open: openLayer, close: closeLayer, toast: toast, refresh: refreshEntry, available: checkAvailability };
 })(window, document);
