@@ -169,6 +169,7 @@ html[data-skin="std"][data-theme="dark"] .fc-xf-check{color:#aab8ff}
 .fc-fw:fullscreen{width:100vw;height:100vh;height:100dvh}
 html.fc-fw-open,html.fc-fw-open body{overflow:hidden!important;overscroll-behavior:none}
 .fc-fw canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#fcFwCanvas{filter:brightness(1.08) saturate(1.16) contrast(1.02)}
 .fc-fw-vig{
   position:absolute;inset:0;pointer-events:none;
   background:

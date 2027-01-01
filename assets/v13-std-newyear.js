@@ -123,7 +123,7 @@
     open: false, wrap: null, canvas: null, ctx: null,
     bg: null, bgCtx: null, fg: null, fgCtx: null, trail: null, tctx: null,
     w: 0, h: 0, dpr: 1, horizon: 0,
-    parts: [], rockets: [], sparks: [], smokes: [], flashes: [], stars: [], meteors: [],
+    parts: [], rockets: [], sparks: [], smokes: [], flashes: [], stars: [], meteors: [], rings: [],
     sprites: {}, smokeSprites: {},
     raf: 0, lastFrame: 0, lastAuto: 0, lastUI: 0, count: 0,
     auto: true, type: 'all', low: false, startedAt: 0, seed: 2027, nextTextAt: 0
@@ -147,7 +147,11 @@
   }
   function pickArr(a) { return a[Math.floor(Math.random() * a.length)]; }
   function fwClamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
-  function fwMax() { return FW.low ? 240 : 760; }
+  function fwMax() {
+    if (FW.low) return 360;
+    if (FW.w && FW.w < 720) return 720;
+    return 1480;
+  }
   function fwRand() {
     FW.seed = (FW.seed * 1664525 + 1013904223) >>> 0;
     return FW.seed / 4294967296;
@@ -330,7 +334,7 @@
     FW.tctx.clearRect(0, 0, FW.w, FW.h);
     FW.seed = 2027;
     buildBackdrops();
-    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = [];
+    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = []; FW.rings = [];
   }
   function buildBackdrops() {
     var w = FW.w, h = FW.h, b = FW.bgCtx, f = FW.fgCtx;
@@ -584,7 +588,7 @@
     FW.wrap.classList.add('on');
     html.classList.add('fc-fw-open');
     FW.startedAt = Date.now(); FW.lastAuto = 0; FW.lastFrame = performance.now();
-    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = [];
+    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = []; FW.rings = [];
     FW.count = 0;
     FW.nextTextAt = performance.now() + 5200;
     resizeFw();
@@ -605,7 +609,7 @@
     FW.open = false;
     FW.wrap.classList.remove('on');
     html.classList.remove('fc-fw-open');
-    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = [];
+    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = []; FW.rings = [];
     if (document.fullscreenElement === FW.wrap || document.webkitFullscreenElement === FW.wrap) {
       try { (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document); } catch (e) {}
     }
@@ -633,6 +637,7 @@
       t: 0, dur: dur, type: ty, color: col,
       wob: (Math.random() * 10 - 5)
     });
+    addSmoke(sx, startY - 4, '#ffd166', 24);
   }
   function sampleText2027() {
     var W = 1000, H = 280;
@@ -646,7 +651,7 @@
     g.font = '900 224px "Arial Black", Impact, "PingFang SC", "Microsoft YaHei", sans-serif';
     g.fillText('2027', W / 2, H / 2 + 10);
     var data = g.getImageData(0, 0, W, H).data;
-    var gap = FW.low ? 9 : 5;
+    var gap = FW.low ? 8 : 4;
     var pts = [];
     for (var y = 18; y < H - 14; y += gap) {
       for (var x = 18; x < W - 14; x += gap) {
@@ -655,7 +660,7 @@
         }
       }
     }
-    var limit = FW.low ? 320 : 860;
+    var limit = FW.low ? 430 : 1180;
     if (pts.length > limit) {
       var stride = pts.length / limit;
       var picked = [];
@@ -683,6 +688,7 @@
       type: 'peony', color: '#ffd166', kind: 'text',
       wob: Math.random() * 8 - 4
     });
+    addSmoke(sx, startY - 4, '#ffd166', 28);
   }
   function formText2027(cx, cy) {
     FW.count++;
@@ -692,7 +698,9 @@
     var textMinX = targets.length ? Math.min.apply(null, targets.map(function (q) { return q.x; })) : cx;
     var textMaxX = targets.length ? Math.max.apply(null, targets.map(function (q) { return q.x; })) : cx + 1;
     var textSpan = Math.max(1, textMaxX - textMinX);
-    FW.flashes.push({ x: cx, y: cy, r: 26, max: Math.min(FW.w, FW.h) * 0.34, life: 1, rgb: '255,224,168' });
+    var textR = Math.min(FW.w, FW.h) * 0.34;
+    FW.flashes.push({ x: cx, y: cy, r: 34, max: textR * 1.25, life: 1, rgb: '255,224,168' });
+    addShock(cx, cy, '255,224,168', textR);
     addSmoke(cx, cy, '#ffd166', Math.min(FW.w, FW.h) * 0.28);
     addSpark(cx, cy, 0, 0, 10, '255,250,235', 4.2, 0, 1);
     targets.forEach(function (q) {
@@ -702,7 +710,8 @@
       var rgb = rgbList[digitIndex];
       addStar(cx, cy, Math.cos(ang) * sp, Math.sin(ang) * sp, {
         g: 0, drag: 0.94, life: 372 + Math.random() * 54, max: 426,
-        size: 1.55 + Math.random() * 0.95, rgb: rgb, glitter: true,
+        size: 1.7 + Math.random() * 1.05, rgb: rgb, glitter: true, crackle: 0.16,
+        twSpeed: 0.055 + Math.random() * 0.09,
         text: true, tx: q.x, ty: q.y
       });
     });
@@ -716,7 +725,10 @@
     FW.parts.push({
       x: jx, y: jy, px: jx, py: jy, vx: vx, vy: vy,
       g: o.g, drag: o.drag, life: o.life, max: o.max || o.life,
-      size: o.size, rgb: o.rgb, glitter: !!o.glitter, ring: o.ring || 0,
+      size: o.size, rgb: o.rgb, glitter: o.glitter !== false, ring: o.ring || 0,
+      crackle: o.crackle == null ? (o.glitter ? 0.07 : 0.025) : o.crackle,
+      tail: o.tail == null ? 1 : o.tail,
+      twSpeed: o.twSpeed || (0.08 + Math.random() * 0.16),
       text: !!o.text, tx: o.tx, ty: o.ty, textAge: 0,
       tw: Math.random() * 6.2832, flick: 0.7 + Math.random() * 0.5
     });
@@ -743,6 +755,10 @@
     }
     if (FW.smokes.length > 72) FW.smokes.splice(0, FW.smokes.length - 72);
   }
+  function addShock(x, y, rgb, R) {
+    if (FW.rings.length > 18) FW.rings.shift();
+    FW.rings.push({ x: x, y: y, r: R * 0.08, max: R * (1.08 + Math.random() * 0.22), life: 1, rgb: rgb, w: 1.1 + Math.random() * 1.1 });
+  }
   function explode(x, y, type, color) {
     FW.count++;
     updateFwCount();
@@ -756,15 +772,18 @@
     else if (type === 'gold') baseHex = pickArr(['#ffd166', '#ffb020', '#fff0c2', '#ffc46b']);
     else if (type === 'ring') baseHex = color || pickArr(['#4cc9f0', '#a78bfa', '#ffffff', '#ffd166']);
     else baseHex = color || pickArr(['#ffd166', '#ffb020', '#ff4d6d', '#ff7aa2', '#a78bfa', '#7b61ff', '#4cc9f0', '#ff8a5c', '#ffffff']);
-    FW.flashes.push({ x: x, y: y, r: R * 0.2, max: R * 2.25, life: 1, rgb: fwRgb(baseHex) });
+    var coreRgb = fwRgb(baseHex);
+    FW.flashes.push({ x: x, y: y, r: R * 0.2, max: R * 2.35, life: 1, rgb: coreRgb });
+    addShock(x, y, coreRgb, R);
     addSmoke(x, y, baseHex, R);
     /* 爆点核心闪光 */
-    addSpark(x, y, 0, 0, 8, '255,250,235', 4, 0, 1);
+    addSpark(x, y, 0, 0, 10, '255,252,240', 5.2, 0, 1);
+    addSpark(x, y, 0, 0, 16, coreRgb, 3.4, 0, 1);
     var i, ang, sp, n, roomUse;
     if (type === 'heart') {
       var tilt = (Math.random() - 0.5) * 0.26;
       var ct = Math.cos(tilt), st = Math.sin(tilt);
-      var n1 = Math.min(FW.low ? 58 : 116, maxParts - FW.parts.length);
+      var n1 = Math.min(FW.low ? 78 : 168, maxParts - FW.parts.length);
       for (i = 0; i < n1; i++) {
         var t = (i / n1) * 6.2832 + (Math.random() - 0.5) * 0.035;
         var hx = 16 * Math.pow(Math.sin(t), 3);
@@ -779,7 +798,7 @@
           glitter: Math.random() < 0.24
         });
       }
-      var n2 = Math.min(FW.low ? 18 : 34, maxParts - FW.parts.length);
+      var n2 = Math.min(FW.low ? 28 : 58, maxParts - FW.parts.length);
       for (i = 0; i < n2; i++) {
         var t2 = (i / n2) * 6.2832;
         var hx2 = 16 * Math.pow(Math.sin(t2), 3) * 0.52;
@@ -794,7 +813,7 @@
       var ringTilt = (Math.random() - 0.5) * 0.86;
       var rct = Math.cos(ringTilt), rst = Math.sin(ringTilt);
       var ryFactor = 0.3 + Math.random() * 0.14;
-      var rn = Math.min(FW.low ? 38 : 68, maxParts - FW.parts.length);
+      var rn = Math.min(FW.low ? 54 : 112, maxParts - FW.parts.length);
       var ringCol1 = pickArr(['#4cc9f0', '#a78bfa', '#ffd166', '#ff8a5c']);
       var ringCol2 = pickArr(['#ffffff', '#ffd166', '#ff7aa2', '#4cc9f0']);
       for (i = 0; i < rn; i++) {
@@ -806,7 +825,7 @@
           glitter: Math.random() < 0.18, ring: 1
         });
       }
-      var rn2 = Math.min(FW.low ? 22 : 38, maxParts - FW.parts.length);
+      var rn2 = Math.min(FW.low ? 32 : 64, maxParts - FW.parts.length);
       for (i = 0; i < rn2; i++) {
         ang = (i / rn2) * 6.2832;
         var ex2 = Math.cos(ang) * R * 0.54, ey2 = Math.sin(ang) * R * ryFactor * 0.54;
@@ -824,7 +843,7 @@
         });
       }
     } else if (type === 'gold') {
-      var gn = Math.min(FW.low ? 54 : 102, maxParts - FW.parts.length);
+      var gn = Math.min(FW.low ? 82 : 178, maxParts - FW.parts.length);
       for (i = 0; i < gn; i++) {
         ang = Math.random() * 6.2832;
         sp = (R / 30) * (0.34 + Math.pow(Math.random(), 0.55) * 0.74);
@@ -844,7 +863,7 @@
         });
       }
     } else {
-      var pn = Math.min(FW.low ? 66 : 148, maxParts - FW.parts.length);
+      var pn = Math.min(FW.low ? 96 : 238, maxParts - FW.parts.length);
       var primary = baseHex;
       if (primary === '#ffffff') primary = pickArr(['#ffd166', '#ff7aa2', '#a78bfa', '#4cc9f0']);
       var secondary = pickArr(['#ffd166', '#ff4d6d', '#ff7aa2', '#a78bfa', '#7b61ff', '#4cc9f0', '#ff8a5c']);
@@ -858,7 +877,7 @@
           glitter: Math.random() < 0.24
         });
       }
-      var innerN = Math.min(FW.low ? 24 : 48, maxParts - FW.parts.length);
+      var innerN = Math.min(FW.low ? 38 : 86, maxParts - FW.parts.length);
       for (i = 0; i < innerN; i++) {
         ang = Math.random() * 6.2832;
         sp = (R / 33) * (0.26 + Math.pow(Math.random(), 0.7) * 0.28);
@@ -922,14 +941,19 @@
       var e = 1 - Math.pow(1 - Math.min(1, r.t), 1.55);
       r.x = r.x0 + (r.tx - r.x0) * e + Math.sin(Math.min(1, r.t) * 3.1416) * r.wob;
       r.y = r.y0 + (r.ty - r.y0) * e;
-      /* 尾焰火星 */
-      if (Math.random() < 0.88) {
-        addSpark(
-          r.x + (Math.random() - 0.5) * 2.4, r.y + 2 + Math.random() * 4,
-          (Math.random() - 0.5) * 0.5, 0.5 + Math.random() * 1.1,
-          9 + Math.random() * 12, fwRgb(pickArr(['#ffd166', '#ffb020', '#fff0c2'])),
-          0.7 + Math.random() * 0.7, 0.018, 0.982
-        );
+      /* 高密度尾焰：亮芯、金橙火星和少量白烟 */
+      for (var rs = 0; rs < (FW.low ? 1 : 2); rs++) {
+        if (Math.random() < 0.94) {
+          addSpark(
+            r.x + (Math.random() - 0.5) * 2.8, r.y + 2 + Math.random() * 5,
+            (Math.random() - 0.5) * 0.72, 0.7 + Math.random() * 1.45,
+            10 + Math.random() * 15, fwRgb(pickArr(['#fff4c8', '#ffd166', '#ffb020', '#ff8a3d'])),
+            0.55 + Math.random() * 0.8, 0.022, 0.982
+          );
+        }
+      }
+      if (Math.random() < 0.16 * f) {
+        addSmoke(r.x, r.y + 5, '#c9c4d6', 10 + Math.random() * 8);
       }
       if (r.t >= 1) {
         FW.rockets.splice(i, 1);
@@ -968,12 +992,22 @@
       p.vy = p.vy * Math.pow(p.drag, f) + p.g * f;
       p.x += p.vx * f; p.y += p.vy * f;
       p.life -= f;
-      if (p.glitter && p.life < p.max * 0.38 && Math.random() < 0.035 * f && FW.sparks.length < (FW.low ? 180 : 440)) {
-        addSpark(p.x + (Math.random() - 0.5) * 3, p.y + (Math.random() - 0.5) * 3,
-          (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9 + 0.12,
-          7 + Math.random() * 9, p.rgb, 0.65 + Math.random() * 0.5, 0.012, 0.99);
+      var lateK = p.life / p.max;
+      if (p.glitter && lateK < 0.52 && Math.random() < (0.028 + (1 - lateK) * 0.05) * f && FW.sparks.length < (FW.low ? 260 : 760)) {
+        addSpark(p.x + (Math.random() - 0.5) * 3.4, p.y + (Math.random() - 0.5) * 3.4,
+          (Math.random() - 0.5) * 1.15, (Math.random() - 0.5) * 1.15 + 0.16,
+          7 + Math.random() * 11, Math.random() < 0.45 ? '255,248,224' : p.rgb,
+          0.55 + Math.random() * 0.65, 0.012, 0.988);
       }
-      if (p.life <= 0 || p.x < -80 || p.x > FW.w + 80 || p.y > FW.h + 80) FW.parts.splice(j, 1);
+      if (p.crackle && lateK < 0.34 && Math.random() < p.crackle * 0.12 * f && FW.sparks.length < (FW.low ? 260 : 760)) {
+        for (var ck = 0; ck < 2; ck++) {
+          addSpark(p.x, p.y,
+            (Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 2.2,
+            5 + Math.random() * 7, pickArr(['255,255,255', '255,232,170', '255,196,120']),
+            0.45 + Math.random() * 0.5, 0.02, 0.96);
+        }
+      }
+      if (p.life <= 0 || p.x < -90 || p.x > FW.w + 90 || p.y > FW.h + 90) FW.parts.splice(j, 1);
     }
     /* 火星 */
     for (var k = FW.sparks.length - 1; k >= 0; k--) {
@@ -1000,6 +1034,13 @@
       ff.r += (ff.max - ff.r) * 0.22 * f;
       ff.life -= 0.085 * f;
       if (ff.life <= 0) FW.flashes.splice(fl, 1);
+    }
+    /* 冲击波环 */
+    for (var ri = FW.rings.length - 1; ri >= 0; ri--) {
+      var rg = FW.rings[ri];
+      rg.r += (rg.max - rg.r) * 0.16 * f;
+      rg.life -= 0.045 * f;
+      if (rg.life <= 0) FW.rings.splice(ri, 1);
     }
   }
   function drawFw(now) {
@@ -1037,6 +1078,16 @@
       ctx.fillStyle = fgr;
       ctx.beginPath(); ctx.arc(fl.x, fl.y, fr * 1.9, 0, 6.2832); ctx.fill();
     }
+    /* 爆炸冲击波 */
+    for (var rgi = 0; rgi < FW.rings.length; rgi++) {
+      var ring = FW.rings[rgi], ra = Math.max(0, ring.life);
+      ctx.strokeStyle = 'rgba(' + ring.rgb + ',' + (0.22 * ra).toFixed(3) + ')';
+      ctx.lineWidth = ring.w * (0.7 + ra * 1.5);
+      ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r, 0, 6.2832); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.10 * ra).toFixed(3) + ')';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r * 0.92, 0, 6.2832); ctx.stroke();
+    }
     /* 烟雾：很薄的一层，只在爆点周围留下一点余韵 */
     ctx.globalCompositeOperation = 'source-over';
     for (var si = 0; si < FW.smokes.length; si++) {
@@ -1065,7 +1116,7 @@
       tctx.clearRect(0, 0, w, h);
     } else {
       tctx.globalCompositeOperation = 'destination-out';
-      var fwFade = 1 - Math.pow(FW.low ? 0.83 : 0.905, FW.f || 1);
+      var fwFade = 1 - Math.pow(FW.low ? 0.86 : 0.94, FW.f || 1);
       tctx.fillStyle = 'rgba(0,0,0,' + fwFade.toFixed(3) + ')';
       tctx.fillRect(0, 0, w, h);
     }
@@ -1086,9 +1137,10 @@
       if (p.glitter && k < 0.42) alpha *= (0.55 + 0.45 * Math.sin(p.tw + now * 0.045));
       if (alpha <= 0.01) continue;
       if (!(p.ring === 2 || (p.ring === 1 && k > 0.62))) {
-        var textTw = p.text ? 0.72 + 0.28 * Math.sin(p.tw + now * 0.006) : 1;
-        tctx.strokeStyle = 'rgba(' + p.rgb + ',' + Math.min(p.text ? 0.95 : 0.75, alpha * (p.text ? 0.82 : 0.52) * textTw).toFixed(3) + ')';
-        tctx.lineWidth = Math.max(p.text ? 0.9 : 0.65, p.size * (p.text ? 0.82 : 0.56));
+        var tw = 0.72 + 0.28 * Math.sin(p.tw + now * (p.text ? 0.006 : (p.twSpeed || 0.012)));
+        var trailA = alpha * (p.text ? 0.82 : 0.62) * (p.glitter ? tw : 1);
+        tctx.strokeStyle = 'rgba(' + p.rgb + ',' + Math.min(0.96, trailA).toFixed(3) + ')';
+        tctx.lineWidth = Math.max(p.text ? 0.9 : 0.72, p.size * (p.text ? 0.82 : 0.62) * (p.tail || 1));
         tctx.beginPath(); tctx.moveTo(p.px, p.py); tctx.lineTo(p.x, p.y); tctx.stroke();
       }
     }
@@ -1123,11 +1175,11 @@
         ctx.fillStyle = 'rgba(255,252,244,' + Math.min(0.96, pa * 0.92 * textPulse).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(pp.x, pp.y, Math.max(0.72, pp.size * 0.62), 0, 6.2832); ctx.fill();
       } else {
-        var headA = Math.min(0.32, pa * (0.22 + 0.12 * pp.flick));
-        drawGlow(ctx, pp.x, pp.y, pp.size * (2.1 + pk * 1.15), pp.rgb, headA);
-        /* 星芯：细小高光点 */
-        ctx.fillStyle = 'rgba(255,250,240,' + Math.min(0.82, headA * 1.1).toFixed(3) + ')';
-        ctx.beginPath(); ctx.arc(pp.x, pp.y, Math.max(0.4, pp.size * 0.46), 0, 6.2832); ctx.fill();
+        var starTw = pp.glitter && pk < 0.5 ? (0.58 + 0.42 * Math.sin(pp.tw + now * (pp.twSpeed || 0.018))) : 1;
+        var headA = Math.min(0.52, pa * (0.34 + 0.18 * pp.flick) * starTw);
+        drawGlow(ctx, pp.x, pp.y, pp.size * (4.6 + pk * 2.4), pp.rgb, headA);
+        ctx.fillStyle = 'rgba(255,252,244,' + Math.min(0.95, pa * (0.5 + 0.38 * starTw)).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, Math.max(0.45, pp.size * 0.52), 0, 6.2832); ctx.fill();
       }
     }
     for (var sk = 0; sk < FW.sparks.length; sk++) {
