@@ -51,6 +51,24 @@
   function normName(s) {
     return String(s || '').toLowerCase().replace(/[\s\-_·•・.。,，!！?？()（）\[\]【】'"]/g, '');
   }
+  function compactScreen() {
+    try {
+      return !!(window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 900));
+    } catch (e) { return window.innerWidth < 900; }
+  }
+  function preferredQuality(list) {
+    if (!list || !list.length) return null;
+    if (!compactScreen()) return list[list.length - 1];
+    var byFiletype = function (ft) { return list.filter(function (q) { return Number(q.filetype) === ft; }).pop(); };
+    return byFiletype(20) || byFiletype(30) || byFiletype(10) || list[Math.min(1, list.length - 1)] || list[0];
+  }
+  function preferredNcmBr(brs) {
+    if (!brs || !brs.length) return 1080;
+    var nums = brs.map(function (b) { return Number(b.br); }).filter(Boolean).sort(function (a, b) { return a - b; });
+    if (!nums.length) return 1080;
+    if (!compactScreen()) return nums[nums.length - 1];
+    return nums.filter(function (br) { return br <= 720; }).pop() || nums[0];
+  }
   function toast(msg) {
     if (!layer) return;
     var el = $('.mv-toast', layer);
@@ -323,7 +341,7 @@
       item.cover = https(data.cover || item.cover);
       item.duration = Number(data.duration || item.duration * 1000) / 1000;
       item.desc = data.desc || '';
-      var topBr = wantBr || (brs.length ? brs[brs.length - 1].br : 1080);
+      var topBr = wantBr || preferredNcmBr(brs);
       return App.ncm('/mv/url', { id: item.id, r: topBr }).then(function (u) {
         var ud = (u && u.data) || {};
         var url = https(ud.url || '');
@@ -403,7 +421,8 @@
       item.artist = (info.singers || []).map(function (x) { return x.name; }).join(' / ') || item.artist;
       item.cover = https(info.cover_pic || item.cover);
       item.duration = Number(info.duration || item.duration || 0);
-      return { url: qualities[qualities.length - 1].url, qualities: qualities };
+      var preferred = preferredQuality(qualities) || qualities[qualities.length - 1];
+      return { url: preferred.url, qualities: qualities, quality: preferred.q };
     });
   }
 
@@ -619,6 +638,17 @@
       btn.setAttribute('aria-label', playing ? '暂停' : '播放');
     });
   }
+  function pokeControls() {
+    if (!layer) return;
+    var stage = $('.mv-stage', layer);
+    var v = video();
+    if (!stage) return;
+    stage.classList.remove('hide-ui');
+    clearTimeout(state.controlsTimer);
+    if (v && !v.paused) {
+      state.controlsTimer = setTimeout(function () { stage.classList.add('hide-ui'); }, 3200);
+    }
+  }
   function syncFollow() {
     if (state.mode !== 'follow' || !audio) return;
     var v = video();
@@ -741,6 +771,8 @@
     var url = state.current && state.current.cover || s.cover || '';
     if (cover) cover.src = url;
     if (bg) bg.src = url;
+    var stageEl = $('.mv-stage', layer);
+    if (stageEl && url) stageEl.style.setProperty('--mv-cover', 'url("' + String(url).replace(/"/g, '%22') + '")');
     if (videoEl && url) videoEl.poster = url;
     var sourceTag = $('#mvSourceTag', layer);
     if (sourceTag) sourceTag.textContent = state.source === 'qq' ? 'QQ音乐源' : '网易云源';
@@ -815,9 +847,10 @@
     resolver.then(function (r) {
       if (state.current !== item) return;
       state.qualities = r.qualities || [];
-      var top = state.qualities[state.qualities.length - 1];
-      state.quality = top ? top.q : '';
-      state.qualityUrl = r.url || (top && top.url) || '';
+      var preferred = state.qualities.filter(function (q) { return q.q === r.quality; })[0] ||
+        preferredQuality(state.qualities) || state.qualities[0];
+      state.quality = (preferred && preferred.q) || r.quality || '';
+      state.qualityUrl = r.url || (preferred && preferred.url) || '';
       renderHeader();
       renderCandidates();
       renderQualities();
@@ -1021,9 +1054,8 @@
       if (fwd) { seekTo(currentMs() + 10); return; }
       if (e.target === video()) {
         var stage = $('.mv-stage', layer);
-        stage.classList.toggle('hide-ui');
-        clearTimeout(state.controlsTimer);
-        state.controlsTimer = setTimeout(function () { stage.classList.remove('hide-ui'); }, 2200);
+        if (stage.classList.contains('hide-ui')) pokeControls();
+        else stage.classList.add('hide-ui');
       }
     });
     var range = $('.mv-seek input', layer);
@@ -1034,18 +1066,22 @@
     var v = video();
     v.addEventListener('play', function () {
       setPlayingUI(true);
-      if (state.mode === 'mv' && audio && !audio.paused) audio.pause();
-      syncLyricNow();
+      setLoading(false);
+      pokeControls();
+      if (audio && !audio.paused) audio.pause();
     });
-    v.addEventListener('pause', function () { setPlayingUI(false); if (lyricPlayer) { try { lyricPlayer.pause(); } catch (e) {} } syncLyricNow(); });
-    v.addEventListener('loadedmetadata', function () { updateProgress(); syncLyricNow(); });
-    v.addEventListener('seeked', function () { updateProgress(); syncLyricNow(); });
+    v.addEventListener('pause', function () { setPlayingUI(false); pokeControls(); });
+    v.addEventListener('loadedmetadata', function () { updateProgress(); });
+    v.addEventListener('seeked', function () { updateProgress(); });
     v.addEventListener('timeupdate', updateProgress);
-    v.addEventListener('ended', function () { setPlayingUI(false); });
+    v.addEventListener('waiting', function () { setLoading(true, '缓冲中'); });
+    v.addEventListener('canplay', function () { setLoading(false); });
+    v.addEventListener('playing', function () { setLoading(false); });
+    v.addEventListener('ended', function () { setPlayingUI(false); pokeControls(); });
     v.addEventListener('error', function () {
       if (!state.current) return;
       setLoading(false);
-      toast('当前视频地址加载失败，可换版本或来源');
+      toast('当前视频地址加载失败，可换清晰度或来源');
     });
     document.addEventListener('keydown', function (e) {
       if (!layer.classList.contains('show')) return;
@@ -1071,6 +1107,10 @@
         if (vv && !vv.paused) vv.pause();
       });
     }
+    layer.addEventListener('pointermove', pokeControls, { passive: true });
+    layer.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.mv-controls,.mv-top')) pokeControls();
+    }, { passive: true });
     if (App.on) {
       App.on('song', function (s) { if (layer.classList.contains('show') && s) openLayer(s, true); });
     }
@@ -1093,9 +1133,7 @@
     renderHeader();
     renderQualities();
     loadSource((song.src === 'qq') ? 'qq' : storedSource());
-    cancelAnimationFrame(rafId);
-    lastFrame = 0;
-    rafId = requestAnimationFrame(loop);
+    updateProgress();
   }
   function closeLayer() {
     if (!layer) return;

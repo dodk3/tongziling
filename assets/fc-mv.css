@@ -7,8 +7,13 @@
 #fcMvLayer.show{opacity:1;visibility:visible}
 #fcMvLayer button{font-family:inherit;border:0;background:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .mv-shell,.mv-stage{position:absolute;inset:0;background:#000}
-.mv-stage{overflow:hidden;isolation:isolate}
-.mv-video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.mv-stage{overflow:hidden;isolation:isolate;background:#05060b}
+.mv-stage::before{
+  content:"";position:absolute;inset:-34px;z-index:0;pointer-events:none;
+  background-image:var(--mv-cover);background-size:cover;background-position:center;
+  filter:blur(30px) brightness(.42) saturate(1.08);transform:scale(1.12);opacity:.72;
+}
+.mv-video{position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:contain;background:transparent;transform:translateZ(0)}
 .mv-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 
 .mv-scrim{position:absolute;left:0;right:0;z-index:2;pointer-events:none;transition:opacity .22s}
@@ -22,7 +27,7 @@
 }
 .mv-round-btn{
   width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;
-  background:rgba(10,12,22,.46);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(16px);
+  background:rgba(8,10,18,.72);border:1px solid rgba(255,255,255,.12);
 }
 .mv-round-btn svg{width:19px;height:19px}
 .mv-title{min-width:0;flex:1}
@@ -30,7 +35,7 @@
 .mv-title small{display:block;margin-top:3px;font-size:11px;color:rgba(255,255,255,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mv-source{
   flex:0 0 auto;display:flex;align-items:center;padding:3px;border-radius:999px;
-  background:rgba(10,12,22,.48);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(16px);
+  background:rgba(8,10,18,.72);border:1px solid rgba(255,255,255,.12);
 }
 .mv-source button{height:30px;padding:0 12px;border-radius:999px;font-size:11px;font-weight:900;color:rgba(255,255,255,.68);white-space:nowrap}
 .mv-source button.on{color:#11131d;background:#fff}
@@ -38,7 +43,7 @@
 .mv-center-play{
   position:absolute;left:50%;top:50%;z-index:8;width:72px;height:72px;transform:translate(-50%,-50%);
   border-radius:50%;display:grid;place-items:center;color:#fff;
-  background:rgba(8,10,20,.42);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px);
+  background:rgba(8,10,20,.58);border:1px solid rgba(255,255,255,.18);
   box-shadow:0 18px 60px rgba(0,0,0,.38);transition:opacity .18s,transform .18s;
 }
 .mv-center-play svg{width:34px;height:34px;margin-left:3px}
@@ -47,9 +52,9 @@
 .mv-controls{
   position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:11;
   display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:19px;
-  background:rgba(9,11,20,.58);border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 16px 48px rgba(0,0,0,.34);backdrop-filter:blur(20px);
-  transition:opacity .2s,transform .2s;
+  background:rgba(9,11,20,.86);border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 12px 36px rgba(0,0,0,.32);
+  transition:opacity .18s,transform .18s;
 }
 .mv-ctl-play{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16)}
 .mv-ctl-play svg{width:17px;height:17px}
@@ -70,8 +75,8 @@
 .mv-pill-btn svg{width:14px;height:14px}
 .mv-q-menu{
   display:none;position:absolute;right:0;bottom:44px;width:224px;max-height:270px;overflow:auto;padding:6px;
-  border-radius:16px;background:rgba(12,14,26,.92);border:1px solid rgba(255,255,255,.13);
-  box-shadow:0 22px 70px rgba(0,0,0,.52);backdrop-filter:blur(24px);
+  border-radius:16px;background:rgba(12,14,26,.97);border:1px solid rgba(255,255,255,.13);
+  box-shadow:0 22px 70px rgba(0,0,0,.52);
 }
 .mv-q-menu.show{display:block}
 .mv-q-menu button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border-radius:11px;text-align:left}
@@ -80,7 +85,7 @@
 
 .mv-loading{position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;pointer-events:none}
 .mv-stage.loading .mv-loading{display:flex}
-.mv-loading-card{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 24px;border-radius:18px;background:rgba(8,10,20,.5);backdrop-filter:blur(14px)}
+.mv-loading-card{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 22px;border-radius:18px;background:rgba(8,10,20,.72)}
 .mv-spinner{width:30px;height:30px;border-radius:50%;border:2.5px solid rgba(255,255,255,.22);border-top-color:#fff;animation:mvSpin .8s linear infinite}
 .mv-loading-text{font-size:12px;font-weight:800;color:rgba(255,255,255,.76)}
 @keyframes mvSpin{to{transform:rotate(360deg)}}
