@@ -1666,7 +1666,7 @@
       '<div class="li" id="liTheme"><div class="lt"><b>主题</b><small>' + (App.theme() === 'dark' ? '深色' : '浅色') + '</small></div><span class="st">切换</span></div>' +
       '<div class="li" id="liFx"><div class="lt"><b>音效引擎</b><small>' + (window.FX && FX.on() ? '已开启 · ' + esc(FX.name()) : '耳机 EQ / 声场 / 低音增强') + '</small></div><span class="st ' + (window.FX && FX.on() ? 'on' : '') + '">' + (window.FX && FX.on() ? '调整' : '开启') + '</span></div>' +
       '<div class="li" id="liLink"><div class="lt"><b>系统联动</b><small>' + (window.LiutiNative ? '自检 / 通知卡 / 控制中心磁贴 / 深度联动' : '网页 Media Session 状态 / 歌词行 / 联动说明') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '自检' : '查看') + '</span></div>' +
-      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V9.0.0 APK：流体云桌面组件（2×2 / 4×2 / 4×1）+ ColorOS / 三星 One UI / HarmonyOS / OriginOS / HyperOS 多品牌系统联动') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
+      '<div class="li" id="liApk"><div class="lt"><b>Android 版</b><small>' + (window.LiutiNative ? '已安装 · ' + (function(){try{return 'V'+LiutiNative.version()}catch(e){return 'V8'}})() + ' · 全安卓系统媒体卡 / 原子随身听 / 桌面歌词' : '下载 V13.0.0 APK：媒体会话、桌面组件、弱网重试、文件选择与平板适配') + '</small></div><span class="st ' + (window.LiutiNative ? 'on' : '') + '">' + (window.LiutiNative ? '原生' : '下载') + '</span></div>' +
       '<div class="li" id="liSet"><div class="lt"><b>服务与接口</b><small>后端地址 / 网易云 API / QQ 元数据</small></div><span class="st">设置</span></div>' +
       '<div class="li"><div class="lt"><b>页面版本</b><small>' + esc(buildVer()) + ' · 长按可复制链接强制刷新</small></div><span class="st">' + (App.online() ? '在线' : '离线') + '</span></div>' +
       '</div>');
@@ -2820,6 +2820,42 @@
     };
   }
 
+  var DEVICE_TEST_KEY = 'fc.deviceAcceptance.v1';
+  var DEVICE_TESTS = [
+    ['install', '覆盖安装后从桌面冷启动，固定进入首页'],
+    ['playback', '播放 / 暂停 / 上下首 / 拖动进度正常'],
+    ['media', '锁屏、通知栏、蓝牙耳机媒体键可控制'],
+    ['focus', '后台播放、拔耳机暂停、来电或导航混音正常'],
+    ['files', '下载、本地音频 / LRC 导入和系统文件选择正常'],
+    ['network', '弱网或断网显示重试页，恢复后可继续播放'],
+    ['widget', '桌面组件、悬浮歌词、快捷磁贴按机型可用'],
+    ['rights', '免费歌无 VIP 标；VIP / 30 秒试听符合账号权益'],
+    ['report', '记录机型、系统版本、异常截图并分享诊断报告']
+  ];
+
+  function loadDeviceTests() {
+    try { return JSON.parse(localStorage.getItem(DEVICE_TEST_KEY)) || {}; }
+    catch (e) { return {}; }
+  }
+
+  function saveDeviceTests(state) {
+    try { localStorage.setItem(DEVICE_TEST_KEY, JSON.stringify(state || {})); } catch (e) {}
+  }
+
+  function deviceTestDone(state) {
+    return DEVICE_TESTS.filter(function (item) { return !!(state || {})[item[0]]; }).length;
+  }
+
+  function deviceTestText() {
+    var state = loadDeviceTests();
+    var done = deviceTestDone(state);
+    var lines = ['真机验收清单：' + done + '/' + DEVICE_TESTS.length];
+    DEVICE_TESTS.forEach(function (item) {
+      lines.push((state[item[0]] ? '[x] ' : '[ ] ') + item[1]);
+    });
+    return lines.join('\n');
+  }
+
   function linkDiagText(d) {
     var modeName = d.cardMode === 'show' ? '始终显示' : (d.cardMode === 'hide' ? '始终隐藏' : '跟随品牌（vivo 自动隐藏）');
     var lines = [
@@ -2850,6 +2886,8 @@
     } else {
       lines.push('vivo 白名单：仅 APK 读取');
     }
+    lines.push('');
+    lines.push(deviceTestText());
     return lines.join('\n');
   }
 
@@ -2898,6 +2936,8 @@
     var vivo = native && (/vivo|iqoo/i.test(String((d.brand || '') + ' ' + (d.manufacturer || ''))) || d.oem === 'originos');
     var oem = native ? String(d.oem || '') : '';
     var playing = !!d.playing;
+    var testState = loadDeviceTests();
+    var testDone = deviceTestDone(testState);
     var focusOk = playing ? !!d.focus : true;
     var notifOk = !!d.notification;
     var html = '';
@@ -2994,6 +3034,15 @@
         linkItem('🔋', '省电策略', '将Fluid Cloud的省电策略设为「无限制」，避免后台被清理', '去设置', 'web', 'power', '打开') + '</div>';
     }
 
+    /* 真机验收清单 */
+    html += '<div class="link-sec"><h4>真机验收清单</h4><span class="link-test-count">' + testDone + '/' + DEVICE_TESTS.length + '</span></div>';
+    html += '<div class="link-test-card"><div class="link-test-bar"><i style="width:' + Math.round(testDone / DEVICE_TESTS.length * 100) + '%"></i></div>';
+    DEVICE_TESTS.forEach(function (item) {
+      html += '<label class="link-test-item"><input type="checkbox" data-testkey="' + item[0] + '"' + (testState[item[0]] ? ' checked' : '') + '><span>' + esc(item[1]) + '</span></label>';
+    });
+    html += '<div class="link-actions"><button data-link="copydiag">复制清单和诊断</button><button class="primary" data-link="share">分享测试报告</button></div>';
+    html += '<div class="link-tips">勾选状态只保存在本机；测出问题时直接分享诊断报告，里面会带机型、系统、媒体会话和未通过项。</div></div>';
+
     /* 高级 · 深度联动 */
     html += '<div class="link-sec"><h4>高级 · 深度联动（可选）</h4></div><div class="link-list">';
     html += '<div class="link-item"><span class="li-ico">⌁</span><div class="li-txt"><b>导出媒体会话诊断</b><small>生成当前通知、媒体会话、音频焦点、歌词行与白名单状态，方便排查</small></div><button class="link-btn" data-link="diag">' + (linkState.diagOpen ? '收起' : '生成') + '</button></div>';
@@ -3058,6 +3107,19 @@
       if (a === 'share') { linkShare(linkDiagText(getLinkDiag())); return; }
       if (a === 'adb') { linkState.adbOpen = !linkState.adbOpen; renderLinkSheet(); return; }
       if (a === 'copyadb') { linkCopy(adbGuideText(), 'ADB 说明已复制'); return; }
+    };
+
+    box.onchange = function (e) {
+      var input = e.target.closest('[data-testkey]');
+      if (!input) return;
+      var state = loadDeviceTests();
+      state[input.dataset.testkey] = !!input.checked;
+      saveDeviceTests(state);
+      var done = deviceTestDone(state);
+      var count = box.querySelector('.link-test-count');
+      var bar = box.querySelector('.link-test-bar i');
+      if (count) count.textContent = done + '/' + DEVICE_TESTS.length;
+      if (bar) bar.style.width = Math.round(done / DEVICE_TESTS.length * 100) + '%';
     };
   }
 
