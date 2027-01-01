@@ -140,13 +140,13 @@
     }
     return attempt(1);
   }
-  function api(path, opt) {
+  function api(path, opt, ms) {
     var r = relay();
     if (!r) return Promise.reject(new Error('未连接后端'));
     var o = Object.assign({}, opt || {});
     o.headers = Object.assign({}, o.headers || {});
     if (AUTH.token && AUTH.token !== 'local') o.headers['X-Token'] = AUTH.token;
-    return http(r + path, o, 20000);
+    return http(r + path, o, ms || 20000);
   }
 
   /* ---------------- 状态 ---------------- */
@@ -404,26 +404,63 @@
       });
     })).then(function () { return out; });
   }
+  function qqOfficialSearch(kw, n, page) {
+    var data = {
+      comm: { ct: 23, cv: 0, format: 'json', platform: 'h5' },
+      req: {
+        module: 'music.search.SearchCgiService',
+        method: 'DoSearchForQQMusicMobile',
+        param: { query: kw, search_type: 0, num_per_page: n, page_num: page, highlight: 0, grp: 1 }
+      }
+    };
+    return qqJsonp(data, 9000).then(function (j) {
+      var node = ((j || {}).req || (j || {}).req_0 || {});
+      var body = (((node.data || {}).body) || (((((j || {}).search || {}).data || {}).body) || {}));
+      var list = body.item_song || (body.song && body.song.list) || [];
+      var out = list.map(function (s) {
+        var singers = s.singer || s.singers || [];
+        return mapQQSong({
+          id: s.songid || s.id,
+          mid: s.songmid || s.mid,
+          name: s.songname || s.name || s.title,
+          singer: singers.map(function (x) { return x.name; }).filter(Boolean).join(' / ') || '未知歌手',
+          album: (s.album && (s.album.name || s.album.title)) || s.albumname || '',
+          cover: s.albumpic || (s.album && (s.album.picurl || s.album.pic)) || '',
+          interval: s.interval || s.duration || 0
+        });
+      }).filter(function (x) { return x.name && x.mid; });
+      if (!out.length) throw new Error('QQ 官方搜索无结果');
+      qqClassify(out);
+      return out;
+    });
+  }
   function qqSearch(kw, n, page) {
     /* QQ 官方搜索每页上限 20 */
     n = Math.min(n || 20, 20); page = page || 1;
-    if (relay() && LIVE !== false) {
-      return api('/api/qq/search?k=' + encodeURIComponent(kw) + '&n=' + n + '&p=' + page).then(function (j) {
+    var viaRelay = function () {
+      if (!relay() || LIVE === false) return Promise.reject(new Error('后端未连接'));
+      return api('/api/qq/search?k=' + encodeURIComponent(kw) + '&n=' + n + '&p=' + page, null, 11000).then(function (j) {
         if (j.code && j.code !== 200) throw new Error(j.message || 'QQ 搜索失败');
         var arr = j.data || j.songs || [];
         var out = arr.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
         if (!out.length && j.message) throw new Error(j.message);
-        return qqClassify(out);
-      });
-    }
-    var direct = function () {
-      return http(cfg('qqMeta') + '/v2/music/tencent?word=' + encodeURIComponent(kw) + '&num=' + n + '&page=' + page).then(function (j) {
-        if (j.code !== 200 || !j.data) throw new Error(j.message || 'QQ 搜索失败');
-        var list = j.data.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
-        return qqClassify(list);
+        qqClassify(out);
+        return out;
       });
     };
-    return direct();
+    var viaMeta = function () {
+      return http(cfg('qqMeta') + '/v2/music/tencent?word=' + encodeURIComponent(kw) + '&num=' + n + '&page=' + page, null, 9000).then(function (j) {
+        if (j.code !== 200 || !j.data) throw new Error(j.message || 'QQ 搜索失败');
+        var out = j.data.map(mapQQSong).filter(function (x) { return x.name && x.mid; });
+        qqClassify(out);
+        return out;
+      });
+    };
+    return viaRelay().catch(function (relayErr) {
+      return viaMeta().catch(function () {
+        return qqOfficialSearch(kw, n, page);
+      });
+    });
   }
   /* QQ 登录后读自己的歌单：cookie 里带 uin */
   function qqUin() { var m = String(S.qqCk || '').match(/uin=o?(\d+)/); return m ? m[1] : ''; }

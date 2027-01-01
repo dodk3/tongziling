@@ -103,3 +103,44 @@
   #splash .b12-rule{width:min(340px,72vw)}
   #splash .b12-bar i{transform:scaleX(1)}
 }
+
+/* 极简白闪启动 */
+#splash.fc-boot-min{
+  display:grid!important;
+  place-items:center;
+  background:#fff!important;
+  transition:opacity .34s ease,visibility .34s ease;
+}
+#splash.fc-boot-min.gone{opacity:0;visibility:hidden;pointer-events:none}
+.fc-boot-logo{
+  color:#111318;
+  font-size:30px;
+  line-height:1;
+  font-weight:850;
+  letter-spacing:-.055em;
+  opacity:0;
+  transform:translateY(8px) scale(.985);
+  animation:fcBootIn .42s cubic-bezier(.2,.8,.2,1) forwards;
+}
+.fc-boot-logo span{color:#8b8f9c;font-weight:700;margin-left:2px}
+.fc-boot-line{
+  position:absolute;
+  left:50%;
+  bottom:max(42px,calc(env(safe-area-inset-bottom) + 28px));
+  width:108px;
+  height:2px;
+  margin-left:-54px;
+  border-radius:99px;
+  overflow:hidden;
+  background:rgba(17,19,24,.1);
+}
+.fc-boot-line i{
+  display:block;width:100%;height:100%;border-radius:inherit;background:#111318;
+  transform-origin:left center;transform:scaleX(0);
+  animation:fcBootLoad .62s cubic-bezier(.3,.7,.2,1) .08s forwards;
+}
+@keyframes fcBootIn{to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes fcBootLoad{to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){
+  .fc-boot-logo,.fc-boot-line i{animation:none!important;opacity:1;transform:none}
+}
