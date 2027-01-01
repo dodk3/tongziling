@@ -160,7 +160,7 @@ html[data-skin="std"][data-theme="dark"] .fc-xf-check{color:#aab8ff}
 /* ---------- 首页「2027 新年季」入口卡 ---------- */
 /* ---------- 烟花播放器（全屏独立场景，固定深色夜空） ---------- */
 .fc-fw{
-  position:fixed;inset:0;z-index:340;display:none;overflow:hidden;color:#fff;
+  position:fixed;inset:0;z-index:99999;display:none;overflow:hidden;color:#fff;
   width:100vw;height:100vh;height:100dvh;
   background:#03050e;
   font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC",sans-serif;
@@ -239,6 +239,12 @@ html.fc-fw-open,html.fc-fw-open body{overflow:hidden!important;overscroll-behavi
   transition:all .15s ease;
 }
 .fc-fw-types button.on{background:rgba(255,209,102,.16);border-color:rgba(255,209,102,.55);color:#ffd166}
+.fc-fw-types .fc-fw-textbtn{
+  color:#201405;border:0;font-weight:900;letter-spacing:.04em;
+  background:linear-gradient(135deg,#fff0b8,#ffc857 48%,#ff7aa2);
+  box-shadow:0 8px 22px -10px rgba(255,190,92,.85), inset 0 1px 0 rgba(255,255,255,.7);
+}
+.fc-fw-types .fc-fw-textbtn:active{transform:scale(.94)}
 .fc-fw-tip{font-size:9.5px;color:rgba(255,255,255,.34);letter-spacing:.03em}
 @media (max-width:560px){
   .fc-fw-brand small{display:none}

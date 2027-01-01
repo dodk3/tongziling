@@ -123,10 +123,10 @@
     open: false, wrap: null, canvas: null, ctx: null,
     bg: null, bgCtx: null, fg: null, fgCtx: null, trail: null, tctx: null,
     w: 0, h: 0, dpr: 1, horizon: 0,
-    parts: [], rockets: [], sparks: [], smokes: [], flashes: [], stars: [],
+    parts: [], rockets: [], sparks: [], smokes: [], flashes: [], stars: [], meteors: [],
     sprites: {}, smokeSprites: {},
     raf: 0, lastFrame: 0, lastAuto: 0, lastUI: 0, count: 0,
-    auto: true, type: 'all', low: false, startedAt: 0, seed: 2027
+    auto: true, type: 'all', low: false, startedAt: 0, seed: 2027, nextTextAt: 0
   };
   var FW_TYPES = ['peony', 'gold', 'heart', 'ring'];
   var FW_COLORS = ['#ffd166', '#ffb020', '#ff4d6d', '#ff7aa2', '#a78bfa', '#7b61ff', '#4cc9f0', '#ffffff', '#ff8a5c'];
@@ -219,8 +219,9 @@
             '<button type="button" data-ty="gold">金柳</button>' +
             '<button type="button" data-ty="heart">爱心</button>' +
             '<button type="button" data-ty="ring">星环</button>' +
+            '<button type="button" class="fc-fw-textbtn" data-text="2027">2027</button>' +
           '</div>' +
-          '<div class="fc-fw-tip">轻点夜空手动燃放 · 全屏真实烟花 · 退出恢复原主题与播放进度</div>' +
+          '<div class="fc-fw-tip">轻点夜空燃放 · 点 2027 观看数字烟花 · 退出恢复播放</div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(el);
@@ -252,6 +253,8 @@
       toast(FW.auto ? '烟花自动燃放已开启' : '烟花自动燃放已关闭，点夜空手动燃放');
     });
     $('#fcFwTypes', el).addEventListener('click', function (e) {
+      var tb = e.target.closest('[data-text]');
+      if (tb) { launchText2027(); return; }
       var b = e.target.closest('[data-ty]'); if (!b) return;
       FW.type = b.dataset.ty;
       $$('#fcFwTypes button', el).forEach(function (x) { x.classList.toggle('on', x === b); });
@@ -327,7 +330,7 @@
     FW.tctx.clearRect(0, 0, FW.w, FW.h);
     FW.seed = 2027;
     buildBackdrops();
-    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = [];
+    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = [];
   }
   function buildBackdrops() {
     var w = FW.w, h = FW.h, b = FW.bgCtx, f = FW.fgCtx;
@@ -581,8 +584,9 @@
     FW.wrap.classList.add('on');
     html.classList.add('fc-fw-open');
     FW.startedAt = Date.now(); FW.lastAuto = 0; FW.lastFrame = performance.now();
-    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = [];
+    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = [];
     FW.count = 0;
+    FW.nextTextAt = performance.now() + 5200;
     resizeFw();
     updateFwSong(); updateFwUI(); updateFwCount();
     startFwLoop();
@@ -601,7 +605,7 @@
     FW.open = false;
     FW.wrap.classList.remove('on');
     html.classList.remove('fc-fw-open');
-    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = [];
+    FW.parts = []; FW.rockets = []; FW.sparks = []; FW.smokes = []; FW.flashes = []; FW.meteors = [];
     if (document.fullscreenElement === FW.wrap || document.webkitFullscreenElement === FW.wrap) {
       try { (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document); } catch (e) {}
     }
@@ -630,12 +634,90 @@
       wob: (Math.random() * 10 - 5)
     });
   }
+  function sampleText2027() {
+    var W = 1000, H = 280;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 224px "Arial Black", Impact, "PingFang SC", "Microsoft YaHei", sans-serif';
+    g.fillText('2027', W / 2, H / 2 + 10);
+    var data = g.getImageData(0, 0, W, H).data;
+    var gap = FW.low ? 9 : 5;
+    var pts = [];
+    for (var y = 18; y < H - 14; y += gap) {
+      for (var x = 18; x < W - 14; x += gap) {
+        if (data[(y * W + x) * 4 + 3] > 132) {
+          pts.push({ x: x, y: y, d: x / W });
+        }
+      }
+    }
+    var limit = FW.low ? 320 : 860;
+    if (pts.length > limit) {
+      var stride = pts.length / limit;
+      var picked = [];
+      for (var i = 0; i < limit; i++) picked.push(pts[Math.floor(i * stride)]);
+      pts = picked;
+    }
+    var scale = Math.min((FW.w * 0.88) / W, (FW.h * 0.235) / H);
+    var cx = FW.w / 2;
+    var cy = FW.horizon * (FW.w < 620 ? 0.295 : 0.315);
+    return pts.map(function (p) {
+      return { x: cx + (p.x - W / 2) * scale, y: cy + (p.y - H / 2) * scale, d: p.d };
+    });
+  }
+  function launchText2027() {
+    if (!FW.open || !FW.w || reduceMotion()) return;
+    var tx = FW.w / 2;
+    var ty = FW.horizon * (FW.w < 620 ? 0.295 : 0.315);
+    var sx = fwClamp(tx + (Math.random() * 28 - 14), 24, FW.w - 24);
+    var startY = FW.horizon + 2;
+    var dist = Math.max(100, startY - ty);
+    FW.rockets.push({
+      x: sx, y: startY, px: sx, py: startY,
+      x0: sx, y0: startY, tx: tx, ty: ty,
+      t: 0, dur: fwClamp(dist / (FW.low ? 7.4 : 8.4), 30, 64),
+      type: 'peony', color: '#ffd166', kind: 'text',
+      wob: Math.random() * 8 - 4
+    });
+  }
+  function formText2027(cx, cy) {
+    FW.count++;
+    updateFwCount();
+    var targets = sampleText2027();
+    var rgbList = ['255,209,102', '255,122,162', '167,139,250', '76,201,240'];
+    var textMinX = targets.length ? Math.min.apply(null, targets.map(function (q) { return q.x; })) : cx;
+    var textMaxX = targets.length ? Math.max.apply(null, targets.map(function (q) { return q.x; })) : cx + 1;
+    var textSpan = Math.max(1, textMaxX - textMinX);
+    FW.flashes.push({ x: cx, y: cy, r: 26, max: Math.min(FW.w, FW.h) * 0.34, life: 1, rgb: '255,224,168' });
+    addSmoke(cx, cy, '#ffd166', Math.min(FW.w, FW.h) * 0.28);
+    addSpark(cx, cy, 0, 0, 10, '255,250,235', 4.2, 0, 1);
+    targets.forEach(function (q) {
+      var ang = Math.random() * 6.2832;
+      var sp = 0.8 + Math.random() * 3.4;
+      var digitIndex = Math.max(0, Math.min(rgbList.length - 1, Math.floor(((q.x - textMinX) / textSpan) * rgbList.length)));
+      var rgb = rgbList[digitIndex];
+      addStar(cx, cy, Math.cos(ang) * sp, Math.sin(ang) * sp, {
+        g: 0, drag: 0.94, life: 372 + Math.random() * 54, max: 426,
+        size: 1.55 + Math.random() * 0.95, rgb: rgb, glitter: true,
+        text: true, tx: q.x, ty: q.y
+      });
+    });
+    if (!FW.low) {
+      setTimeout(function () { if (FW.open) launchAt(FW.w * 0.16, FW.horizon * 0.34, 'gold'); }, 260);
+      setTimeout(function () { if (FW.open) launchAt(FW.w * 0.84, FW.horizon * 0.32, 'ring'); }, 430);
+    }
+  }
   function addStar(x, y, vx, vy, o) {
     var jx = x + (Math.random() - 0.5) * 2.2, jy = y + (Math.random() - 0.5) * 2.2;
     FW.parts.push({
       x: jx, y: jy, px: jx, py: jy, vx: vx, vy: vy,
       g: o.g, drag: o.drag, life: o.life, max: o.max || o.life,
       size: o.size, rgb: o.rgb, glitter: !!o.glitter, ring: o.ring || 0,
+      text: !!o.text, tx: o.tx, ty: o.ty, textAge: 0,
       tw: Math.random() * 6.2832, flick: 0.7 + Math.random() * 0.5
     });
   }
@@ -811,6 +893,27 @@
         }
       }
     }
+    /* 2027 数字烟花定期压轴 */
+    if (FW.auto && !reduceMotion() && now >= FW.nextTextAt) {
+      launchText2027();
+      FW.nextTextAt = now + (FW.low ? 36000 : 25000) + Math.random() * 9000;
+    }
+    /* 流星 */
+    if (!FW.low && FW.meteors.length < 2 && Math.random() < 0.0022 * f) {
+      var fromLeft = Math.random() < 0.5;
+      FW.meteors.push({
+        x: fromLeft ? -40 : FW.w + 40,
+        y: FW.h * (0.06 + Math.random() * 0.24),
+        vx: (fromLeft ? 1 : -1) * (5.2 + Math.random() * 2.4),
+        vy: 1.5 + Math.random() * 1.1,
+        life: 58 + Math.random() * 22, max: 80
+      });
+    }
+    for (var mt = FW.meteors.length - 1; mt >= 0; mt--) {
+      var me = FW.meteors[mt];
+      me.x += me.vx * f; me.y += me.vy * f; me.life -= f;
+      if (me.life <= 0 || me.y > FW.horizon * 0.8) FW.meteors.splice(mt, 1);
+    }
     /* 火箭升空 */
     for (var i = FW.rockets.length - 1; i >= 0; i--) {
       var r = FW.rockets[i];
@@ -830,7 +933,8 @@
       }
       if (r.t >= 1) {
         FW.rockets.splice(i, 1);
-        explode(r.x, r.y, r.type, r.color);
+        if (r.kind === 'text') formText2027(r.x, r.y);
+        else explode(r.x, r.y, r.type, r.color);
       }
     }
     /* 粒子 */
@@ -839,6 +943,27 @@
     for (var j = FW.parts.length - 1; j >= 0; j--) {
       var p = FW.parts[j];
       p.px = p.x; p.py = p.y;
+      if (p.text) {
+        p.textAge += f;
+        if (p.life < 48) {
+          p.vx *= Math.pow(0.986, f);
+          p.vy = p.vy * Math.pow(0.992, f) + 0.018 * f;
+        } else {
+          var ax = (p.tx - p.x) * 0.026;
+          var ay = (p.ty - p.y) * 0.026;
+          p.vx = (p.vx + ax * f) * Math.pow(0.82, f);
+          p.vy = (p.vy + ay * f) * Math.pow(0.82, f);
+        }
+        p.x += p.vx * f; p.y += p.vy * f;
+        p.life -= f;
+        if (p.glitter && p.textAge > 56 && p.life > 64 && Math.random() < 0.02 * f && FW.sparks.length < (FW.low ? 180 : 440)) {
+          addSpark(p.x + (Math.random() - 0.5) * 3, p.y + (Math.random() - 0.5) * 3,
+            (Math.random() - 0.5) * 0.42, -0.15 - Math.random() * 0.35,
+            8 + Math.random() * 10, p.rgb, 0.55 + Math.random() * 0.45, 0.006, 0.992);
+        }
+        if (p.life <= 0 || p.y > FW.h + 90) FW.parts.splice(j, 1);
+        continue;
+      }
       p.vx *= Math.pow(p.drag, f);
       p.vy = p.vy * Math.pow(p.drag, f) + p.g * f;
       p.x += p.vx * f; p.y += p.vy * f;
@@ -885,6 +1010,21 @@
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(FW.bg, 0, 0, w, h);
+    /* 流星 */
+    ctx.globalCompositeOperation = 'lighter';
+    for (var mi = 0; mi < FW.meteors.length; mi++) {
+      var meteor = FW.meteors[mi];
+      var mk = Math.max(0, meteor.life / meteor.max);
+      var mx2 = meteor.x - meteor.vx * 13, my2 = meteor.y - meteor.vy * 13;
+      var mg = ctx.createLinearGradient(mx2, my2, meteor.x, meteor.y);
+      mg.addColorStop(0, 'rgba(180,210,255,0)');
+      mg.addColorStop(0.72, 'rgba(210,228,255,' + (0.22 * mk).toFixed(3) + ')');
+      mg.addColorStop(1, 'rgba(255,255,255,' + (0.72 * mk).toFixed(3) + ')');
+      ctx.strokeStyle = mg;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(mx2, my2); ctx.lineTo(meteor.x, meteor.y); ctx.stroke();
+      drawGlow(ctx, meteor.x, meteor.y, 5, '210,228,255', 0.34 * mk);
+    }
     /* 爆点闪光 / 天空染色（单帧叠加，不累积） */
     ctx.globalCompositeOperation = 'lighter';
     for (var fi = 0; fi < FW.flashes.length; fi++) {
@@ -946,8 +1086,9 @@
       if (p.glitter && k < 0.42) alpha *= (0.55 + 0.45 * Math.sin(p.tw + now * 0.045));
       if (alpha <= 0.01) continue;
       if (!(p.ring === 2 || (p.ring === 1 && k > 0.62))) {
-        tctx.strokeStyle = 'rgba(' + p.rgb + ',' + Math.min(0.75, alpha * 0.52).toFixed(3) + ')';
-        tctx.lineWidth = Math.max(0.65, p.size * 0.56);
+        var textTw = p.text ? 0.72 + 0.28 * Math.sin(p.tw + now * 0.006) : 1;
+        tctx.strokeStyle = 'rgba(' + p.rgb + ',' + Math.min(p.text ? 0.95 : 0.75, alpha * (p.text ? 0.82 : 0.52) * textTw).toFixed(3) + ')';
+        tctx.lineWidth = Math.max(p.text ? 0.9 : 0.65, p.size * (p.text ? 0.82 : 0.56));
         tctx.beginPath(); tctx.moveTo(p.px, p.py); tctx.lineTo(p.x, p.y); tctx.stroke();
       }
     }
@@ -975,11 +1116,19 @@
       var pa = Math.max(0, Math.min(1, pk * 1.55)) * Math.min(1, (1 - pk) * 10 + 0.35);
       if (pp.glitter && pk < 0.42) pa *= (0.55 + 0.45 * Math.sin(pp.tw + now * 0.045));
       if (pa <= 0.015) continue;
-      var headA = Math.min(0.32, pa * (0.22 + 0.12 * pp.flick));
-      drawGlow(ctx, pp.x, pp.y, pp.size * (2.1 + pk * 1.15), pp.rgb, headA);
-      /* 星芯：细小高光点 */
-      ctx.fillStyle = 'rgba(255,250,240,' + Math.min(0.82, headA * 1.1).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(pp.x, pp.y, Math.max(0.4, pp.size * 0.46), 0, 6.2832); ctx.fill();
+      if (pp.text) {
+        var textPulse = 0.76 + 0.24 * Math.sin(pp.tw + now * 0.0045);
+        var textGlowA = Math.min(0.46, pa * 0.34 * textPulse);
+        drawGlow(ctx, pp.x, pp.y, pp.size * 4.4, pp.rgb, textGlowA);
+        ctx.fillStyle = 'rgba(255,252,244,' + Math.min(0.96, pa * 0.92 * textPulse).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, Math.max(0.72, pp.size * 0.62), 0, 6.2832); ctx.fill();
+      } else {
+        var headA = Math.min(0.32, pa * (0.22 + 0.12 * pp.flick));
+        drawGlow(ctx, pp.x, pp.y, pp.size * (2.1 + pk * 1.15), pp.rgb, headA);
+        /* 星芯：细小高光点 */
+        ctx.fillStyle = 'rgba(255,250,240,' + Math.min(0.82, headA * 1.1).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, Math.max(0.4, pp.size * 0.46), 0, 6.2832); ctx.fill();
+      }
     }
     for (var sk = 0; sk < FW.sparks.length; sk++) {
       var qq = FW.sparks[sk];
@@ -1044,6 +1193,6 @@
   else init();
 
   window.FluidStd2027 = {
-    openFireworks: openFw, closeFireworks: closeFw
+    openFireworks: openFw, closeFireworks: closeFw, launch2027: launchText2027
   };
 })();
