@@ -1,0 +1,991 @@
+/* Fluid Cloud · 站内 MV V1
+   只做前端 MV 匹配、播放、清晰度与歌词同步；不改动原有音频播放内核。 */
+(function (window, document) {
+  'use strict';
+  var App = window.App || {};
+  var audio = App.audio || document.getElementById('audio');
+  var LS_KEY = 'fc.mv.source';
+  var layer = null;
+  var toastTimer = 0;
+  var rafId = 0;
+  var lastFrame = 0;
+  var lyricPlayer = null;
+  var lyricLines = [];
+  var lyricSig = '';
+  var activeLine = -1;
+  var seqToken = 0;
+
+  var state = {
+    song: null,
+    source: 'netease',
+    mode: 'mv',
+    loading: false,
+    candidates: [],
+    current: null,
+    quality: '',
+    qualityUrl: '',
+    qualities: [],
+    lyrics: [],
+    seeking: false,
+    controlsTimer: 0
+  };
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function https(u) {
+    u = String(u || '');
+    if (window.App && App.https) return App.https(u);
+    return u.replace(/^http:\/\//i, 'https://');
+  }
+  function fmt(sec) {
+    sec = Math.max(0, Number(sec) || 0);
+    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function normName(s) {
+    return String(s || '').toLowerCase().replace(/[\s\-_·•・.。,，!！?？()（）\[\]【】'"]/g, '');
+  }
+  function toast(msg) {
+    if (!layer) return;
+    var el = $('.mv-toast', layer);
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+  function storedSource() {
+    try { return localStorage.getItem(LS_KEY) === 'qq' ? 'qq' : 'netease'; } catch (e) { return 'netease'; }
+  }
+  function saveSource(s) { try { localStorage.setItem(LS_KEY, s); } catch (e) {} }
+
+  /* ---------------- JSONP：QQ 官方 musicu 接口 ---------------- */
+  function qqJSONP(data, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var cb = '__fcMvQq_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      var script = document.createElement('script');
+      var done = false;
+      var timer = setTimeout(function () { finish(new Error('QQ 接口超时')); }, timeoutMs || 16000);
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+      function finish(err, res) {
+        if (done) return;
+        done = true;
+        cleanup();
+        if (err) reject(err); else resolve(res);
+      }
+      window[cb] = function (res) { finish(null, res); };
+      script.onerror = function () { finish(new Error('QQ 接口请求失败')); };
+      script.src = 'https://u.y.qq.com/cgi-bin/musicu.fcg?format=jsonp&callback=' + cb +
+        '&data=' + encodeURIComponent(JSON.stringify(data));
+      (document.head || document.documentElement).appendChild(script);
+    });
+  }
+  function qqUin() {
+    try { return App.qqUin ? App.qqUin() : '0'; } catch (e) { return '0'; }
+  }
+  function qqSongDetail(mid) {
+    var data = {
+      comm: { ct: 24, cv: 0, format: 'json', uin: qqUin() || 0 },
+      songinfo: {
+        module: 'music.pf_song_detail_svr',
+        method: 'get_song_detail_yqq',
+        param: { song_mid: mid, song_type: 0 }
+      }
+    };
+    return qqJSONP(data).then(function (j) {
+      var ti = (((j || {}).songinfo || {}).data || {}).track_info || {};
+      return ti;
+    });
+  }
+  function qqMvBundle(vid) {
+    var data = {
+      comm: { ct: 6, cv: 0, g_tk: 5381, uin: qqUin() || 0, format: 'json', platform: 'yqq' },
+      mvInfo: {
+        module: 'video.VideoDataServer',
+        method: 'get_video_info_batch',
+        param: {
+          vidlist: [vid],
+          required: ['vid', 'cover_pic', 'duration', 'singers', 'name', 'pay', 'pay_info']
+        }
+      },
+      mvUrl: {
+        module: 'music.stream.MvUrlProxy',
+        method: 'GetMvUrls',
+        param: { vids: [vid], request_type: 10003, addrtype: 3, format: 264, maxFiletype: 60 }
+      }
+    };
+    return qqJSONP(data).then(function (j) {
+      var info = (((j || {}).mvInfo || {}).data || {})[vid] || {};
+      var urls = (((j || {}).mvUrl || {}).data || {})[vid] || {};
+      return { info: info, urls: urls };
+    });
+  }
+  function qqMediaUrl(x) {
+    var full = x && x.freeflow_url && x.freeflow_url[0];
+    if (full && /^https?:/.test(full)) return https(full);
+    var base = x && x.url && x.url[0];
+    if (base && /\.mp4(\?|$)/i.test(base)) return https(base);
+    if (base && x && x.cn) return https(String(base).replace(/\/$/, '') + '/' + x.cn);
+    return '';
+  }
+  function qqQualityLabel(filetype, index) {
+    if (Number(filetype) >= 50) return { q: '高码率', d: 'QQ音源档位' };
+    if (Number(filetype) === 40) return { q: '蓝光', d: 'QQ音源档位' };
+    if (Number(filetype) === 30) return { q: '超清', d: 'QQ音源档位' };
+    if (Number(filetype) === 20) return { q: '高清', d: 'QQ音源档位' };
+    if (Number(filetype) === 10) return { q: '标清', d: 'QQ音源档位' };
+    return { q: '档位 ' + (index + 1), d: 'QQ音源档位' };
+  }
+  function qqQualities(urls) {
+    var groups = (urls && (urls.mp4 || urls.hls)) || [];
+    var seen = {}, out = [];
+    groups.forEach(function (x, i) {
+      if (!x || Number(x.code) !== 0 || Number(x.fileSize) <= 0) return;
+      var url = qqMediaUrl(x);
+      if (!url) return;
+      var ft = Number(x.filetype) || i;
+      if (seen[ft]) return;
+      seen[ft] = 1;
+      var meta = qqQualityLabel(x.filetype, out.length);
+      out.push({ q: meta.q, label: meta.q, detail: meta.d + ' · ' + Math.round(x.fileSize / 1048576) + 'MB', url: url, filetype: ft });
+    });
+    return out.sort(function (a, b) { return a.filetype - b.filetype; });
+  }
+  function qqMobileSearch(keyword) {
+    var data = {
+      comm: { ct: 23, cv: 0, format: 'json', platform: 'h5', uin: qqUin() || 0 },
+      req: {
+        module: 'music.search.SearchCgiService',
+        method: 'DoSearchForQQMusicMobile',
+        param: { query: keyword, search_type: 0, num_per_page: 8, page_num: 1, highlight: 0, grp: 1 }
+      }
+    };
+    return qqJSONP(data).then(function (j) {
+      var node = ((j || {}).req || (j || {}).req_0 || {});
+      var body = (((node.data || {}).body) || (((((j || {}).search || {}).data || {}).body) || {}));
+      var list = (body.item_song || (body.song && body.song.list) || []);
+      return list.map(function (s) {
+        var singers = s.singer || s.singers || [];
+        return {
+          id: String(s.songid || s.id || ''),
+          mid: s.songmid || s.mid || '',
+          src: 'qq',
+          name: s.songname || s.name || s.title || '',
+          artist: singers.map(function (x) { return x.name; }).filter(Boolean).join(' / ') || '未知歌手',
+          album: (s.album && (s.album.name || s.album.title)) || s.albumname || '',
+          cover: https(s.cover || s.albumpic || ''),
+          dur: Number(s.interval || s.duration || 0)
+        };
+      }).filter(function (s) { return s.mid && s.name; });
+    });
+  }
+  function qqSearchSong(keyword) {
+    if (App.qqSearch) {
+      return App.qqSearch(keyword, 8, 1).catch(function () { return qqMobileSearch(keyword); });
+    }
+    return qqMobileSearch(keyword);
+  }
+
+  /* ---------------- 网易云 MV ---------------- */
+  function ncmDirect(song) {
+    if (song.src !== 'netease' || !song.id || !App.ncm) return Promise.resolve(null);
+    return App.ncm('/song/detail', { ids: String(song.id) }).then(function (j) {
+      var s = (((j || {}).songs) || [])[0];
+      var mvid = s && (s.mvid || (s.mv && s.mv.id));
+      if (!mvid || Number(mvid) <= 0) return null;
+      var artists = (s.artists || s.ar || []).map(function (a) { return a.name; }).join(' / ');
+      var album = s.album || s.al || {};
+      return {
+        source: 'netease',
+        id: String(mvid),
+        title: s.name || song.name,
+        artist: artists || song.artist,
+        cover: https(album.picUrl || album.pic || song.cover),
+        duration: Number(s.dt || song.dur * 1000 || 0) / 1000,
+        score: 999,
+        direct: true,
+        artistHit: true
+      };
+    }).catch(function () { return null; });
+  }
+  function ncmSearch(song) {
+    var artist = String(song.artist || '').split('/')[0].trim();
+    var kw = (song.name || '') + (artist ? ' ' + artist : '');
+    return App.ncm('/search', { keywords: kw.trim(), type: 1004, limit: 12 }).then(function (j) {
+      var list = (((j || {}).result || {}).mvs) || [];
+      var target = normName(song.name);
+      var artistNorm = normName(artist);
+      var targetDur = Number(song.dur || 0);
+      return list.map(function (m) {
+        var nameScore = 0;
+        var mn = normName(m.name);
+        if (mn === target) nameScore = 100;
+        else if (mn.indexOf(target) > -1 || target.indexOf(mn) > -1) nameScore = 58;
+        var artistHit = !artistNorm || normName(m.artistName).indexOf(artistNorm) > -1 || artistNorm.indexOf(normName(m.artistName)) > -1;
+        var score = nameScore + (artistHit ? 34 : 0) + Math.min(18, Math.log10((m.playCount || 1) + 1) * 4);
+        var dur = Number(m.duration || 0) / 1000;
+        if (targetDur && dur) {
+          var diff = Math.abs(dur - targetDur);
+          if (diff < 8) score += 22; else if (diff < 25) score += 10; else if (diff > 90) score -= 12;
+        }
+        return {
+          source: 'netease',
+          id: String(m.id),
+          title: m.name || song.name,
+          artist: m.artistName || song.artist,
+          cover: https(m.cover || m.imgurl || song.cover),
+          duration: dur,
+          score: score,
+          artistHit: artistHit,
+          raw: m
+        };
+      }).sort(function (a, b) { return b.score - a.score; });
+    });
+  }
+  function ncmResolve(item, wantBr) {
+    return App.ncm('/mv/detail', { mvid: item.id }).then(function (d) {
+      var data = (d && d.data) || {};
+      var brs = (data.brs || []).slice().sort(function (a, b) { return Number(a.br) - Number(b.br); });
+      item.cover = https(data.cover || item.cover);
+      item.duration = Number(data.duration || item.duration * 1000) / 1000;
+      item.desc = data.desc || '';
+      var topBr = wantBr || (brs.length ? brs[brs.length - 1].br : 1080);
+      return App.ncm('/mv/url', { id: item.id, r: topBr }).then(function (u) {
+        var ud = (u && u.data) || {};
+        var url = https(ud.url || '');
+        if (!url) throw new Error('暂无可用 MV 地址');
+        var qualities = brs.map(function (b) {
+          var br = Number(b.br);
+          var label = br ? (br + 'P') : '默认';
+          var size = Number(b.size || 0);
+          return {
+            q: label,
+            label: label,
+            detail: size ? (Math.round(size / 1048576) + 'MB') : '网易云清晰度',
+            br: br,
+            url: br === Number(ud.r || topBr) ? url : ''
+          };
+        });
+        if (!qualities.length) qualities = [{ q: '默认', label: '默认', detail: '网易云清晰度', br: topBr, url: url }];
+        return { url: url, qualities: qualities, br: Number(ud.r || topBr) };
+      });
+    });
+  }
+
+  /* ---------------- QQ 匹配与解析 ---------------- */
+  function qqCandidates(song) {
+    var mid = song.mid || (song.src === 'qq' ? song.id : '');
+    var base = Promise.resolve([]);
+    if (song.src !== 'qq' || !mid) {
+      var artist = String(song.artist || '').split('/')[0].trim();
+      var kw = (song.name || '') + (artist ? ' ' + artist : '');
+      base = qqSearchSong(kw).then(function (arr) {
+        var target = normName(song.name);
+        return (arr || []).map(function (s) {
+          var sn = normName(s.name);
+          var score = (sn === target ? 100 : (sn.indexOf(target) > -1 ? 58 : 20));
+          if (normName(s.artist).indexOf(normName(artist)) > -1) score += 30;
+          s.score = score;
+          return s;
+        }).sort(function (a, b) { return b.score - a.score; }).slice(0, 1);
+      });
+    } else {
+      base = Promise.resolve([song]);
+    }
+    return base.then(function (songs) {
+      var s = songs && songs[0];
+      if (!s || !s.mid) return [];
+      return qqSongDetail(s.mid).then(function (ti) {
+        var mv = (ti && ti.mv) || {};
+        if (!mv.vid) return [];
+        return [{
+          source: 'qq',
+          vid: mv.vid,
+          id: String(mv.id || mv.vid),
+          title: s.name || song.name,
+          artist: (ti.singer || []).map(function (x) { return x.name; }).join(' / ') || s.artist || song.artist,
+          cover: https(((ti.album || {}).picurl || (ti.album || {}).pic || s.cover || song.cover ||
+            ((ti.album || {}).mid ? 'https://y.gtimg.cn/music/photo_new/T002R300x300M000' + ti.album.mid + '.jpg' : ''))),
+          duration: Number(ti.interval || s.dur || song.dur || 0),
+          score: 100
+        }];
+      });
+    });
+  }
+  function qqResolve(item) {
+    return qqMvBundle(item.vid).then(function (r) {
+      var info = r.info || {};
+      var pay = info.pay || {};
+      if (Number(pay.pay_play) === 1 && Number(pay.pay_month) === 1 && !info.playurl) {
+        /* 仍尝试取流；只有 URL 为空时才按权限失败处理。 */
+      }
+      var qualities = qqQualities(r.urls);
+      if (!qualities.length) {
+        var e = new Error('QQ 源暂未返回可播放地址');
+        e.needRight = Number(pay.pay_play) === 1;
+        throw e;
+      }
+      item.title = info.name || item.title;
+      item.artist = (info.singers || []).map(function (x) { return x.name; }).join(' / ') || item.artist;
+      item.cover = https(info.cover_pic || item.cover);
+      item.duration = Number(info.duration || item.duration || 0);
+      return { url: qualities[qualities.length - 1].url, qualities: qualities };
+    });
+  }
+
+  /* ---------------- 歌词 ---------------- */
+  function mapLyricLines(list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var l = list[i] || {};
+      var start = Math.round(Number(l.t || 0) * 1000);
+      var next = i + 1 < list.length ? Math.round(Number(list[i + 1].t || 0) * 1000) : 0;
+      var words = [];
+      var end = start + 1200;
+      if (l.w && l.w.length) {
+        var last = start;
+        l.w.forEach(function (w) {
+          var ws = Math.max(last, Math.round(Number(w.t || 0) * 1000));
+          var dur = Number(w.d) > 0 ? Math.round(Number(w.d) * 1000) : 320;
+          var we = Math.max(ws + 80, ws + dur);
+          words.push({ startTime: ws, endTime: we, word: String(w.s || '') });
+          last = we;
+        });
+        end = Math.max(start + 800, last);
+      } else {
+        if (next > start) end = next; else end = start + 5200;
+        words.push({ startTime: start, endTime: end, word: String(l.s || '♪') });
+      }
+      out.push({
+        words: words,
+        translatedLyric: String(l.tr || ''),
+        romanLyric: String(l.ro || ''),
+        startTime: start,
+        endTime: Math.max(start + 500, end),
+        isBG: false,
+        isDuet: false
+      });
+    }
+    return out;
+  }
+  function loadLyrics(song) {
+    lyricLines = [];
+    lyricSig = '';
+    activeLine = -1;
+    renderLyricFallback();
+    var job = App.fetchLyric ? App.fetchLyric(song) : Promise.resolve(App.lyric ? App.lyric() : []);
+    Promise.resolve(job).then(function (list) {
+      if (state.song !== song) return;
+      lyricLines = list || [];
+      renderLyrics();
+    }).catch(function () {
+      lyricLines = [];
+      renderLyricFallback();
+    });
+  }
+  function renderLyrics() {
+    var host = $('.mv-amll', layer);
+    var side = $('.mv-lyric-side', layer);
+    if (!host || !side) return;
+    if (window.AMLL && AMLL.LyricPlayer && lyricLines.length) {
+      try {
+        if (!lyricPlayer) {
+          lyricPlayer = new AMLL.LyricPlayer();
+          lyricPlayer.addEventListener('line-click', function (e) {
+            var line = lyricLines[e.lineIndex];
+            if (line) seekTo(Number(line.t || 0));
+          });
+          host.innerHTML = '';
+          host.appendChild(lyricPlayer.getElement());
+        }
+        var mapped = mapLyricLines(lyricLines);
+        var sig = mapped.length + ':' + mapped.map(function (x) { return x.startTime + x.words.length; }).join(',');
+        if (sig !== lyricSig) {
+          lyricPlayer.setLyricLines(mapped, currentMs() * 1000);
+          lyricSig = sig;
+        }
+        host.style.display = 'block';
+        $('.mv-amll-fallback', layer).style.display = 'none';
+      } catch (e) {
+        lyricPlayer = null;
+        renderLyricFallback();
+      }
+    } else {
+      renderLyricFallback();
+    }
+    side.innerHTML = lyricLines.length ? lyricLines.map(function (l, i) {
+      return '<p class="l" data-i="' + i + '">' + esc(l.s || '♪') + '</p>';
+    }).join('') : '<p class="l on">暂无歌词</p>';
+    $all('.l', side).forEach(function (p) {
+      p.addEventListener('click', function () {
+        var i = Number(p.getAttribute('data-i'));
+        if (lyricLines[i]) seekTo(Number(lyricLines[i].t || 0));
+      });
+    });
+  }
+  function renderLyricFallback() {
+    var box = $('.mv-amll-fallback', layer);
+    if (!box) return;
+    if (!lyricLines.length) { box.innerHTML = ''; return; }
+    box.innerHTML = [0, 1, 2].map(function (off) {
+      var idx = activeLine + off - 1;
+      var l = lyricLines[idx];
+      if (!l) return '';
+      return '<p class="mv-fb-line' + (off === 1 ? ' on' : '') + '">' + esc(l.s || '♪') + '</p>';
+    }).join('');
+  }
+  function updateLyric(t) {
+    if (!lyricLines.length) return;
+    var idx = -1;
+    for (var i = 0; i < lyricLines.length; i++) {
+      if (Number(lyricLines[i].t || 0) <= t + 0.08) idx = i; else break;
+    }
+    if (idx !== activeLine) {
+      activeLine = idx;
+      if (lyricPlayer) {
+        try { lyricPlayer.setCurrentTime(t * 1000); lyricPlayer.update(16); } catch (e) {}
+      } else {
+        renderLyricFallback();
+      }
+      $all('.mv-lyric-side .l', layer).forEach(function (p, i2) {
+        p.classList.toggle('on', i2 === idx);
+      });
+      var on = $('.mv-lyric-side .l.on', layer);
+      if (on && on.scrollIntoView) {
+        try { on.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      }
+    } else if (lyricPlayer) {
+      try { lyricPlayer.setCurrentTime(t * 1000); lyricPlayer.update(16); } catch (e) {}
+    }
+  }
+
+  /* ---------------- 播放控制 ---------------- */
+  function video() { return $('.mv-video', layer); }
+  function currentMs() {
+    var v = video();
+    if (state.mode === 'follow' && audio) return audio.currentTime || 0;
+    return (v && v.currentTime) || 0;
+  }
+  function duration() {
+    var v = video();
+    if (state.mode === 'follow' && audio && isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+    return (v && isFinite(v.duration) && v.duration) || (state.current && state.current.duration) || 0;
+  }
+  function seekTo(t) {
+    t = Math.max(0, Number(t) || 0);
+    var v = video();
+    if (state.mode === 'follow') {
+      if (App.setSeek) App.setSeek(t);
+      else if (audio) audio.currentTime = t;
+      if (v) { try { v.currentTime = t; } catch (e) {} }
+    } else if (v) {
+      try { v.currentTime = t; } catch (e) {}
+    }
+    updateProgress();
+  }
+  function updateProgress() {
+    var v = video();
+    var t = currentMs(), d = duration();
+    var range = $('.mv-seek input', layer);
+    if (range && document.activeElement !== range) {
+      range.value = d ? Math.min(100, t / d * 100) : 0;
+      range.style.setProperty('--p', (d ? Math.min(100, t / d * 100) : 0) + '%');
+    }
+    var cur = $('.mv-time-cur', layer), all = $('.mv-time-all', layer);
+    if (cur) cur.textContent = fmt(t);
+    if (all) all.textContent = fmt(d);
+  }
+  function setPlayingUI(playing) {
+    var stage = $('.mv-stage', layer);
+    if (!stage) return;
+    stage.classList.toggle('is-playing', !!playing);
+    var btn = $('.mv-play-btn', layer);
+    if (btn) btn.textContent = playing ? '❚❚' : '▶';
+  }
+  function syncFollow() {
+    if (state.mode !== 'follow' || !audio) return;
+    var v = video();
+    if (!v) return;
+    if (!audio.paused && v.paused) v.play().catch(function () {});
+    if (audio.paused && !v.paused) v.pause();
+    if (Math.abs((v.currentTime || 0) - (audio.currentTime || 0)) > 0.45) {
+      try { v.currentTime = audio.currentTime || 0; } catch (e) {}
+    }
+  }
+  function loop(now) {
+    rafId = requestAnimationFrame(loop);
+    if (!layer || !layer.classList.contains('show')) return;
+    var delta = lastFrame ? Math.min(50, now - lastFrame) : 16;
+    lastFrame = now;
+    syncFollow();
+    updateProgress();
+    updateLyric(currentMs());
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    $all('[data-audio-mode]', layer).forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-audio-mode') === mode);
+    });
+    var v = video();
+    if (!v) return;
+    if (mode === 'follow') {
+      v.muted = true;
+      if (audio) {
+        if (audio.paused) audio.play().catch(function () {});
+        if (Math.abs((v.currentTime || 0) - (audio.currentTime || 0)) > 1) v.currentTime = audio.currentTime || 0;
+      }
+      toast('画面静音，声音跟随当前播放器');
+    } else {
+      v.muted = false;
+      if (audio && !audio.paused) audio.pause();
+      v.play().catch(function () {});
+      toast('使用 MV 原声');
+    }
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  function setLoading(on, text) {
+    state.loading = on;
+    var stage = $('.mv-stage', layer);
+    if (stage) stage.classList.toggle('loading', !!on);
+    var t = $('.mv-loading-text', layer);
+    if (t && text) t.textContent = text;
+  }
+  function renderHeader() {
+    var s = state.song || {};
+    $('#mvTitle', layer).textContent = state.current ? state.current.title : (s.name || '正在匹配 MV');
+    $('#mvSub', layer).textContent = state.current ? (state.current.artist || s.artist || '') : ((s.artist || '') + ' · 双源匹配');
+    var cover = $('.mv-poster', layer);
+    var bg = $('.mv-bg-img', layer);
+    var videoEl = video();
+    var url = state.current && state.current.cover || s.cover || '';
+    if (cover) cover.src = url;
+    if (bg) bg.src = url;
+    if (videoEl && url) videoEl.poster = url;
+    $('#mvSourceTag', layer).textContent = state.source === 'qq' ? 'QQ音乐源' : '网易云源';
+  }
+  function renderCandidates() {
+    var box = $('.mv-list', layer);
+    if (!box) return;
+    if (!state.candidates.length) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = state.candidates.map(function (it, i) {
+      var dur = it.duration ? fmt(it.duration) : 'MV';
+      var thumb = it.cover
+        ? '<img class="mv-thumb" src="' + esc(it.cover) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
+        : '<span class="mv-thumb">MV</span>';
+      return '<button class="mv-item' + (state.current === it ? ' on' : '') + '" data-i="' + i + '">' +
+        thumb + '<span><b>' + esc(it.title) + '</b><small>' + esc(it.artist) + '</small></span>' +
+        '<span class="mv-dur">' + dur + '</span></button>';
+    }).join('');
+  }
+  function renderQualities() {
+    var btn = $('.mv-q-label', layer);
+    var menu = $('.mv-q-menu', layer);
+    if (btn) btn.textContent = state.quality || '清晰度';
+    if (!menu) return;
+    if (!state.qualities.length) {
+      menu.innerHTML = '<div style="padding:10px;color:rgba(255,255,255,.45);font-size:11px">解析后显示档位</div>';
+      return;
+    }
+    menu.innerHTML = state.qualities.map(function (q) {
+      return '<button data-q="' + esc(q.q) + '" class="' + (q.q === state.quality ? 'on' : '') + '">' +
+        '<b>' + esc(q.label || q.q) + '</b><small>' + esc(q.detail || '') + '</small></button>';
+    }).join('');
+  }
+  function showState(kind, msg) {
+    var box = $('.mv-state-box', layer);
+    if (!box) return;
+    if (kind === 'loading') {
+      box.style.display = 'flex';
+      box.innerHTML = '<div class="mv-spinner"></div><b style="margin-top:14px">正在匹配 MV</b><p>' + esc(msg || '按歌名、歌手和时长寻找官方视频源') + '</p>';
+    } else if (kind === 'empty' || kind === 'choose') {
+      box.style.display = 'flex';
+      var other = state.source === 'qq' ? 'netease' : 'qq';
+      var title = kind === 'choose' ? '没有高匹配原版 MV' : '当前来源暂无可用 MV';
+      var desc = kind === 'choose'
+        ? (msg || '下面是相关翻唱、现场或访谈候选，可手动选择；也可以切换来源。')
+        : (msg || '可以切换另一个来源重试，音频继续保留在播放页。');
+      box.innerHTML = '<div class="mv-state-badge">MV</div><b>' + title + '</b><p>' + esc(desc) + '</p>' +
+        '<div class="mv-state-actions"><button class="mv-pill primary" data-act="switch-source" data-s="' + other + '">试试' + (other === 'qq' ? 'QQ音乐' : '网易云') + '源</button>' +
+        '<button class="mv-pill" data-act="retry">重新匹配</button></div>';
+    } else {
+      box.style.display = 'none';
+      box.innerHTML = '';
+    }
+  }
+  function selectCandidate(item) {
+    if (!item) return;
+    state.current = item;
+    state.qualities = [];
+    state.quality = '';
+    state.qualityUrl = '';
+    renderHeader();
+    renderCandidates();
+    renderQualities();
+    showState(null);
+    setLoading(true, '正在获取视频地址');
+    var v = video();
+    if (v) { v.removeAttribute('src'); v.load(); }
+    var resolver = item.source === 'qq' ? qqResolve(item) : ncmResolve(item);
+    resolver.then(function (r) {
+      if (state.current !== item) return;
+      state.qualities = r.qualities || [];
+      var top = state.qualities[state.qualities.length - 1];
+      state.quality = top ? top.q : '';
+      state.qualityUrl = r.url || (top && top.url) || '';
+      renderHeader();
+      renderCandidates();
+      renderQualities();
+      setLoading(false);
+      if (state.qualityUrl) attachURL(state.qualityUrl, true);
+    }).catch(function (err) {
+      if (state.current !== item) return;
+      setLoading(false);
+      showState('empty', (err && err.message) || '视频地址解析失败');
+    });
+  }
+  function attachURL(url, play) {
+    var v = video();
+    if (!v || !url) return;
+    v.src = url;
+    v.load();
+    if (state.mode === 'mv' && audio && !audio.paused) audio.pause();
+    if (play !== false) v.play().then(function () { setPlayingUI(true); }).catch(function () { setPlayingUI(false); });
+  }
+  function resetStageForLoading() {
+    var v = video();
+    if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
+    state.quality = '';
+    state.qualityUrl = '';
+    state.qualities = [];
+  }
+  function loadSource(source) {
+    if (!state.song) return;
+    state.source = source;
+    state.current = null;
+    resetStageForLoading();
+    saveSource(source);
+    $all('[data-source]', layer).forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-source') === source);
+    });
+    renderHeader();
+    renderCandidates();
+    renderQualities();
+    showState('loading');
+    setLoading(true, '正在搜索 MV');
+    var token = ++seqToken;
+    var job;
+    if (source === 'qq') {
+      job = qqCandidates(state.song);
+    } else {
+      job = ncmDirect(state.song).then(function (direct) {
+        return ncmSearch(state.song).then(function (search) {
+          search = search || [];
+          if (!direct) return search;
+          return [direct].concat(search.filter(function (x) { return x.id !== direct.id; }));
+        });
+      });
+    }
+    job.then(function (list) {
+      if (token !== seqToken) return;
+      state.candidates = list || [];
+      setLoading(false);
+      renderCandidates();
+      if (!state.candidates.length) {
+        showState('empty');
+        return;
+      }
+      var first = state.candidates[0];
+      if (source === 'netease' && first && !first.direct && !first.artistHit) {
+        showState('choose');
+        return;
+      }
+      selectCandidate(first);
+    }).catch(function (err) {
+      if (token !== seqToken) return;
+      setLoading(false);
+      state.candidates = [];
+      renderCandidates();
+      showState('empty', (err && err.message) || '来源请求失败');
+    });
+  }
+
+  /* ---------------- 面板骨架 ---------------- */
+  function build() {
+    layer = document.createElement('div');
+    layer.id = 'fcMvLayer';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML =
+      '<div class="mv-backdrop"><img class="mv-bg-img" alt="" onerror="this.style.display=\'none\'"></div>' +
+      '<div class="mv-shell">' +
+        '<div class="mv-top">' +
+          '<button class="mv-icon-btn" data-act="close" aria-label="关闭">‹</button>' +
+          '<div class="mv-title"><b id="mvTitle">MV</b><small id="mvSub"></small></div>' +
+          '<div class="mv-source">' +
+            '<button data-source="netease">网易云</button>' +
+            '<button data-source="qq">QQ音乐</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mv-body">' +
+          '<div class="mv-stage-col">' +
+            '<div class="mv-stage">' +
+              '<video class="mv-video" playsinline webkit-playsinline preload="metadata" poster=""></video>' +
+              '<img class="mv-poster" alt="" style="display:none">' +
+              '<div class="mv-vignette"></div>' +
+              '<div class="mv-amll"></div>' +
+              '<div class="mv-amll-fallback"></div>' +
+              '<div class="mv-loading"><div style="text-align:center"><div class="mv-spinner"></div><div class="mv-loading-text" style="margin-top:12px;font-size:12px;color:rgba(255,255,255,.72)">加载中</div></div></div>' +
+              '<button class="mv-center-play mv-play-btn" data-act="toggle" aria-label="播放">▶</button>' +
+              '<div class="mv-controls">' +
+                '<button data-act="prev" aria-label="后退10秒">↺10</button>' +
+                '<button class="mv-play-btn" data-act="toggle">▶</button>' +
+                '<button data-act="next" aria-label="前进10秒">10↻</button>' +
+                '<span class="mv-time mv-time-cur">0:00</span>' +
+                '<div class="mv-seek"><input type="range" min="0" max="1000" value="0" aria-label="播放进度"></div>' +
+                '<span class="mv-time mv-time-all">0:00</span>' +
+                '<div class="mv-quality">' +
+                  '<button class="mv-icon-btn" data-act="qmenu"><span class="mv-q-label">清晰度</span> ▾</button>' +
+                  '<div class="mv-q-menu"></div>' +
+                '</div>' +
+                '<button class="mv-icon-btn" data-act="full" aria-label="全屏">⛶</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<aside class="mv-side">' +
+            '<div class="mv-tabs"><button class="on" data-tab="versions">MV 版本</button><button data-tab="lyrics">歌词</button></div>' +
+            '<section class="mv-pane on" data-pane="versions">' +
+              '<div class="mv-song-head"><img class="mv-cover" alt="" onerror="this.style.visibility=\'hidden\'"><div><b id="mvSideTitle">正在匹配</b><small id="mvSideArtist"></small></div></div>' +
+              '<div class="mv-tags"><span class="mv-tag strong" id="mvSourceTag">网易云源</span><span class="mv-tag">站内播放</span><span class="mv-tag">AMLL 歌词</span></div>' +
+              '<div class="mv-state-box"></div>' +
+              '<div class="mv-section-label">可播放版本 <span>按匹配度排序</span></div>' +
+              '<div class="mv-list"></div>' +
+              '<div class="mv-section-label">声音同步</div>' +
+              '<div class="mv-audio-modes"><button class="on" data-audio-mode="mv">MV 原声</button><button data-audio-mode="follow">跟随播放器</button></div>' +
+            '</section>' +
+            '<section class="mv-pane" data-pane="lyrics"><div class="mv-lyric-side"></div></section>' +
+          '</aside>' +
+        '</div>' +
+        '<div class="mv-toast"></div>' +
+      '</div>';
+    document.body.appendChild(layer);
+    bindEvents();
+  }
+  function bindEvents() {
+    layer.addEventListener('click', function (e) {
+      var close = e.target.closest('[data-act="close"]');
+      if (close) { closeLayer(); return; }
+      var src = e.target.closest('[data-source]');
+      if (src) { loadSource(src.getAttribute('data-source')); return; }
+      var tab = e.target.closest('[data-tab]');
+      if (tab) {
+        var name = tab.getAttribute('data-tab');
+        $all('.mv-tabs button', layer).forEach(function (b) { b.classList.toggle('on', b === tab); });
+        $all('.mv-pane', layer).forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === name); });
+        if (name === 'lyrics') setTimeout(renderLyrics, 30);
+        return;
+      }
+      var mode = e.target.closest('[data-audio-mode]');
+      if (mode) { setMode(mode.getAttribute('data-audio-mode')); return; }
+      var item = e.target.closest('.mv-item[data-i]');
+      if (item) { selectCandidate(state.candidates[Number(item.getAttribute('data-i'))]); return; }
+      var q = e.target.closest('.mv-q-menu button[data-q]');
+      if (q) {
+        var label = q.getAttribute('data-q');
+        var found = state.qualities.filter(function (x) { return x.q === label; })[0];
+        $('.mv-q-menu', layer).classList.remove('show');
+        if (found && found.url) {
+          state.quality = label;
+          renderQualities();
+          var v = video();
+          var t = v ? v.currentTime : 0;
+          attachURL(found.url, true);
+          if (v) v.currentTime = t;
+        } else if (state.current && state.source === 'netease') {
+          setLoading(true, '正在切换清晰度');
+          ncmResolve(state.current, found && found.br).then(function (r) {
+            state.qualities = r.qualities;
+            state.quality = label;
+            renderQualities();
+            attachURL(r.url, true);
+            setLoading(false);
+          }).catch(function () { setLoading(false); toast('该清晰度暂不可用'); });
+        }
+        return;
+      }
+      var qmenu = e.target.closest('[data-act="qmenu"]');
+      if (qmenu) { $('.mv-q-menu', layer).classList.toggle('show'); return; }
+      var retry = e.target.closest('[data-act="retry"]');
+      if (retry) { loadSource(state.source); return; }
+      var sw = e.target.closest('[data-act="switch-source"]');
+      if (sw) { loadSource(sw.getAttribute('data-s')); return; }
+      var full = e.target.closest('[data-act="full"]');
+      if (full) {
+        var stage = $('.mv-stage', layer);
+        var v = video();
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (stage.requestFullscreen) stage.requestFullscreen();
+        else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+        return;
+      }
+      var toggle = e.target.closest('[data-act="toggle"]');
+      if (toggle) {
+        var v0 = video();
+        if (!v0) return;
+        if (v0.paused) {
+          if (state.mode === 'follow' && audio && audio.paused) audio.play().catch(function () {});
+          v0.play().catch(function () {});
+        } else { v0.pause(); if (state.mode === 'follow' && audio) audio.pause(); }
+        return;
+      }
+      var back = e.target.closest('[data-act="prev"]');
+      if (back) { seekTo(currentMs() - 10); return; }
+      var fwd = e.target.closest('[data-act="next"]');
+      if (fwd) { seekTo(currentMs() + 10); return; }
+      if (e.target === video()) {
+        var stage = $('.mv-stage', layer);
+        stage.classList.toggle('hide-ui');
+        clearTimeout(state.controlsTimer);
+        state.controlsTimer = setTimeout(function () { stage.classList.remove('hide-ui'); }, 2200);
+      }
+    });
+    var range = $('.mv-seek input', layer);
+    range.addEventListener('input', function () {
+      var d = duration();
+      seekTo((Number(range.value) / 1000) * d);
+    });
+    var v = video();
+    v.addEventListener('play', function () {
+      setPlayingUI(true);
+      if (state.mode === 'mv' && audio && !audio.paused) audio.pause();
+      if (lyricPlayer) { try { lyricPlayer.resume(); } catch (e) {} }
+    });
+    v.addEventListener('pause', function () { setPlayingUI(false); if (lyricPlayer) { try { lyricPlayer.pause(); } catch (e) {} } });
+    v.addEventListener('loadedmetadata', updateProgress);
+    v.addEventListener('timeupdate', updateProgress);
+    v.addEventListener('ended', function () { setPlayingUI(false); });
+    v.addEventListener('error', function () {
+      if (!state.current) return;
+      setLoading(false);
+      toast('当前视频地址加载失败，可换版本或来源');
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!layer.classList.contains('show')) return;
+      if (e.key === 'Escape') closeLayer();
+      if (e.key === ' ' && e.target.tagName !== 'INPUT') { e.preventDefault(); var b = $('.mv-play-btn', layer); if (b) b.click(); }
+    });
+    document.addEventListener('click', function (e) {
+      if (!layer.classList.contains('show')) return;
+      if (!e.target.closest('.mv-quality')) $('.mv-q-menu', layer).classList.remove('show');
+    });
+    if (audio) {
+      audio.addEventListener('play', function () {
+        if (layer.classList.contains('show') && state.mode === 'mv') {
+          var vv = video();
+          if (vv && !vv.paused) vv.pause();
+        }
+      });
+    }
+    if (App.on) {
+      App.on('song', function (s) { if (layer.classList.contains('show') && s) openLayer(s, true); });
+    }
+  }
+
+  function openLayer(song, keepOpen) {
+    if (!song) { toast('先播放一首歌'); return; }
+    if (!layer) build();
+    state.song = song;
+    state.mode = 'mv';
+    state.candidates = [];
+    state.current = null;
+    state.qualities = [];
+    state.lyrics = [];
+    layer.classList.add('show');
+    layer.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    $all('[data-audio-mode]', layer).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-audio-mode') === 'mv'); });
+    $all('.mv-pane', layer).forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === 'versions'); });
+    $all('.mv-tabs button', layer).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === 'versions'); });
+    $('#mvSideTitle', layer).textContent = song.name || '当前歌曲';
+    $('#mvSideArtist', layer).textContent = song.artist || '';
+    $('.mv-cover', layer).src = song.cover || '';
+    renderHeader();
+    renderCandidates();
+    renderQualities();
+    loadLyrics(song);
+    loadSource((song.src === 'qq') ? 'qq' : storedSource());
+    if (audio && !audio.paused && state.mode === 'mv') audio.pause();
+    cancelAnimationFrame(rafId);
+    lastFrame = 0;
+    rafId = requestAnimationFrame(loop);
+  }
+  function closeLayer() {
+    if (!layer) return;
+    layer.classList.remove('show');
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    var v = video();
+    if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
+    if (lyricPlayer) { try { lyricPlayer.pause(); } catch (e) {} }
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    seqToken++;
+  }
+
+  /* ---------------- 播放入口注入 ---------------- */
+  function injectEntry() {
+    if (!window.App) return;
+    var times = document.querySelector('#player .p-progress .times') || document.querySelector('#player .times');
+    if (times && !document.getElementById('fcMvEntry')) {
+      var b = document.createElement('button');
+      b.id = 'fcMvEntry';
+      b.type = 'button';
+      b.innerHTML = '<i></i>MV';
+      b.setAttribute('aria-label', '打开当前歌曲 MV');
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var s = App.current ? App.current() : null;
+        if (!s) { if (window.FluidMV) FluidMV.toast('先播放一首歌'); return; }
+        openLayer(s);
+      });
+      var pt = document.getElementById('ptOpen');
+      if (pt && pt.parentNode === times) times.insertBefore(b, pt); else times.appendChild(b);
+    }
+    var mini = document.getElementById('mini');
+    if (mini && !document.getElementById('fcMvMini')) {
+      var m = document.createElement('button');
+      m.id = 'fcMvMini';
+      m.type = 'button';
+      m.className = 'mbtn';
+      m.setAttribute('aria-label', 'MV');
+      m.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/></svg>';
+      m.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var s = App.current ? App.current() : null;
+        if (s) openLayer(s);
+      });
+      var next = document.getElementById('miniNext');
+      if (next && next.parentNode === mini) mini.insertBefore(m, next); else mini.appendChild(m);
+    }
+  }
+  var tries = 0;
+  var timer = setInterval(function () {
+    injectEntry();
+    tries++;
+    if (tries > 20 || (document.getElementById('fcMvEntry') && document.getElementById('fcMvMini'))) clearInterval(timer);
+  }, 700);
+  document.addEventListener('DOMContentLoaded', injectEntry);
+
+  window.FluidMV = { open: openLayer, close: closeLayer, toast: toast };
+})(window, document);
