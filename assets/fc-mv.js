@@ -28,6 +28,10 @@
     offset: 0,
     lyrics: [],
     seeking: false,
+    scrubbing: false,
+    previewTime: 0,
+    seekTarget: null,
+    seekTimer: 0,
     controlsTimer: 0
   };
 
@@ -612,20 +616,39 @@
   function seekTo(t) {
     t = Math.max(0, Number(t) || 0);
     var v = video();
-    if (v) { try { v.currentTime = t; } catch (e) {} }
+    state.seekTarget = t;
+    if (v) {
+      try { v.currentTime = t; } catch (e) {}
+    }
     updateProgress();
   }
-  function updateProgress() {
-    var v = video();
-    var t = currentMs(), d = duration();
+  function timeFromRangeValue(value) {
+    var d = duration();
+    return d ? (Number(value) / 1000) * d : 0;
+  }
+  function paintTime(t, d) {
     var range = $('.mv-seek input', layer);
-    if (range && document.activeElement !== range) {
-      range.value = d ? Math.min(100, t / d * 100) : 0;
-      range.style.setProperty('--p', (d ? Math.min(100, t / d * 100) : 0) + '%');
+    var pct = d ? Math.max(0, Math.min(100, t / d * 100)) : 0;
+    if (range) {
+      range.value = String(Math.round(pct * 10));
+      range.style.setProperty('--p', pct + '%');
     }
     var cur = $('.mv-time-cur', layer), all = $('.mv-time-all', layer);
     if (cur) cur.textContent = fmt(t);
     if (all) all.textContent = fmt(d);
+  }
+  function updateProgress() {
+    var v = video();
+    var d = duration();
+    var t;
+    if (state.scrubbing) {
+      t = state.previewTime || 0;
+    } else if (state.seekTarget != null) {
+      t = state.seekTarget;
+    } else {
+      t = currentMs();
+    }
+    paintTime(t, d);
   }
   var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z" fill="currentColor"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/></svg>';
@@ -1059,9 +1082,48 @@
       }
     });
     var range = $('.mv-seek input', layer);
+    var pointerScrub = false;
+    range.addEventListener('pointerdown', function () {
+      pointerScrub = true;
+      state.scrubbing = true;
+      state.previewTime = timeFromRangeValue(range.value);
+      clearTimeout(state.seekTimer);
+      pokeControls();
+    });
+    range.addEventListener('focus', function () {
+      if (!state.scrubbing) {
+        state.scrubbing = true;
+        state.previewTime = timeFromRangeValue(range.value);
+      }
+    });
     range.addEventListener('input', function () {
-      var d = duration();
-      seekTo((Number(range.value) / 1000) * d);
+      var t = timeFromRangeValue(range.value);
+      state.scrubbing = true;
+      state.previewTime = t;
+      paintTime(t, duration());
+      clearTimeout(state.seekTimer);
+      if (!pointerScrub) {
+        state.seekTimer = setTimeout(function () { seekTo(t); }, 90);
+      }
+    });
+    function commitScrub() {
+      if (!state.scrubbing) return;
+      var t = state.previewTime || timeFromRangeValue(range.value);
+      clearTimeout(state.seekTimer);
+      state.scrubbing = false;
+      pointerScrub = false;
+      seekTo(t);
+    }
+    range.addEventListener('change', commitScrub);
+    range.addEventListener('pointerup', commitScrub);
+    range.addEventListener('pointercancel', function () {
+      state.scrubbing = false;
+      pointerScrub = false;
+      state.seekTarget = null;
+      updateProgress();
+    });
+    range.addEventListener('blur', function () {
+      if (state.scrubbing && !pointerScrub) commitScrub();
     });
     var v = video();
     v.addEventListener('play', function () {
@@ -1071,8 +1133,8 @@
       if (audio && !audio.paused) audio.pause();
     });
     v.addEventListener('pause', function () { setPlayingUI(false); pokeControls(); });
-    v.addEventListener('loadedmetadata', function () { updateProgress(); });
-    v.addEventListener('seeked', function () { updateProgress(); });
+    v.addEventListener('loadedmetadata', function () { state.seekTarget = null; updateProgress(); });
+    v.addEventListener('seeked', function () { state.seekTarget = null; updateProgress(); });
     v.addEventListener('timeupdate', updateProgress);
     v.addEventListener('waiting', function () { setLoading(true, '缓冲中'); });
     v.addEventListener('canplay', function () { setLoading(false); });
