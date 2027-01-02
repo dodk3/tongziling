@@ -32,6 +32,9 @@
     previewTime: 0,
     seekTarget: null,
     seekTimer: 0,
+    seekAckTimer: 0,
+    seekToken: 0,
+    pointerId: null,
     controlsTimer: 0
   };
 
@@ -613,12 +616,27 @@
     var v = video();
     return (v && isFinite(v.duration) && v.duration) || (state.current && state.current.duration) || 0;
   }
+  function clearSeekAck() {
+    clearTimeout(state.seekAckTimer);
+    state.seekAckTimer = 0;
+  }
   function seekTo(t) {
     t = Math.max(0, Number(t) || 0);
     var v = video();
     state.seekTarget = t;
+    state.seekToken += 1;
+    var token = state.seekToken;
+    clearSeekAck();
     if (v) {
       try { v.currentTime = t; } catch (e) {}
+      /* 不能因 currentTime 同步跳到目标就解锁：部分内核随后还会抛出旧 timeupdate，
+         从而把进度条打回原位。只接受 seeked，或在兜底时间后强制释放。 */
+      state.seekAckTimer = setTimeout(function () {
+        if (token !== state.seekToken) return;
+        state.seekTarget = null;
+        clearSeekAck();
+        updateProgress();
+      }, 1500);
     }
     updateProgress();
   }
@@ -1082,49 +1100,76 @@
       }
     });
     var range = $('.mv-seek input', layer);
-    var pointerScrub = false;
-    range.addEventListener('pointerdown', function () {
-      pointerScrub = true;
+    function beginPointerScrub(e) {
+      if (e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return;
+      state.pointerId = e.pointerId;
       state.scrubbing = true;
       state.previewTime = timeFromRangeValue(range.value);
       clearTimeout(state.seekTimer);
+      clearSeekAck();
+      try { range.setPointerCapture(e.pointerId); } catch (err) {}
       pokeControls();
-    });
-    range.addEventListener('focus', function () {
-      if (!state.scrubbing) {
-        state.scrubbing = true;
-        state.previewTime = timeFromRangeValue(range.value);
-      }
-    });
-    range.addEventListener('input', function () {
+    }
+    function onRangeInput() {
       var t = timeFromRangeValue(range.value);
       state.scrubbing = true;
       state.previewTime = t;
       paintTime(t, duration());
       clearTimeout(state.seekTimer);
-      if (!pointerScrub) {
-        state.seekTimer = setTimeout(function () { seekTo(t); }, 90);
+      /* 触摸/鼠标拖动过程中只刷新预览，松手才 seek；键盘操作短防抖提交。 */
+      if (state.pointerId == null) {
+        state.seekTimer = setTimeout(function () {
+          state.scrubbing = false;
+          seekTo(t);
+        }, 120);
       }
-    });
-    function commitScrub() {
-      if (!state.scrubbing) return;
+    }
+    function finishPointerScrub(e) {
+      if (!state.scrubbing && state.pointerId == null) return;
+      if (e && e.pointerId != null && state.pointerId != null && e.pointerId !== state.pointerId) return;
       var t = state.previewTime || timeFromRangeValue(range.value);
       clearTimeout(state.seekTimer);
       state.scrubbing = false;
-      pointerScrub = false;
+      state.pointerId = null;
+      try { if (e && e.pointerId != null && range.hasPointerCapture(e.pointerId)) range.releasePointerCapture(e.pointerId); } catch (err) {}
       seekTo(t);
+      pokeControls();
     }
-    range.addEventListener('change', commitScrub);
-    range.addEventListener('pointerup', commitScrub);
-    range.addEventListener('pointercancel', function () {
+    function cancelPointerScrub(e) {
+      clearTimeout(state.seekTimer);
       state.scrubbing = false;
-      pointerScrub = false;
+      state.pointerId = null;
       state.seekTarget = null;
+      clearSeekAck();
+      if (e && e.pointerId != null) {
+        try { if (range.hasPointerCapture(e.pointerId)) range.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
       updateProgress();
+    }
+    range.addEventListener('pointerdown', beginPointerScrub);
+    range.addEventListener('input', onRangeInput);
+    range.addEventListener('change', function () {
+      if (state.pointerId != null) return; /* pointerup 已提交，避免 change 二次 seek */
+      clearTimeout(state.seekTimer);
+      var t = timeFromRangeValue(range.value);
+      state.scrubbing = false;
+      seekTo(t);
     });
+    range.addEventListener('pointerup', finishPointerScrub);
+    range.addEventListener('pointercancel', cancelPointerScrub);
     range.addEventListener('blur', function () {
-      if (state.scrubbing && !pointerScrub) commitScrub();
+      if (state.pointerId == null && state.scrubbing) {
+        clearTimeout(state.seekTimer);
+        state.scrubbing = false;
+        seekTo(state.previewTime || timeFromRangeValue(range.value));
+      }
     });
+    window.addEventListener('pointerup', function (e) {
+      if (state.scrubbing && state.pointerId != null && e.pointerId === state.pointerId) finishPointerScrub(e);
+    }, true);
+    window.addEventListener('pointercancel', function (e) {
+      if (state.scrubbing && state.pointerId != null && e.pointerId === state.pointerId) cancelPointerScrub(e);
+    }, true);
     var v = video();
     v.addEventListener('play', function () {
       setPlayingUI(true);
@@ -1133,8 +1178,12 @@
       if (audio && !audio.paused) audio.pause();
     });
     v.addEventListener('pause', function () { setPlayingUI(false); pokeControls(); });
-    v.addEventListener('loadedmetadata', function () { state.seekTarget = null; updateProgress(); });
-    v.addEventListener('seeked', function () { state.seekTarget = null; updateProgress(); });
+    v.addEventListener('loadedmetadata', function () { updateProgress(); });
+    v.addEventListener('seeked', function () {
+      state.seekTarget = null;
+      clearSeekAck();
+      updateProgress();
+    });
     v.addEventListener('timeupdate', updateProgress);
     v.addEventListener('waiting', function () { setLoading(true, '缓冲中'); });
     v.addEventListener('canplay', function () { setLoading(false); });

@@ -146,3 +146,35 @@
   .mv-controls{bottom:10px}
   .mv-title small{display:none}
 }
+
+/* V158：拖动热区、触控尺寸与沉浸层级优化 */
+.mv-video{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mv-title b,.mv-title small{text-shadow:0 2px 12px rgba(0,0,0,.55)}
+.mv-seek{padding:13px 0;margin:-13px 1px;touch-action:pan-x}
+.mv-seek input{height:30px;touch-action:pan-x}
+.mv-seek input::-webkit-slider-runnable-track{height:5px}
+.mv-seek input::-webkit-slider-thumb{width:15px;height:15px;margin-top:-5px;box-shadow:0 3px 14px rgba(0,0,0,.55)}
+.mv-seek input::-moz-range-track,.mv-seek input::-moz-range-progress{height:5px}
+.mv-seek input::-moz-range-thumb{width:15px;height:15px}
+.mv-controls{min-height:54px;gap:10px;border-radius:22px;background:rgba(8,10,18,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.mv-ctl-play{width:38px;height:38px;flex-basis:38px}
+.mv-pill-btn{height:38px;border-radius:14px}
+.mv-full-btn{width:38px;padding:0!important;display:grid;place-items:center}
+.mv-stage.hide-ui{cursor:none}
+.mv-stage.hide-ui .mv-video{cursor:none}
+@media(max-width:560px){
+  .mv-controls{min-height:52px;padding:8px 10px;gap:8px}
+  .mv-time{font-size:10.5px}
+  .mv-top{padding-top:calc(10px + env(safe-area-inset-top))}
+  .mv-round-btn{width:40px;height:40px;flex-basis:40px}
+  .mv-source button{height:32px}
+}
+@media(orientation:landscape) and (max-height:560px){
+  .mv-controls{min-height:46px;padding:6px 10px}
+  .mv-seek{padding:10px 0;margin:-10px 1px}
+  .mv-ctl-play{width:34px;height:34px;flex-basis:34px}
+  .mv-pill-btn{height:34px}
+}
+@media(prefers-reduced-motion:reduce){
+  #fcMvLayer,.mv-top,.mv-controls,.mv-center-play,.mv-scrim{transition:none!important}
+}
