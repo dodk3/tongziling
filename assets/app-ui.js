@@ -3211,6 +3211,17 @@
     renderHome();
     paintSearch();
 
+    /* 首屏 DOM 与基础事件已就绪，启动页可以在最短展示后淡出，不必等待图片/接口 */
+    try {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          window.dispatchEvent(new Event('fc:app-ready'));
+        });
+      });
+    } catch (e) {
+      setTimeout(function () { window.dispatchEvent(new Event('fc:app-ready')); }, 0);
+    }
+
     var h = (location.hash || '').replace(/^#/, '');
     var m = h.match(/view=(\w+)/);
     var p = h.match(/playlist=(\w+)/);
