@@ -35,6 +35,7 @@ body.fc-shelter-open #player,
 body.fc-shelter-open .tabbar,
 body.fc-shelter-open #mini,
 body.fc-shelter-open #fv14,
+body.fc-shelter-open #fcStage,
 body.fc-shelter-open .fc-fw,
 body.fc-shelter-open #fcMvLayer{visibility:hidden!important}
 @media(prefers-reduced-motion:reduce){#fcShelterLayer{transition:none}}
