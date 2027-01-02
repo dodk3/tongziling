@@ -57,7 +57,7 @@ body.fv14-open { overflow: hidden; }
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: 44px 1fr auto;
+  grid-template-columns: 44px 1fr;
   align-items: center;
   gap: 10px;
   padding: max(14px, env(safe-area-inset-top)) 16px 4px;
@@ -82,6 +82,7 @@ body.fv14-open { overflow: hidden; }
   text-overflow: ellipsis;
 }
 .fv-switch {
+  justify-self: end;
   display: flex;
   padding: 3px;
   border-radius: 999px;
@@ -417,6 +418,7 @@ body.fv14-open { overflow: hidden; }
   overflow: hidden;
 }
 .fv-lyric.is-empty { color: var(--fv-faint); }
+.fv-lyric:empty { display: none; }
 
 .fv-lrc {
   flex: 1 1 auto;
@@ -568,7 +570,7 @@ body.fv14-open { overflow: hidden; }
 @keyframes fv-spin { to { transform: rotate(360deg); } }
 
 @media (min-width: 820px) {
-  .fv-top { padding: 22px 34px 0; grid-template-columns: 48px 1fr auto; }
+  .fv-top { padding: 22px 34px 0; grid-template-columns: 48px 1fr; }
   .fv-main {
     height: calc(100% - 76px);
     display: grid;

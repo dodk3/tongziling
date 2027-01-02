@@ -192,7 +192,6 @@
         '<button class="fv-icon fv-back" type="button" aria-label="收起黑胶播放器">' +
           '<svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>' +
         '</button>' +
-        '<div class="fv-source">FLUID VINYL · V1</div>' +
         '<div class="fv-switch" role="tablist" aria-label="播放器样式切换">' +
           '<button type="button" data-fv-style="vinyl" class="on">黑胶 V1</button>' +
           '<button type="button" data-fv-style="classic">原版</button>' +
@@ -221,10 +220,8 @@
               '<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9-9c-1.2-2.8.7-6 3.8-6 2 0 3.4 1.1 4.2 2.4C11.8 7.1 13.2 6 15.2 6c3.1 0 5 3.2 3.8 6-2 4.5-7 9-7 9Z"/></svg>' +
             '</button>' +
           '</div>' +
-          '<div class="fv-badges"><span class="fv-src">Fluid Cloud</span><span>黑胶 V1</span><span>实时同步</span></div>' +
-          '<div class="fv-lyric is-empty">播放后显示当前歌词</div>' +
+          '<div class="fv-lyric is-empty"></div>' +
           '<div class="fv-lrc" hidden>' +
-            '<div class="fv-lrc-head"><b>歌词</b><button type="button" class="fv-amll-link">AMLL 歌词舞台 ↗</button></div>' +
             '<div class="fv-lrc-scroll"></div>' +
           '</div>' +
           '<div class="fv-progress">' +
@@ -266,7 +263,6 @@
       updateLoop();
     });
     $('.fv-lrc-toggle', root).addEventListener('click', toggleLyrics);
-    $('.fv-amll-link', root).addEventListener('click', openAmll);
 
     var range = $('.fv-range', root);
     range.addEventListener('pointerdown', function () { seeking = true; });
@@ -353,7 +349,7 @@
       lyricSig = sig;
       lyricIdxState = -2;
       if (!list.length) {
-        box.innerHTML = '<div class="fv-lrc-empty">纯音乐，请欣赏</div>';
+        box.innerHTML = '';
       } else {
         box.innerHTML = list.map(function (l, i) {
           return '<button type="button" class="fv-lrc-line" data-i="' + i + '" data-t="' + (Number(l.t) || 0) + '">' +
@@ -391,7 +387,7 @@
     if (force || txt !== lastLyricText) {
       lastLyricText = txt;
       var box = $('.fv-lyric', root);
-      box.textContent = txt || '纯音乐，请欣赏';
+      box.textContent = txt || '';
       box.classList.toggle('is-empty', !txt);
     }
     if (!$('.fv-lrc', root).hidden) renderLyrics(false);
@@ -403,7 +399,6 @@
     var url = coverUrl(s);
     $('.fv-title h2', root).textContent = s.name || '未播放';
     $('.fv-title p', root).textContent = s.artist || s.singer || '选一首歌开始';
-    $('.fv-src', root).textContent = sourceName(s);
     $('.fv-sleeve-title', root).textContent = s.name || 'Fluid Cloud';
     $('.fv-label b', root).textContent = s.name || 'Fluid';
 
