@@ -124,6 +124,7 @@
     bg: null, bgCtx: null, fg: null, fgCtx: null, trail: null, tctx: null,
     w: 0, h: 0, dpr: 1, horizon: 0,
     parts: [], rockets: [], sparks: [], smokes: [], flashes: [], stars: [], meteors: [], rings: [],
+    liveWindows: [], beacons: [], traffic: [],
     sprites: {}, smokeSprites: {},
     raf: 0, lastFrame: 0, lastAuto: 0, lastUI: 0, count: 0,
     auto: true, type: 'all', low: false, startedAt: 0, seed: 2027, nextTextAt: 0
@@ -340,6 +341,9 @@
     var w = FW.w, h = FW.h, b = FW.bgCtx, f = FW.fgCtx;
     var horizon = Math.round(h * (w > h * 1.25 ? 0.76 : 0.77));
     FW.horizon = horizon;
+    FW.liveWindows = [];
+    FW.beacons = [];
+    FW.traffic = [];
     b.clearRect(0, 0, w, h);
     f.clearRect(0, 0, w, h);
     /* 夜空纵深渐变 */
@@ -486,9 +490,11 @@
       /* 屋顶结构 */
       if (rnd() < 0.34) f.fillRect(x + nbw * 0.2, top - 3.5, nbw * 0.6, 3.5);
       if (rnd() < 0.25) {
+        var beaconY = top - 12 - rnd() * 8;
         f.fillRect(x + nbw * 0.48, top - 11 - rnd() * 9, 1.4, 14);
         f.fillStyle = 'rgba(255,80,96,.75)';
-        f.beginPath(); f.arc(x + nbw * 0.48 + 0.7, top - 12 - rnd() * 8, 1.1, 0, 6.2832); f.fill();
+        f.beginPath(); f.arc(x + nbw * 0.48 + 0.7, beaconY, 1.1, 0, 6.2832); f.fill();
+        FW.beacons.push({ x: x + nbw * 0.48 + 0.7, y: beaconY, phase: rnd() * 6.2832 });
       }
       var cols = Math.max(2, Math.floor(nbw / 7.5));
       var rows = Math.max(2, Math.floor(nbh / 9));
@@ -498,12 +504,21 @@
           var wx = x + 4 + c * ((nbw - 8) / cols);
           var wy = top + 6 + r * 8.5;
           if (wy > horizon - 3) continue;
-          if (rnd() < 0.74) {
-            f.fillStyle = 'rgba(255,205,142,' + (0.3 + rnd() * 0.52).toFixed(3) + ')';
-          } else {
-            f.fillStyle = 'rgba(155,205,255,' + (0.22 + rnd() * 0.4).toFixed(3) + ')';
-          }
+          var warm = rnd() < 0.74;
+          var winA = warm ? (0.3 + rnd() * 0.52) : (0.22 + rnd() * 0.4);
+          f.fillStyle = warm
+            ? 'rgba(255,205,142,' + winA.toFixed(3) + ')'
+            : 'rgba(155,205,255,' + winA.toFixed(3) + ')';
           f.fillRect(wx, wy, 2.1, 2.7);
+          if (rnd() < (FW.low ? 0.08 : 0.15)) {
+            FW.liveWindows.push({
+              x: wx, y: wy, w: 2.1, h: 2.7,
+              rgb: warm ? '255,214,158' : '176,214,255',
+              a: 0.35 + rnd() * 0.45,
+              phase: rnd() * 6.2832,
+              speed: 0.00045 + rnd() * 0.0011
+            });
+          }
         }
       }
       x += nbw + 1 + rnd() * 7;
@@ -543,6 +558,64 @@
     f.beginPath(); f.arc(tx, tb - 124, 1.7, 0, 6.2832); f.fill();
     f.fillStyle = 'rgba(255,209,102,.6)';
     f.fillRect(tx - 2.4, tb - 66, 4.8, 1.4);
+
+    /* 岸线车流：用时间驱动循环，不改动建筑剪影主画布。 */
+    f.fillStyle = 'rgba(255,170,110,.10)';
+    f.fillRect(0, horizon - 1, w, 1);
+    var carN = FW.low ? 4 : 9;
+    FW.traffic = [];
+    for (var ci = 0; ci < carN; ci++) {
+      var dir = rnd() < 0.5 ? -1 : 1;
+      FW.traffic.push({
+        offset: rnd() * (w + 180),
+        speed: 0.018 + rnd() * 0.035,
+        dir: dir,
+        len: 10 + rnd() * 22,
+        y: horizon - 1.4 - rnd() * 1.2,
+        rgb: dir > 0 ? '255,232,190' : '255,82,96'
+      });
+    }
+  }
+  function drawCityLife(ctx, now, w, horizon) {
+    if (!FW.liveWindows.length && !FW.beacons.length && !FW.traffic.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (var i = 0; i < FW.liveWindows.length; i++) {
+      var win = FW.liveWindows[i];
+      var pulse = 0.5 + 0.5 * Math.sin(now * win.speed + win.phase);
+      var alpha = win.a * (0.34 + 0.66 * pulse);
+      if (alpha < 0.03) continue;
+      ctx.fillStyle = 'rgba(' + win.rgb + ',' + alpha.toFixed(3) + ')';
+      ctx.fillRect(win.x, win.y, win.w, win.h);
+    }
+
+    for (var b = 0; b < FW.beacons.length; b++) {
+      var beacon = FW.beacons[b];
+      var blink = Math.pow(Math.max(0, Math.sin(now * 0.0022 + beacon.phase)), 4);
+      if (blink > 0.02) drawGlow(ctx, beacon.x, beacon.y, 4.5 + blink * 4, '255,80,96', 0.18 + blink * 0.55);
+    }
+
+    var span = w + 180;
+    for (var c = 0; c < FW.traffic.length; c++) {
+      var car = FW.traffic[c];
+      var raw = (car.offset + now * car.speed * car.dir) % span;
+      if (raw < 0) raw += span;
+      var x = raw - 90;
+      var tailX = x - car.dir * car.len;
+      var grad = ctx.createLinearGradient(tailX, car.y, x, car.y);
+      grad.addColorStop(0, 'rgba(' + car.rgb + ',0)');
+      grad.addColorStop(1, 'rgba(' + car.rgb + ',.42)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(tailX, car.y);
+      ctx.lineTo(x, car.y);
+      ctx.stroke();
+      drawGlow(ctx, x, car.y, 3.2, car.rgb, 0.34);
+    }
+
+    ctx.restore();
   }
   function updateFwCount() {
     var c = $('#fcFwCount'); if (c) c.textContent = '已燃放 ' + FW.count;
@@ -1204,6 +1277,7 @@
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.drawImage(FW.fg, 0, 0, w, h);
+    drawCityLife(ctx, now, w, horizon);
   }
   function fwLoop(now) {
     if (!FW.open) { FW.raf = 0; return; }
