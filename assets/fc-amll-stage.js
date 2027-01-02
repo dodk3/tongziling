@@ -286,7 +286,7 @@
       el.style.height = '100%';
       host.appendChild(el);
       if (amllPlayer.setAlignAnchor) amllPlayer.setAlignAnchor('center');
-      if (amllPlayer.setAlignPosition) amllPlayer.setAlignPosition(0.44);
+      if (amllPlayer.setAlignPosition) amllPlayer.setAlignPosition(0.42);
       if (amllPlayer.setWordFadeWidth) amllPlayer.setWordFadeWidth(0.5);
       if (amllPlayer.setEnableBlur) amllPlayer.setEnableBlur(true);
       if (amllPlayer.setEnableScale) amllPlayer.setEnableScale(true);
@@ -466,18 +466,20 @@
         '</button>' +
       '</header>' +
       '<main class="fcs-main">' +
-        '<div class="fcs-cover-wrap">' +
-          '<div class="fcs-cover-halo"></div>' +
-          '<div class="fcs-cover">' +
-            '<img class="fcs-cover-img" alt="专辑封面">' +
-            '<span class="fcs-cover-ph">♪</span>' +
-            '<span class="fcs-cover-shine"></span>' +
-          '</div>' +
-          '<div class="fcs-cover-badge"><i></i><span data-fcs-source>Fluid Cloud</span></div>' +
-        '</div>' +
         '<div class="fv-info fcs-info">' +
-          '<div class="fv-title-row fcs-title-row">' +
-            '<div class="fcs-title"><h2>未播放</h2><p>选一首歌开始</p></div>' +
+          '<div class="fcs-headrow">' +
+            '<div class="fcs-cover-wrap">' +
+              '<div class="fcs-cover-halo"></div>' +
+              '<div class="fcs-cover">' +
+                '<img class="fcs-cover-img" alt="专辑封面">' +
+                '<span class="fcs-cover-ph">♪</span>' +
+                '<span class="fcs-cover-shine"></span>' +
+              '</div>' +
+              '<div class="fcs-cover-badge"><i></i><span data-fcs-source>Fluid Cloud</span></div>' +
+            '</div>' +
+            '<div class="fv-title-row fcs-title-row">' +
+              '<div class="fcs-title"><h2>未播放</h2><p>选一首歌开始</p></div>' +
+            '</div>' +
           '</div>' +
           '<div class="fcs-lyric-shell">' +
             '<div class="fcs-lyric-host" id="fcsLyricHost"></div>' +
@@ -489,21 +491,27 @@
               '<div class="fcs-times"><span class="fcs-cur">00:00</span><span class="fcs-dur">00:00</span></div>' +
             '</div>' +
             '<div class="fcs-controls">' +
-              '<button class="fcs-ctl fcs-loop" type="button" aria-label="循环模式" title="循环模式">' +
-                '<svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>' +
-              '</button>' +
-              '<button class="fcs-ctl fcs-prev" type="button" aria-label="上一首">' +
-                '<svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg>' +
-              '</button>' +
-              '<button class="fcs-play" type="button" aria-label="播放或暂停">' +
-                '<svg viewBox="0 0 24 24"><path class="fcs-play-icon" d="M8 5v14l11-7z"/></svg>' +
-              '</button>' +
-              '<button class="fcs-ctl fcs-next" type="button" aria-label="下一首">' +
-                '<svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg>' +
-              '</button>' +
-              '<button class="fcs-ctl fcs-tool" type="button" aria-label="播放工具" title="播放工具">' +
-                '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>' +
-              '</button>' +
+              '<div class="fcs-side">' +
+                '<button class="fcs-ctl fcs-loop" type="button" aria-label="循环模式" title="循环模式">' +
+                  '<svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>' +
+                '</button>' +
+              '</div>' +
+              '<div class="fcs-mid">' +
+                '<button class="fcs-ctl fcs-prev" type="button" aria-label="上一首">' +
+                  '<svg viewBox="0 0 24 24"><path d="M7 6h2.4v12H7zM19 6.2 9.6 12 19 17.8z"/></svg>' +
+                '</button>' +
+                '<button class="fcs-play" type="button" aria-label="播放或暂停">' +
+                  '<svg viewBox="0 0 24 24"><path class="fcs-play-icon" d="M8 5v14l11-7z"/></svg>' +
+                '</button>' +
+                '<button class="fcs-ctl fcs-next" type="button" aria-label="下一首">' +
+                  '<svg viewBox="0 0 24 24"><path d="M14.6 6H17v12h-2.4zM5 6.2 14.4 12 5 17.8z"/></svg>' +
+                '</button>' +
+              '</div>' +
+              '<div class="fcs-side end">' +
+                '<button class="fcs-ctl fcs-tool" type="button" aria-label="播放工具" title="播放工具">' +
+                  '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>' +
+                '</button>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -717,7 +725,7 @@
     setupBg(mode, lastCoverUrl);
     var p = ensureLyricPlayer();
     if (p) {
-      if (p.setAlignPosition) { try { p.setAlignPosition(meta.align); } catch (e) {} }
+      if (p.setAlignPosition) { try { p.setAlignPosition(0.42); } catch (e) {} }
       requestAnimationFrame(function () {
         try {
           if (p.onResize) p.onResize();
