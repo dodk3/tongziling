@@ -243,24 +243,11 @@
           '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="fv-sheet-mask" hidden>' +
-        '<div class="fv-sheet" role="dialog" aria-modal="true" aria-label="播放器样式选择">' +
-          '<div class="fv-sheet-grip"></div>' +
-          '<div class="fv-sheet-title">播放器样式</div>' +
-          '<button type="button" class="fv-sheet-item" data-style="classic"><b>原版播放器</b><span>保留现有歌词、评论和全部控制</span></button>' +
-          '<button type="button" class="fv-sheet-item" data-style="vinyl-v14"><b>黑胶</b><span>唱机场景与应用内歌词</span></button>' +
-          '<button type="button" class="fv-sheet-item" data-style="fireworks"><b>烟花播放器</b><span>城市烟花沉浸播放场景</span></button>' +
-        '</div>' +
       '</div>';
     document.body.appendChild(root);
 
     $('.fv-back', root).addEventListener('click', switchToClassic);
-    $('.fv-style-open', root).addEventListener('click', function () { setSheet(true); });
-    $('.fv-sheet-mask', root).addEventListener('click', function (e) {
-      if (e.target === $('.fv-sheet-mask', root) || e.target.closest('.fv-sheet-grip')) setSheet(false);
-      var item = e.target.closest('[data-style]');
-      if (item) selectStyle(item.dataset.style);
-    });
+    $('.fv-style-open', root).addEventListener('click', openStyleCenter);
 
     $('.fv-play', root).addEventListener('click', function () { if (App.toggle) App.toggle(); });
     $('.fv-prev', root).addEventListener('click', function () { if (App.prev) App.prev(); });
@@ -489,27 +476,18 @@
     }
   }
 
-  function setSheet(open) {
-    var root = $('#fv14'); if (!root) return;
-    var mask = $('.fv-sheet-mask', root);
-    if (!mask) return;
-    mask.hidden = !open;
-    root.classList.toggle('sheet-open', open);
-    if (open) updateStyleSheet();
-  }
-
   function styleLabel(mode) {
     return mode === CLASSIC ? '原版' : mode === FIREWORKS ? '烟花' : '黑胶';
   }
 
-  function updateStyleSheet() {
+  function syncStyleLabel() {
     var root = $('#fv14'); if (!root) return;
-    var mode = pref();
     var name = $('[data-style-name]', root);
-    if (name) name.textContent = styleLabel(mode);
-    $all('.fv-sheet-item', root).forEach(function (b) {
-      b.classList.toggle('on', b.dataset.style === mode);
-    });
+    if (name) name.textContent = styleLabel(pref());
+  }
+
+  function openStyleCenter() {
+    if (window.FluidStyleCenter && FluidStyleCenter.open) FluidStyleCenter.open();
   }
 
   function closeFireworks() {
@@ -525,18 +503,22 @@
   }
 
   function selectStyle(mode) {
+    if (mode !== CLASSIC && mode !== VINYL && mode !== FIREWORKS) mode = CLASSIC;
     setPref(mode);
-    setSheet(false);
-    updateStyleSheet();
-    if (mode === CLASSIC) {
-      switchToClassic();
-    } else if (mode === FIREWORKS) {
-      hide();
+    syncStyleLabel();
+    /* 先点亮目标场景、再收起旧场景，切换过程中不露出空白页 */
+    if (mode === FIREWORKS) {
       openFireworks();
-    } else {
-      closeFireworks();
-      show();
+      hide();
+      return;
     }
+    if (mode === CLASSIC) {
+      closeFireworks();
+      hide();
+      return;
+    }
+    closeFireworks();
+    show();
   }
 
   function frame(now) {
@@ -553,7 +535,7 @@
   function show() {
     var root = $('#fv14'); if (!root) return;
     closeFireworks();
-    updateStyleSheet();
+    syncStyleLabel();
     root.classList.add('show');
     root.setAttribute('aria-hidden', 'false');
     document.body.classList.add('fv14-open');
@@ -569,7 +551,6 @@
 
   function hide() {
     var root = $('#fv14'); if (!root) return;
-    setSheet(false);
     root.classList.remove('show', 'lyrics-open');
     root.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('fv14-open');
@@ -611,10 +592,7 @@
     btn.type = 'button';
     btn.className = 'fv14-entry';
     btn.textContent = '播放样式';
-    btn.addEventListener('click', function () {
-      setPref(VINYL);
-      show();
-    });
+    btn.addEventListener('click', function () { openStyleCenter(); });
     top.insertBefore(btn, top.firstChild);
   }
 
@@ -666,7 +644,9 @@
     window.FluidVinylV14 = {
       show: function () { setPref(VINYL); show(); },
       hide: hide,
-      toggle: function () { $('#fv14.show') ? hide() : show(); }
+      toggle: function () { $('#fv14.show') ? hide() : show(); },
+      selectStyle: selectStyle,
+      currentStyle: pref
     };
   }
 
