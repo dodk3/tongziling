@@ -1,0 +1,446 @@
+/* Fluid Cloud V14 · 全站布局密度层
+   只优化现有首页 / 搜索 / 歌单 / 我的 / 桌面外壳，不改变页面场景、DOM 业务结构和播放内核。 */
+
+html[data-skin="std"] {
+  --fc14-radius-lg: 28px;
+  --fc14-radius-md: 20px;
+  --fc14-ease: cubic-bezier(.2, .8, .2, 1);
+  --fc14-line: color-mix(in srgb, var(--txt) 9%, transparent);
+  --fc14-line-strong: color-mix(in srgb, var(--txt) 14%, transparent);
+  --fc14-hover: color-mix(in srgb, var(--txt) 5%, transparent);
+  --fc14-glow: color-mix(in srgb, var(--acc) 24%, transparent);
+}
+
+html[data-skin="std"] ::selection {
+  background: color-mix(in srgb, var(--acc) 28%, transparent);
+}
+
+html[data-skin="std"] button:focus-visible,
+html[data-skin="std"] input:focus-visible,
+html[data-skin="std"] [tabindex]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--acc) 72%, white);
+  outline-offset: 2px;
+}
+
+/* 顶栏：更轻的品牌层级 */
+html[data-skin="std"] .hd {
+  min-height: 58px;
+}
+html[data-skin="std"] .brand {
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+html[data-skin="std"] .brand .dot {
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--acc) 13%, transparent), 0 0 18px var(--fc14-glow);
+}
+html[data-skin="std"] .brand small {
+  border-radius: 999px;
+  padding: 3px 7px;
+  letter-spacing: .08em;
+  font-weight: 850;
+}
+html[data-skin="std"] .hbtn,
+html[data-skin="std"] #btnLogin,
+html[data-skin="std"] .avatar {
+  transition: transform .18s var(--fc14-ease), background .18s var(--fc14-ease), border-color .18s var(--fc14-ease);
+}
+@media (hover: hover) {
+  html[data-skin="std"] .hbtn:hover,
+  html[data-skin="std"] #btnLogin:hover,
+  html[data-skin="std"] .avatar:hover {
+    transform: translateY(-1px);
+    border-color: var(--fc14-line-strong);
+  }
+}
+
+/* 首页 Hero：保持原结构，只增加层次和留白 */
+html[data-skin="std"] #v-home .hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 3vw, 30px);
+  border-radius: var(--fc14-radius-lg) !important;
+  isolation: isolate;
+}
+html[data-skin="std"] #v-home .hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 58%;
+  height: 180%;
+  right: -12%;
+  top: -70%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 60%, color-mix(in srgb, var(--acc) 24%, transparent), transparent 58%),
+    radial-gradient(circle at 72% 42%, color-mix(in srgb, var(--acc2) 18%, transparent), transparent 56%);
+  filter: blur(18px);
+  transform: rotate(-8deg);
+}
+html[data-skin="std"] #v-home .hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, #fff 8%, transparent);
+  border-radius: inherit;
+  mask: linear-gradient(135deg, #000, transparent 42%);
+}
+html[data-skin="std"] #hiTitle {
+  font-size: clamp(28px, 5vw, 46px) !important;
+  line-height: 1.06 !important;
+  letter-spacing: -.045em !important;
+  font-weight: 950 !important;
+}
+html[data-skin="std"] #hiSub {
+  margin-top: 10px !important;
+  font-size: 13.5px !important;
+  line-height: 1.65 !important;
+}
+html[data-skin="std"] #v-home .hero .miniplay {
+  margin-top: 18px;
+  border-radius: 18px;
+  padding: 11px 13px;
+  transition: transform .18s var(--fc14-ease), border-color .18s var(--fc14-ease), background .18s var(--fc14-ease);
+}
+@media (hover: hover) {
+  html[data-skin="std"] #v-home .hero .miniplay:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--acc) 34%, var(--line));
+  }
+}
+
+/* 分区标题：去掉 V13 误套在标题行上的整块卡片感 */
+html[data-skin="std"] #v-home .sec,
+html[data-skin="std"] #v-pl .sec {
+  margin: 24px 2px 12px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+html[data-skin="std"] .sec h3 {
+  font-size: 17px !important;
+  letter-spacing: -.015em !important;
+  font-weight: 900 !important;
+}
+html[data-skin="std"] .sec small,
+html[data-skin="std"] .sec .more {
+  font-size: 11.5px !important;
+}
+
+/* 歌单 / 新歌卡片 */
+html[data-skin="std"] #hotPl .card,
+html[data-skin="std"] #newRow .card {
+  padding: 8px;
+  border-radius: 22px !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--txt) 5%, transparent), transparent 46%),
+    var(--card) !important;
+  border: 1px solid var(--fc14-line) !important;
+  box-shadow: 0 16px 34px -26px rgba(0, 0, 0, .72) !important;
+  transition: transform .22s var(--fc14-ease), box-shadow .22s var(--fc14-ease), border-color .22s var(--fc14-ease);
+}
+html[data-skin="std"] #hotPl .card .cv,
+html[data-skin="std"] #newRow .card .cv {
+  border-radius: 16px !important;
+}
+html[data-skin="std"] #hotPl .card .nm,
+html[data-skin="std"] #newRow .card .nm {
+  padding: 2px 3px 0;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+html[data-skin="std"] #hotPl .card .ar,
+html[data-skin="std"] #newRow .card .ar {
+  padding: 0 3px 3px;
+}
+@media (hover: hover) {
+  html[data-skin="std"] #hotPl .card:hover,
+  html[data-skin="std"] #newRow .card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--acc) 30%, var(--fc14-line));
+    box-shadow: 0 24px 44px -24px var(--fc14-glow), 0 16px 34px -28px rgba(0, 0, 0, .8) !important;
+  }
+  html[data-skin="std"] #hotPl .card:hover .pl,
+  html[data-skin="std"] #newRow .card:hover .pl {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+/* 歌曲列表：搜索 / 最近 / 收藏统一为轻卡片行，不影响歌单详情已有强卡片 */
+html[data-skin="std"] #searchBody .row,
+html[data-skin="std"] #recentBox .row,
+html[data-skin="std"] #meBody .rows .row {
+  margin-bottom: 5px;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 17px;
+  transition: background .18s var(--fc14-ease), border-color .18s var(--fc14-ease), transform .18s var(--fc14-ease);
+}
+@media (hover: hover) {
+  html[data-skin="std"] #searchBody .row:hover,
+  html[data-skin="std"] #recentBox .row:hover,
+  html[data-skin="std"] #meBody .rows .row:hover {
+    transform: translateX(2px);
+    background: color-mix(in srgb, var(--card) 88%, var(--acc-soft));
+    border-color: var(--fc14-line);
+  }
+}
+html[data-skin="std"] .row .ck {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--fc14-line);
+}
+html[data-skin="std"] .row .ri b {
+  font-weight: 750;
+  letter-spacing: -.01em;
+}
+
+/* 搜索区 */
+html[data-skin="std"] #v-search .sbox {
+  min-height: 52px;
+  padding: 0 13px 0 15px;
+  border-radius: 20px !important;
+  box-shadow: 0 18px 42px -30px rgba(0, 0, 0, .8), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+}
+html[data-skin="std"] #v-search .sbox input {
+  font-size: 15.5px;
+}
+html[data-skin="std"] #v-search .sbox button.go {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 13px !important;
+  font-weight: 850;
+}
+html[data-skin="std"] #v-search .v14-recognize {
+  width: 37px;
+  height: 37px;
+  border-radius: 14px;
+}
+html[data-skin="std"] .hischips {
+  gap: 8px;
+  padding: 4px 1px 11px;
+}
+html[data-skin="std"] .hischips .chip,
+html[data-skin="std"] .tabs button {
+  font-weight: 750;
+  transition: transform .18s var(--fc14-ease), box-shadow .18s var(--fc14-ease), background .18s var(--fc14-ease);
+}
+@media (hover: hover) {
+  html[data-skin="std"] .hischips .chip:hover,
+  html[data-skin="std"] .tabs button:hover {
+    transform: translateY(-1px);
+  }
+}
+html[data-skin="std"] #searchBody .empty,
+html[data-skin="std"] #plBody .empty,
+html[data-skin="std"] #meBody .empty {
+  border: 1px dashed var(--fc14-line);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--card) 48%, transparent);
+  margin-top: 12px;
+}
+
+/* 歌单页 */
+html[data-skin="std"] #v-pl .plhead {
+  padding: 8px 2px 2px;
+}
+html[data-skin="std"] #v-pl .plhead h3 {
+  font-size: 22px !important;
+  letter-spacing: -.03em;
+  font-weight: 950;
+}
+html[data-skin="std"] #plBody .grid .card {
+  padding: 8px;
+  border-radius: 22px !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--txt) 5%, transparent), transparent 48%),
+    var(--card) !important;
+  border: 1px solid var(--fc14-line) !important;
+}
+@media (hover: hover) {
+  html[data-skin="std"] #plBody .grid .card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--acc) 28%, var(--fc14-line));
+  }
+}
+
+/* 我的页：账号卡与设置列表 */
+html[data-skin="std"] .me-card {
+  position: relative;
+  overflow: hidden;
+  padding: 19px;
+  border-radius: 26px !important;
+  background:
+    radial-gradient(420px 180px at 100% -30%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 64%),
+    linear-gradient(145deg, color-mix(in srgb, var(--card) 92%, var(--acc-soft)), var(--card)) !important;
+  border: 1px solid var(--fc14-line) !important;
+  box-shadow: 0 24px 54px -34px rgba(0, 0, 0, .82), inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent) !important;
+}
+html[data-skin="std"] .me-card .ma {
+  width: 56px;
+  height: 56px;
+  font-size: 21px;
+  border-radius: 20px;
+  box-shadow: 0 16px 30px -16px var(--fc14-glow), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+html[data-skin="std"] .me-card .mi b {
+  font-size: 17px;
+  letter-spacing: -.02em;
+}
+html[data-skin="std"] .me-sec {
+  margin: 18px 0 8px;
+}
+html[data-skin="std"] .me-sec h4 {
+  margin: 0 4px 9px;
+  font-size: 11.5px;
+  font-weight: 850;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+html[data-skin="std"] .me-sec .li {
+  padding: 14px 15px;
+  margin-bottom: 8px;
+  border-radius: 19px;
+  border: 1px solid var(--fc14-line);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--txt) 3%, transparent), transparent 52%),
+    var(--card);
+  transition: transform .18s var(--fc14-ease), border-color .18s var(--fc14-ease), background .18s var(--fc14-ease);
+}
+@media (hover: hover) {
+  html[data-skin="std"] .me-sec .li:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--acc) 28%, var(--fc14-line));
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--acc) 7%, transparent), transparent 58%),
+      var(--card);
+  }
+}
+html[data-skin="std"] .me-sec .li:active {
+  transform: scale(.992);
+}
+html[data-skin="std"] .me-sec .li .lt b {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+html[data-skin="std"] .me-sec .li .lt small {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+html[data-skin="std"] .me-sec .st {
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-weight: 800;
+}
+html[data-skin="std"] .fav-more {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--fc14-line);
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  color: var(--dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+/* 迷你播放条与底部导航 */
+html[data-skin="std"] .mini {
+  border-radius: 22px !important;
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+}
+html[data-skin="std"] .mini .cover {
+  border-radius: 14px;
+}
+html[data-skin="std"] .tabbar button {
+  transition: transform .2s var(--fc14-ease), background .2s var(--fc14-ease), color .2s var(--fc14-ease);
+}
+@media (hover: hover) {
+  html[data-skin="std"] .tabbar button:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* PC / 宽屏：内容居中、我的页双列仪表盘，手机布局保持不变 */
+@media (min-width: 1180px) {
+  html[data-skin="std"] #v-home,
+  html[data-skin="std"] #v-search,
+  html[data-skin="std"] #v-pl,
+  html[data-skin="std"] #v-me {
+    max-width: 1180px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  html[data-skin="std"] #v-home .hero {
+    padding: 32px 36px;
+  }
+  html[data-skin="std"] #v-home .hero::before {
+    width: 46%;
+    right: -6%;
+    top: -88%;
+  }
+  html[data-skin="std"] #v-search .sbox {
+    max-width: 760px;
+  }
+  html[data-skin="std"] #meBody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 22px;
+    row-gap: 0;
+    align-content: start;
+  }
+  html[data-skin="std"] #meBody > .me-card {
+    grid-column: 1 / -1;
+  }
+  html[data-skin="std"] #meBody > .me-sec {
+    min-width: 0;
+    margin-top: 20px;
+  }
+  html[data-skin="std"] #meBody > .me-sec .rows {
+    max-height: 390px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  html[data-skin="std"] #v-pl #plBody {
+    max-width: 1180px;
+  }
+}
+
+@media (min-width: 1500px) {
+  html[data-skin="std"] #v-home,
+  html[data-skin="std"] #v-search,
+  html[data-skin="std"] #v-pl,
+  html[data-skin="std"] #v-me {
+    max-width: 1280px;
+  }
+}
+
+/* 平板：卡片密度略增，但不提前套用 PC 双列我的页 */
+@media (min-width: 720px) and (max-width: 1179px) {
+  html[data-skin="std"] #v-home .hero {
+    padding: 26px 28px;
+  }
+  html[data-skin="std"] #hotPl .card,
+  html[data-skin="std"] #plBody .grid .card {
+    padding: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="std"] *,
+  html[data-skin="std"] *::before,
+  html[data-skin="std"] *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
