@@ -229,7 +229,7 @@
   }
 
   function updateResumeUI () {
-    var root = $('#fv14');
+    var root = $('#fcStage');
     if (!root) return;
     var banner = $('#fv18Resume');
     var dot = $('#fv18QueueDot');
@@ -283,7 +283,7 @@
   }
 
   function toast (title, msg, actions, sticky) {
-    var root = $('#fv14');
+    var root = $('#fcStage');
     if (!root || !root.classList.contains('show')) return;
     var box = $('#fv18Toast');
     if (!box) return;
@@ -318,7 +318,7 @@
   }
 
   function injectVinylUI () {
-    var root = $('#fv14');
+    var root = $('#fcStage');
     var top = $('.fv-top', root);
     if (!root || !top || $('#fv18QueueBtn')) return;
 
@@ -484,7 +484,7 @@
   }
 
   function applyPrefs () {
-    var root = $('#fv14');
+    var root = $('#fcStage');
     if (!root) return;
     var reduce = false, trans = true;
     try {
@@ -534,7 +534,7 @@
       ], true);
     });
     App.on('needtap', function () {
-      toast('需要手动播放', '浏览器限制自动播放，点黑胶中央播放键继续。', [
+      toast('需要手动播放', '浏览器限制自动播放，点播放器中央播放键继续。', [
         { label: '播放', primary: true, onClick: function () { if (App.toggle) App.toggle(); } }
       ]);
     });
@@ -555,7 +555,7 @@
     }
 
     setInterval(function () {
-      if ($('#fv14.show')) {
+      if ($('#fcStage.show')) {
         renderQueue();
         if (window.App && App.S && Number(App.S.br) !== lastBr) {
           lastBr = Number(App.S.br) || 0;
@@ -641,12 +641,12 @@
   function boot () {
     observeBili();
     var timer = setInterval(function () {
-      if (!window.App || !$('#fv14')) return;
+      if (!window.App || !$('#fcStage')) return;
       clearInterval(timer);
       restoreQueueOnce();
       bindAppEvents();
       var uiTimer = setInterval(function () {
-        if (!$('.fv-top', $('#fv14'))) return;
+        if (!$('.fv-top', $('#fcStage'))) return;
         clearInterval(uiTimer);
         injectVinylUI();
         applyPrefs();

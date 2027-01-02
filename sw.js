@@ -1,7 +1,7 @@
 /* Fluid Cloud · 离线外壳
    策略：页面与脚本「网络优先 + 缓存兜底」，图片字体「缓存优先」。
    这样断网能开，联网永远拿最新，不会被旧缓存卡住版本。 */
-var CACHE = 'liuti-v182-style-redo2';
+var CACHE = 'liuti-v19-amll-styles';
 var SHELL = [
   './',
   './index.html',
@@ -46,8 +46,10 @@ var SHELL = [
   './assets/v13-std-newyear.js',
   './assets/fc-mv.css',
   './assets/fc-mv.js',
-  './assets/fc-vinyl-v14.css',
-  './assets/fc-vinyl-v14.js',
+  './assets/vendor/amll-core-v072.css',
+  './assets/fc-amll-stage.css',
+  './assets/vendor/amll-core-v072.js',
+  './assets/fc-amll-stage.js',
   './assets/fc-v14-boot.css',
   './assets/fc-v14-search.css',
   './assets/fc-v14-search.js',
@@ -58,7 +60,11 @@ var SHELL = [
   './assets/fc-style-center.css',
   './assets/fc-style-center.js',
   './assets/style-previews/classic.jpg',
-  './assets/style-previews/vinyl.jpg',
+  './assets/style-previews/aurora.jpg',
+  './assets/style-previews/titanium.jpg',
+  './assets/style-previews/prism.jpg',
+  './assets/style-previews/glass.jpg',
+  './assets/style-previews/mono.jpg',
   './assets/style-previews/fireworks.jpg',
   './assets/fc-shelter.css',
   './assets/fc-shelter.js',
