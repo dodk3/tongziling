@@ -108,6 +108,7 @@ docker run -d -p 8088:8088 -v $(pwd)/relay/data:/app/relay/data --name liutiyun 
 | GET | `/api/qq/url?mid=&id=&ck=` | 取播放地址，返回 `{url,trial,cap,logged,vip,note}`；未登录只给 60s 试听 |
 | GET | `/api/qq/qr` | 申请登录二维码（base64 + sid） |
 | GET | `/api/qq/check?sid=` | 轮询扫码状态，成功返回 Cookie |
+| GET | `/api/bili/search?keyword=&page=` | B站公开视频元数据搜索代理；播放仍走 B 站官方播放器，不提供音视频提取 |
 | GET | `/api/img?u=` | 封面图片代理（白名单域名，带 CORS 头，给 canvas 取色用） |
 
 ## 6. 常见问题

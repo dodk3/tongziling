@@ -143,10 +143,16 @@ manifest.webmanifest     # PWA 安装配置
   <img src="https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/Tiana%20Cloud-6D5CFF?style=for-the-badge" alt="Tiana Cloud">
+  <img src="https://img.shields.io/badge/Node.js-Relay-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Docker-Deploy-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Android-WebView%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/NetEase%20Cloud-Music%20API-C20C0C?style=for-the-badge&logo=neteasecloudmusic&logoColor=white" alt="NetEase Cloud Music">
+  <img src="https://img.shields.io/badge/QQ%20Music-Search%20%2F%20QR-31C27C?style=for-the-badge&logo=qqmusic&logoColor=white" alt="QQ Music">
+  <img src="https://img.shields.io/badge/Bilibili-Official%20Player-FB7299?style=for-the-badge&logo=bilibili&logoColor=white" alt="Bilibili">
 </p>
 
 ## 说明
 
-- 本仓库关闭 Issues、Discussions、Wiki 和 Projects，仅作为作品展示。
+- Discussions 作为更新展示、开发日志和反馈区；Issues、Wiki 和 Projects 仍按作品展示策略关闭。
 - 不接受刷 Star、机器人 Star 或任何诱导性 Star 行为。
 - 如果第三方接口、歌词或音频资源失效，需要替换为你自己有权使用的服务。
