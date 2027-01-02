@@ -203,7 +203,7 @@
       '</div>' +
       '<div class="fv-main">' +
         '<div class="fv-stage">' +
-          '<div class="fv-sleeve">' +
+          '<div class="fv-sleeve no-cover">' +
             '<span class="fv-sleeve-ph">♪</span>' +
             '<div class="fv-sleeve-img"></div>' +
             '<div class="fv-sleeve-title"></div>' +
@@ -248,7 +248,7 @@
           '<div class="fv-sheet-grip"></div>' +
           '<div class="fv-sheet-title">播放器样式</div>' +
           '<button type="button" class="fv-sheet-item" data-style="classic"><b>原版播放器</b><span>保留现有歌词、评论和全部控制</span></button>' +
-          '<button type="button" class="fv-sheet-item" data-style="vinyl-v14"><b>黑胶 V1</b><span>唱机场景与应用内歌词</span></button>' +
+          '<button type="button" class="fv-sheet-item" data-style="vinyl-v14"><b>黑胶</b><span>唱机场景与应用内歌词</span></button>' +
           '<button type="button" class="fv-sheet-item" data-style="fireworks"><b>烟花播放器</b><span>城市烟花沉浸播放场景</span></button>' +
         '</div>' +
       '</div>';
@@ -413,8 +413,11 @@
     var url = coverUrl(s);
     $('.fv-title h2', root).textContent = s.name || '未播放';
     $('.fv-title p', root).textContent = s.artist || s.singer || '选一首歌开始';
-    $('.fv-sleeve-title', root).textContent = s.name || 'Fluid Cloud';
-    $('.fv-label b', root).textContent = s.name || 'Fluid';
+    var displayName = s.name || 'Fluid Cloud';
+    var initial = (displayName.trim()[0] || '♪');
+    $('.fv-sleeve-title', root).textContent = displayName;
+    $('.fv-sleeve-ph', root).textContent = initial;
+    $('.fv-label b', root).textContent = displayName;
 
     if (key !== lastSongKey) {
       lastSongKey = key;
@@ -426,13 +429,18 @@
           if (lastCover !== url) return;
           sImg.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
           lImg.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+          sleeve.classList.remove('no-cover');
           sleeve.classList.add('has-cover');
         }).catch(function () {
           if (lastCover !== url) return;
-          sleeve.classList.add('has-cover');
+          sImg.style.backgroundImage = '';
+          lImg.style.backgroundImage = '';
+          sleeve.classList.remove('has-cover');
+          sleeve.classList.add('no-cover');
         });
       } else {
         sleeve.classList.remove('has-cover');
+        sleeve.classList.add('no-cover');
         sImg.style.backgroundImage = '';
         lImg.style.backgroundImage = '';
       }

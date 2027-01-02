@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const { URL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
-const RELAY_VER = '3.3.5';
+const RELAY_VER = '3.4.0-bili-search';
 const CONF_PATH = path.join(__dirname, 'config.json');
 let CONF = { port: 8088, host: '0.0.0.0', netease: 'https://zm.wwoyun.cn', qqMeta: 'https://api.vkeys.cn' };
 try { Object.assign(CONF, JSON.parse(fs.readFileSync(CONF_PATH, 'utf8'))); } catch (e) {}
@@ -375,6 +375,47 @@ async function imgProxy(res, u) {
   }
 }
 
+async function biliSearch(keyword, page) {
+  const kw = String(keyword || '').trim().slice(0, 80);
+  if (!kw) throw httpErr(400, '缺少关键词');
+  const p = Math.max(1, Math.min(10, Number(page) || 1));
+  const url = 'https://api.bilibili.com/x/web-interface/search/type?' + new URLSearchParams({
+    search_type: 'video',
+    keyword: kw,
+    page: String(p),
+    page_size: '20',
+    order: 'totalrank',
+    platform: 'pc',
+    highlight: '1'
+  }).toString();
+  const r = await rawRequest(url, {
+    timeout: 9000,
+    headers: {
+      Referer: 'https://search.bilibili.com/',
+      Cookie: 'buvid3=00000000-0000-4000-8000-000000000000infoc'
+    }
+  });
+  let j;
+  try { j = JSON.parse(r.text); } catch (e) { throw httpErr(502, 'B站搜索返回异常'); }
+  if (j.code !== 0) throw httpErr(502, j.message || 'B站搜索失败');
+  const list = Array.isArray(j.data && j.data.result) ? j.data.result : [];
+  return {
+    ok: true,
+    page: p,
+    list: list.filter((x) => x && x.bvid).map((x) => ({
+      bvid: x.bvid,
+      aid: x.aid || '',
+      title: String(x.title || '').replace(/<[^>]+>/g, ''),
+      author: x.author || '',
+      cover: x.pic ? String(x.pic).replace(/^http:\/\//, 'https://') : '',
+      duration: x.duration || '',
+      play: x.play || 0,
+      danmaku: x.video_review || 0,
+      pubdate: x.pubdate || 0
+    }))
+  };
+}
+
 function json(res, obj, status) {
   res.writeHead(status || 200, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -408,7 +449,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    if (p === '/api/ver') return json(res, { ok: true, name: 'liutiyun-relay', ver: RELAY_VER, features: ['ping', 'auth', 'comm', 'ncm', 'qq', 'qqqr', 'img'] });
+    if (p === '/api/ver') return json(res, { ok: true, name: 'liutiyun-relay', ver: RELAY_VER, features: ['ping', 'auth', 'comm', 'ncm', 'qq', 'qqqr', 'bili-search', 'img'] });
     if (p === '/api/ping') {
       return json(res, { ok: true, name: 'liutiyun-backend', version: RELAY_VER, ts: Date.now(), users: USERS.data.users.length, posts: POSTS.data.posts.length });
     }
@@ -490,6 +531,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/qq/qr') return json(res, await qqQrCreate());
     if (p === '/api/qq/check') return json(res, await qqQrCheck(q.get('sid') || ''));
+
+    /* ---- B站公开视频搜索代理：只返回元数据，播放走官方播放器 ---- */
+    if (p === '/api/bili/search') return json(res, await biliSearch(q.get('keyword') || q.get('k') || '', q.get('page') || 1));
 
     if (p.startsWith('/api/')) return json(res, { ok: false, err: 'unknown api' }, 404);
 

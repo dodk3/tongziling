@@ -37,12 +37,57 @@
     if (a.parentNode) a.parentNode.removeChild(a);
   }
 
-  function extractBvid(text) {
-    text = String(text || '');
-    var m = text.match(/BV[0-9A-Za-z]{10}/);
-    if (m) return m[0];
-    if (/^https?:\/\/(?:b23\.tv|(?:www\.)?bilibili\.com)\//i.test(text.trim())) return text.trim();
-    return '';
+  function parseBiliTarget(text) {
+    text = String(text || '').trim();
+    if (!text) return null;
+    var bv = text.match(/BV[0-9A-Za-z]{10}/);
+    if (bv) {
+      var page = 1;
+      var urlPage = text.match(/[?&]p=(\d+)/);
+      var idPage = text.match(/^BV[0-9A-Za-z]{10}(?::[^:]*)?:(\d+)$/);
+      if (urlPage) page = Math.max(1, parseInt(urlPage[1], 10) || 1);
+      else if (idPage) page = Math.max(1, parseInt(idPage[1], 10) || 1);
+      return { bvid: bv[0], page: page };
+    }
+    if (/^https?:\/\/(?:b23\.tv|(?:www\.)?bilibili\.com)\//i.test(text)) return { url: text };
+    return null;
+  }
+
+  function biliVideoUrl(target) {
+    if (!target || !target.bvid) return BILI_SEARCH;
+    return BILI_VIDEO + encodeURIComponent(target.bvid) + (target.page > 1 ? '?p=' + target.page : '');
+  }
+
+  function formatCount(n) {
+    n = Number(n) || 0;
+    if (n >= 100000000) return (n / 100000000).toFixed(1) + '亿';
+    if (n >= 10000) return (n / 10000).toFixed(1) + '万';
+    return String(n);
+  }
+
+  function relayBase() {
+    try {
+      return window.App && App.relay ? String(App.relay() || '').replace(/\/+$/, '') : '';
+    } catch (e) { return ''; }
+  }
+
+  async function searchBiliRemote(keyword) {
+    var base = relayBase();
+    if (!base) throw new Error('no-relay');
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 9000);
+    try {
+      var resp = await fetch(base + '/api/bili/search?keyword=' + encodeURIComponent(keyword), {
+        signal: ctrl.signal,
+        headers: { Accept: 'application/json' }
+      });
+      if (!resp.ok) throw new Error('http-' + resp.status);
+      var data = await resp.json();
+      if (!data || !data.ok || !Array.isArray(data.list)) throw new Error('bad-response');
+      return data.list;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /* ---------------- 听歌识曲弹窗 ---------------- */
@@ -91,13 +136,14 @@
       '<div class="v14-bili-card">' +
         '<div class="v14-bili-head">' +
           '<div class="v14-bili-logo">B</div>' +
-          '<div><b>B站来源 · 官方跳转</b><small>搜索、BV 号和视频链接均打开 B 站官方页面</small></div>' +
+          '<div><b>B站来源 · 官方播放</b><small>BV 号 / 分 P 链接使用 B 站官方播放器，短链和受限内容跳官方页</small></div>' +
         '</div>' +
         '<div class="v14-bili-query" data-query></div>' +
         '<div class="v14-bili-actions">' +
-          '<button type="button" class="v14-pill-btn primary" data-search-bili>在 B 站搜索当前关键词</button>' +
-          '<button type="button" class="v14-pill-btn" data-open-bili>打开 B 站首页</button>' +
+          '<button type="button" class="v14-pill-btn primary" data-search-bili>搜索 B站视频</button>' +
+          '<button type="button" class="v14-pill-btn" data-open-bili>B站首页</button>' +
         '</div>' +
+        '<div class="v14-bili-results" data-results hidden></div>' +
         '<div class="v14-bili-linkrow">' +
           '<input data-bv placeholder="粘贴 BV 号 / bilibili 链接" autocomplete="off">' +
           '<button type="button" class="v14-pill-btn primary" data-play-video>播放</button>' +
@@ -110,13 +156,56 @@
 
     var queryNode = $('[data-query]', panel);
     var bvInput = $('[data-bv]', panel);
+    var resultsNode = $('[data-results]', panel);
+    var searchSeq = 0;
+
+    function setResultsHTML(html) {
+      resultsNode.hidden = false;
+      resultsNode.innerHTML = html;
+    }
+
+    function renderResults(list, q) {
+      if (!list.length) {
+        setResultsHTML('<div class="v14-bili-empty">没有拿到可播放的视频结果，可改用 B 站官方搜索。</div>');
+        return;
+      }
+      setResultsHTML(list.slice(0, 12).map(function (item) {
+        var cover = item.cover
+          ? '<img loading="lazy" referrerpolicy="no-referrer" src="' + escapeHtml(item.cover) + '" alt="">'
+          : '<span class="v14-bili-thumb-fallback">B</span>';
+        return '<button type="button" class="v14-bili-result" data-bvid="' + escapeHtml(item.bvid) + '">' +
+          '<span class="v14-bili-thumb">' + cover + '<i>' + escapeHtml(item.duration || '') + '</i></span>' +
+          '<span class="v14-bili-meta"><b>' + escapeHtml(item.title || item.bvid) + '</b>' +
+          '<small>' + escapeHtml(item.author || 'B站 UP 主') + '</small>' +
+          '<em>' + formatCount(item.play) + ' 播放 · ' + formatCount(item.danmaku) + ' 弹幕</em></span>' +
+          '<span class="v14-bili-play">▶</span>' +
+        '</button>';
+      }).join(''));
+    }
+
+    async function runSearch(q) {
+      var seq = ++searchSeq;
+      resultsNode.hidden = false;
+      resultsNode.innerHTML = '<div class="v14-bili-loading">正在搜索 B站公开视频…</div>';
+      try {
+        var list = await searchBiliRemote(q);
+        if (seq !== searchSeq) return;
+        renderResults(list, q);
+      } catch (e) {
+        if (seq !== searchSeq) return;
+        setResultsHTML(
+          '<div class="v14-bili-empty">当前后端未提供 B 站搜索代理，或请求被 B 站风控。' +
+          '<button type="button" class="v14-pill-btn primary" data-open-search>打开 B 站官方搜索</button></div>'
+        );
+      }
+    }
 
     function syncQuery() {
       var q = currentKeyword();
       queryNode.innerHTML = q
         ? '<span>当前搜索词：</span>' + escapeHtml(q)
         : '<span>先在顶部输入歌名、歌手、BV 号或 B 站链接。</span>';
-      if (q && !bvInput.value && extractBvid(q)) bvInput.value = q;
+      if (q && !bvInput.value && parseBiliTarget(q)) bvInput.value = q;
     }
 
     panel.addEventListener('click', function (e) {
@@ -124,6 +213,16 @@
       var homeBtn = e.target.closest('[data-open-bili]');
       var videoBtn = e.target.closest('[data-open-video]');
       var playBtn = e.target.closest('[data-play-video]');
+      var resultBtn = e.target.closest('.v14-bili-result');
+      var openSearchBtn = e.target.closest('[data-open-search]');
+      if (resultBtn) {
+        openBiliPlayer({ bvid: resultBtn.dataset.bvid, page: 1 });
+        return;
+      }
+      if (openSearchBtn) {
+        openUrl(BILI_SEARCH + encodeURIComponent(currentKeyword() || bvInput.value.trim()));
+        return;
+      }
       if (searchBtn) {
         var q = currentKeyword();
         if (!q) {
@@ -132,22 +231,27 @@
           if (input) input.focus();
           return;
         }
-        openUrl(BILI_SEARCH + encodeURIComponent(q));
+        bvInput.value = q;
+        var direct = parseBiliTarget(q);
+        if (direct && direct.bvid) {
+          openBiliPlayer(direct);
+          return;
+        }
+        runSearch(q);
       } else if (homeBtn) {
         openUrl('https://www.bilibili.com/');
       } else if (playBtn || videoBtn) {
         var raw = bvInput.value.trim() || currentKeyword();
-        var idOrUrl = extractBvid(raw);
-        var bvMatch = String(raw).match(/BV[0-9A-Za-z]{10}/);
-        if (!idOrUrl) {
+        var target = parseBiliTarget(raw);
+        if (!target) {
           bvInput.focus();
           bvInput.style.borderColor = '#fb7299';
           setTimeout(function () { bvInput.style.borderColor = ''; }, 1200);
           return;
         }
-        if (playBtn && bvMatch && openBiliPlayer(bvMatch[0])) return;
-        if (/^https?:\/\//i.test(idOrUrl)) openUrl(idOrUrl);
-        else if (bvMatch) openUrl(BILI_VIDEO + encodeURIComponent(bvMatch[0]));
+        if (playBtn && target.bvid && openBiliPlayer(target)) return;
+        if (target.url) openUrl(target.url);
+        else if (target.bvid) openUrl(biliVideoUrl(target));
         else openUrl(BILI_SEARCH + encodeURIComponent(raw));
       }
     });
@@ -162,8 +266,14 @@
     return { syncQuery: syncQuery };
   }
 
-  function openBiliPlayer(bvid) {
-    if (!/^BV[0-9A-Za-z]{10}$/.test(bvid)) return false;
+  function openBiliPlayer(target) {
+    if (typeof target === 'string') target = { bvid: target, page: 1 };
+    if (!target || !/^BV[0-9A-Za-z]{10}$/.test(target.bvid)) return false;
+    var page = target.page > 1 ? target.page : 1;
+    var pageQuery = page > 1 ? '&page=' + page : '';
+    var videoUrl = biliVideoUrl(target);
+    var embedUrl = 'https://www.bilibili.com/blackboard/html5mobileplayer.html?bvid=' +
+      encodeURIComponent(target.bvid) + pageQuery + '&as_wide=1&autoplay=1';
     var old = $('#v14BiliPlayer');
     if (old) old.remove();
     var mask = el('div', 'v14-bili-player-mask');
@@ -171,14 +281,15 @@
     mask.innerHTML =
       '<div class="v14-bili-player-box" role="dialog" aria-modal="true" aria-label="B站视频播放">' +
         '<div class="v14-bili-player-head">' +
-          '<b>B站官方播放器</b>' +
-          '<div><a target="_blank" rel="noopener noreferrer" href="' + BILI_VIDEO + bvid + '">网页打开</a>' +
+          '<b>B站官方播放器' + (page > 1 ? ' · P' + page : '') + '</b>' +
+          '<div><a target="_blank" rel="noopener noreferrer" href="' + videoUrl + '">网页打开</a>' +
           '<button type="button" data-close aria-label="关闭播放器">×</button></div>' +
         '</div>' +
         '<div class="v14-bili-framewrap">' +
-          '<iframe title="B站视频播放器" allowfullscreen="allowfullscreen" ' +
+          '<iframe title="B站视频播放器" allowfullscreen="allowfullscreen" referrerpolicy="no-referrer" ' +
+            'sandbox="allow-top-navigation-by-user-activation allow-same-origin allow-forms allow-scripts allow-popups allow-presentation" ' +
             'allow="fullscreen; encrypted-media; picture-in-picture" ' +
-            'src="https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(bvid) + '&autoplay=1&high_quality=1"></iframe>' +
+            'src="' + embedUrl + '"></iframe>' +
         '</div>' +
       '</div>';
     document.body.appendChild(mask);
