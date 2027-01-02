@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120d16">
+<title>Fluid Cloud · 情绪树洞</title>
+<link rel="stylesheet" href="assets/fc-shelter.css?v=181-shelter-v1">
+</head>
+<body>
+<main class="sh-app">
+  <header class="sh-top">
+    <a class="sh-back" href="index.html" aria-label="返回 Fluid Cloud">← 返回</a>
+    <div class="sh-brand"><i>♡</i><span><b>Fluid Cloud</b><small>EMOTION TREE HOLE</small></span></div>
+    <span class="sh-local">本机保存</span>
+  </header>
+
+  <section class="sh-hero">
+    <div class="sh-eyebrow">A quiet room with ambient sound</div>
+    <h1>情绪树洞播放器</h1>
+    <p>选此刻的情绪和你的 MBTI，让一句话、一段雨声或晚风陪你停留。树洞留言只保存在当前设备，不会公开发送。</p>
+  </section>
+
+  <nav class="sh-tabs" id="tabs">
+    <button class="on" data-tab="words">MBTI 收容所</button>
+    <button data-tab="hole">氛围音树洞</button>
+    <button data-tab="fav">我的收藏</button>
+  </nav>
+
+  <section class="sh-panel" data-panel="words">
+    <aside class="sh-controls">
+      <div class="sh-block">
+        <div class="sh-head"><h2>此刻情绪</h2><span>每种 20 句</span></div>
+        <div class="sh-chips" id="moodGrid"></div>
+      </div>
+      <div class="sh-block">
+        <div class="sh-head"><h2>你的 MBTI</h2><span>每型 20 句</span></div>
+        <div class="sh-mbti" id="mbtiGrid"></div>
+      </div>
+      <div class="sh-note">MBTI 与情绪都只是理解自己的入口，不是诊断或标签。若选择“撑不住了”，请优先联系现实中的人或专业热线。</div>
+    </aside>
+
+    <section class="sh-stage" id="stage">
+      <div class="sh-flow" id="flowLayer" aria-hidden="true"></div>
+      <article class="sh-quote" id="quoteCard">
+        <span class="sh-for" id="quoteFor">给 INFP 的你</span>
+        <p class="sh-main" id="quoteMain"></p>
+        <p class="sh-echo" id="quoteEcho"></p>
+        <div class="sh-actions">
+          <button class="primary" id="nextBtn">换一组</button>
+          <button class="gold" id="heartBtn">送自己爱心</button>
+          <button id="favBtn">☆ 收藏</button>
+          <button id="copyBtn">复制</button>
+        </div>
+      </article>
+
+      <div class="sh-crisis" id="crisisBox">
+        <b>如果你现在有伤害自己的念头，请先不要独自硬扛。</b>
+        <p>立刻联系信任的家人、朋友、学校老师或心理老师；担心即时安全时拨打 <b>12356</b>、120 或前往最近医院急诊。</p>
+        <div class="sh-hotline">
+          <a href="tel:12356">拨打 12356</a>
+          <button id="trustBtn">先找信任的人</button>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section class="sh-panel sh-hole" data-panel="hole" hidden>
+    <div class="sh-ambient">
+      <div class="sh-head"><h2>氛围音播放器</h2><span>浏览器实时合成 · 无外部音源</span></div>
+      <p class="sh-desc">戴上耳机，选择雨声、晚风或夜音。可以只开一种，也可以轻轻叠加。</p>
+      <div class="sh-sounds">
+        <button class="sh-sound" data-sound="rain"><i>雨</i><b>落雨</b><small>白噪声 · 高频雨声</small></button>
+        <button class="sh-sound" data-sound="wind"><i>风</i><b>晚风</b><small>低频起伏 · 缓慢流动</small></button>
+        <button class="sh-sound" data-sound="night"><i>夜</i><b>夜音</b><small>柔和长音 · 持续铺底</small></button>
+      </div>
+      <div class="sh-volume">
+        <span>音量</span>
+        <input id="volume" type="range" min="0" max="100" value="45">
+        <b id="volumeText">45%</b>
+      </div>
+      <div class="sh-timer">
+        <span>睡眠定时</span>
+        <div id="timerChips">
+          <button class="on" data-min="0">关闭</button>
+          <button data-min="15">15 分钟</button>
+          <button data-min="30">30 分钟</button>
+          <button data-min="60">60 分钟</button>
+        </div>
+      </div>
+      <div class="sh-timer-status" id="timerStatus"></div>
+    </div>
+
+    <div class="sh-tree">
+      <div class="sh-head"><h2>情绪树洞</h2><span>仅保存在本机</span></div>
+      <textarea id="holeInput" maxlength="200" placeholder="把此刻放不下的话放进树洞。它不会上传，也不会被别人看到。"></textarea>
+      <div class="sh-tree-actions">
+        <span id="charCount">0/200</span>
+        <button class="primary" id="sealBtn">封进树洞</button>
+      </div>
+      <div class="sh-notes" id="noteList"></div>
+    </div>
+  </section>
+
+  <section class="sh-panel sh-favs" data-panel="fav" hidden>
+    <div class="sh-head"><h2>我的收藏</h2><span id="favCount">0 组</span></div>
+    <div class="sh-fav-list" id="favList"></div>
+  </section>
+</main>
+<div class="sh-toast" id="toast"></div>
+
+<script src="assets/fc-shelter-data.js?v=181-shelter-v1"></script>
+<script src="assets/fc-shelter.js?v=181-shelter-v1"></script>
+</body>
+</html>
