@@ -99,10 +99,11 @@
           '<button type="button" class="v14-pill-btn" data-open-bili>打开 B 站首页</button>' +
         '</div>' +
         '<div class="v14-bili-linkrow">' +
-          '<input data-bv placeholder="粘贴 BV 号 / b23.tv / bilibili 链接" autocomplete="off">' +
-          '<button type="button" class="v14-pill-btn blue" data-open-video>打开</button>' +
+          '<input data-bv placeholder="粘贴 BV 号 / bilibili 链接" autocomplete="off">' +
+          '<button type="button" class="v14-pill-btn primary" data-play-video>播放</button>' +
+          '<button type="button" class="v14-pill-btn" data-open-video>网页</button>' +
         '</div>' +
-        '<div class="v14-note"><b>边界说明：</b>当前适配不提取 B 站音频、不绕过登录或付费限制；若后续接入官方授权 API 或合法 SDK，可在这个面板内替换为应用内结果。</div>' +
+        '<div class="v14-note"><b>播放说明：</b>使用 B 站官方播放器内嵌播放；b23 短链、会员/充电/地区限制内容需在官方页面打开。不提取音频、不绕过登录或付费限制。</div>' +
       '</div>');
     panel.id = 'v14BiliPanel';
     body.parentNode.insertBefore(panel, body.nextSibling);
@@ -122,6 +123,7 @@
       var searchBtn = e.target.closest('[data-search-bili]');
       var homeBtn = e.target.closest('[data-open-bili]');
       var videoBtn = e.target.closest('[data-open-video]');
+      var playBtn = e.target.closest('[data-play-video]');
       if (searchBtn) {
         var q = currentKeyword();
         if (!q) {
@@ -133,28 +135,65 @@
         openUrl(BILI_SEARCH + encodeURIComponent(q));
       } else if (homeBtn) {
         openUrl('https://www.bilibili.com/');
-      } else if (videoBtn) {
+      } else if (playBtn || videoBtn) {
         var raw = bvInput.value.trim() || currentKeyword();
         var idOrUrl = extractBvid(raw);
+        var bvMatch = String(raw).match(/BV[0-9A-Za-z]{10}/);
         if (!idOrUrl) {
           bvInput.focus();
           bvInput.style.borderColor = '#fb7299';
           setTimeout(function () { bvInput.style.borderColor = ''; }, 1200);
           return;
         }
+        if (playBtn && bvMatch && openBiliPlayer(bvMatch[0])) return;
         if (/^https?:\/\//i.test(idOrUrl)) openUrl(idOrUrl);
-        else openUrl(BILI_VIDEO + encodeURIComponent(idOrUrl));
+        else if (bvMatch) openUrl(BILI_VIDEO + encodeURIComponent(bvMatch[0]));
+        else openUrl(BILI_SEARCH + encodeURIComponent(raw));
       }
     });
 
     bvInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        $('[data-open-video]', panel).click();
+        $('[data-play-video]', panel).click();
       }
     });
 
     return { syncQuery: syncQuery };
+  }
+
+  function openBiliPlayer(bvid) {
+    if (!/^BV[0-9A-Za-z]{10}$/.test(bvid)) return false;
+    var old = $('#v14BiliPlayer');
+    if (old) old.remove();
+    var mask = el('div', 'v14-bili-player-mask');
+    mask.id = 'v14BiliPlayer';
+    mask.innerHTML =
+      '<div class="v14-bili-player-box" role="dialog" aria-modal="true" aria-label="B站视频播放">' +
+        '<div class="v14-bili-player-head">' +
+          '<b>B站官方播放器</b>' +
+          '<div><a target="_blank" rel="noopener noreferrer" href="' + BILI_VIDEO + bvid + '">网页打开</a>' +
+          '<button type="button" data-close aria-label="关闭播放器">×</button></div>' +
+        '</div>' +
+        '<div class="v14-bili-framewrap">' +
+          '<iframe title="B站视频播放器" allowfullscreen="allowfullscreen" ' +
+            'allow="fullscreen; encrypted-media; picture-in-picture" ' +
+            'src="https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(bvid) + '&autoplay=1&high_quality=1"></iframe>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(mask);
+    requestAnimationFrame(function () { mask.classList.add('show'); });
+    function close() {
+      mask.classList.remove('show');
+      setTimeout(function () { if (mask.parentNode) mask.parentNode.removeChild(mask); }, 180);
+      document.removeEventListener('keydown', onKey, true);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    mask.addEventListener('click', function (e) {
+      if (e.target === mask || e.target.closest('[data-close]')) close();
+    });
+    document.addEventListener('keydown', onKey, true);
+    return true;
   }
 
   function escapeHtml(s) {

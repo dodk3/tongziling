@@ -6,6 +6,7 @@
   var STYLE_KEY = 'fc.playerStyle';
   var VINYL = 'vinyl-v14';
   var CLASSIC = 'classic';
+  var FIREWORKS = 'fireworks';
 
   var paletteCache = {};
   var bgIndex = 0;
@@ -24,8 +25,10 @@
   function $all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
 
   function pref() {
-    try { return localStorage.getItem(STYLE_KEY) === VINYL ? VINYL : CLASSIC; }
-    catch (e) { return CLASSIC; }
+    try {
+      var v = localStorage.getItem(STYLE_KEY);
+      return v === VINYL || v === FIREWORKS || v === CLASSIC ? v : CLASSIC;
+    } catch (e) { return CLASSIC; }
   }
   function setPref(v) {
     try { localStorage.setItem(STYLE_KEY, v); } catch (e) {}
@@ -104,16 +107,17 @@
         return loadImage(src, true).then(function (img) {
           var c = rgbFromImage(img);
           var out = {
-            a: rgb(mix(c.avg, [34, 30, 29], .42)),
-            b: rgb(mix(c.vivid, [226, 219, 209], .34)),
-            c: rgb(mix(c.vivid, [20, 19, 24], .66))
+            a: rgb(mix(c.vivid, [190, 122, 31], .24)),
+            b: rgb(mix(c.vivid, [248, 224, 178], .48)),
+            c: rgb(mix(c.vivid, [83, 45, 8], .58)),
+            record: rgb(mix(c.vivid, [255, 171, 66], .34))
           };
           paletteCache[url] = out;
           return out;
         });
       });
     }, Promise.reject()).catch(function () {
-      var fallback = { a: '#756d68', b: '#d8d0c5', c: '#343033' };
+      var fallback = { a: '#c98a2e', b: '#f0d39a', c: '#6d3d0b', record: '#ee9b38' };
       paletteCache[url] = fallback;
       return fallback;
     });
@@ -192,10 +196,10 @@
         '<button class="fv-icon fv-back" type="button" aria-label="收起黑胶播放器">' +
           '<svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>' +
         '</button>' +
-        '<div class="fv-switch" role="tablist" aria-label="播放器样式切换">' +
-          '<button type="button" data-fv-style="vinyl" class="on">黑胶 V1</button>' +
-          '<button type="button" data-fv-style="classic">原版</button>' +
-        '</div>' +
+        '<button class="fv-style-open" type="button" aria-label="选择播放器样式">' +
+          '<svg viewBox="0 0 24 24"><path d="M20.4 13.5 13.5 20.4a2 2 0 0 1-2.8 0l-7.1-7.1V4h9.3l7.5 7.5a1.4 1.4 0 0 1 0 2Z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/></svg>' +
+          '<span data-style-name>黑胶</span>' +
+        '</button>' +
       '</div>' +
       '<div class="fv-main">' +
         '<div class="fv-stage">' +
@@ -238,15 +242,24 @@
             '<button class="fv-ctl small fv-lrc-toggle" type="button" title="展开歌词" aria-label="展开歌词"><span>词</span></button>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+      '<div class="fv-sheet-mask" hidden>' +
+        '<div class="fv-sheet" role="dialog" aria-modal="true" aria-label="播放器样式选择">' +
+          '<div class="fv-sheet-grip"></div>' +
+          '<div class="fv-sheet-title">播放器样式</div>' +
+          '<button type="button" class="fv-sheet-item" data-style="classic"><b>原版播放器</b><span>保留现有歌词、评论和全部控制</span></button>' +
+          '<button type="button" class="fv-sheet-item" data-style="vinyl-v14"><b>黑胶 V1</b><span>唱机场景与应用内歌词</span></button>' +
+          '<button type="button" class="fv-sheet-item" data-style="fireworks"><b>烟花播放器</b><span>城市烟花沉浸播放场景</span></button>' +
+        '</div>' +
       '</div>';
     document.body.appendChild(root);
 
     $('.fv-back', root).addEventListener('click', switchToClassic);
-    $all('[data-fv-style]', root).forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (b.dataset.fvStyle === 'classic') switchToClassic();
-        else { setPref(VINYL); show(); }
-      });
+    $('.fv-style-open', root).addEventListener('click', function () { setSheet(true); });
+    $('.fv-sheet-mask', root).addEventListener('click', function (e) {
+      if (e.target === $('.fv-sheet-mask', root) || e.target.closest('.fv-sheet-grip')) setSheet(false);
+      var item = e.target.closest('[data-style]');
+      if (item) selectStyle(item.dataset.style);
     });
 
     $('.fv-play', root).addEventListener('click', function () { if (App.toggle) App.toggle(); });
@@ -311,6 +324,7 @@
       root.style.setProperty('--fv-a', palette.a);
       root.style.setProperty('--fv-b', palette.b);
       root.style.setProperty('--fv-c', palette.c);
+      root.style.setProperty('--fv-record', palette.record || '#ee9b38');
     }
     var layers = $all('.fv-bg-layer', root);
     if (!url) {
@@ -467,6 +481,56 @@
     }
   }
 
+  function setSheet(open) {
+    var root = $('#fv14'); if (!root) return;
+    var mask = $('.fv-sheet-mask', root);
+    if (!mask) return;
+    mask.hidden = !open;
+    root.classList.toggle('sheet-open', open);
+    if (open) updateStyleSheet();
+  }
+
+  function styleLabel(mode) {
+    return mode === CLASSIC ? '原版' : mode === FIREWORKS ? '烟花' : '黑胶';
+  }
+
+  function updateStyleSheet() {
+    var root = $('#fv14'); if (!root) return;
+    var mode = pref();
+    var name = $('[data-style-name]', root);
+    if (name) name.textContent = styleLabel(mode);
+    $all('.fv-sheet-item', root).forEach(function (b) {
+      b.classList.toggle('on', b.dataset.style === mode);
+    });
+  }
+
+  function closeFireworks() {
+    try {
+      if (window.FluidStd2027 && FluidStd2027.closeFireworks) FluidStd2027.closeFireworks();
+    } catch (e) {}
+  }
+
+  function openFireworks() {
+    try {
+      if (window.FluidStd2027 && FluidStd2027.openFireworks) FluidStd2027.openFireworks();
+    } catch (e) {}
+  }
+
+  function selectStyle(mode) {
+    setPref(mode);
+    setSheet(false);
+    updateStyleSheet();
+    if (mode === CLASSIC) {
+      switchToClassic();
+    } else if (mode === FIREWORKS) {
+      hide();
+      openFireworks();
+    } else {
+      closeFireworks();
+      show();
+    }
+  }
+
   function frame(now) {
     rafId = requestAnimationFrame(frame);
     var root = $('#fv14');
@@ -480,6 +544,8 @@
 
   function show() {
     var root = $('#fv14'); if (!root) return;
+    closeFireworks();
+    updateStyleSheet();
     root.classList.add('show');
     root.setAttribute('aria-hidden', 'false');
     document.body.classList.add('fv14-open');
@@ -495,6 +561,7 @@
 
   function hide() {
     var root = $('#fv14'); if (!root) return;
+    setSheet(false);
     root.classList.remove('show', 'lyrics-open');
     root.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('fv14-open');
@@ -506,6 +573,7 @@
 
   function switchToClassic() {
     setPref(CLASSIC);
+    closeFireworks();
     hide();
   }
 
@@ -534,7 +602,7 @@
     btn.id = 'fv14Entry';
     btn.type = 'button';
     btn.className = 'fv14-entry';
-    btn.textContent = '黑胶 V1';
+    btn.textContent = '播放样式';
     btn.addEventListener('click', function () {
       setPref(VINYL);
       show();
@@ -563,19 +631,24 @@
     }
 
     var player = $('#player');
+    var wasPlayerOn = !!(player && player.classList.contains('on'));
     if (player && window.MutationObserver) {
       new MutationObserver(function () {
         injectEntry();
-        if (player.classList.contains('on')) {
-          if (pref() === VINYL) show();
-          else hide();
-        } else {
-          hide();
-        }
+        var on = player.classList.contains('on');
+        var mode = pref();
+        if (on && !wasPlayerOn && mode === FIREWORKS) openFireworks();
+        if (on && mode === VINYL) show();
+        else if (mode !== VINYL) hide();
+        if (!on) hide();
+        wasPlayerOn = on;
       }).observe(player, { attributes: true, attributeFilter: ['class'] });
     }
     injectEntry();
-    if (player && player.classList.contains('on') && pref() === VINYL) show();
+    if (player && player.classList.contains('on')) {
+      if (pref() === VINYL) show();
+      if (pref() === FIREWORKS) openFireworks();
+    }
   }
 
   function boot() {
