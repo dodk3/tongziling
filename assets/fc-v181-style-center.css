@@ -1,6 +1,9 @@
 /* Fluid Cloud V18.1 · 卡片式播放器样式中心 */
 #fv14 .fv-sheet.fv181-center{
   max-width:760px;
+  max-height:calc(100dvh - 18px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
   padding:12px 18px max(22px,env(safe-area-inset-bottom));
   background:
     radial-gradient(520px 260px at 50% -80px,rgba(255,224,170,.18),transparent 70%),
@@ -114,3 +117,20 @@
 }
 html[data-theme="dark"] .fc-sh-entry .fc-sh-go{color:#ffe0ea;background:rgba(255,255,255,.12)}
 @media(max-width:560px){.fc-sh-entry{padding:11px 12px}.fc-sh-entry small{max-width:210px}}
+
+/* 站内树洞覆盖层：不跳走、不打断主播放器 */
+#fcShelterLayer{
+  position:fixed;inset:0;z-index:100060;background:#0d0912;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .22s ease,visibility .22s ease;
+}
+#fcShelterLayer.show{opacity:1;visibility:visible;pointer-events:auto}
+#fcShelterLayer iframe{display:block;width:100%;height:100%;border:0;background:#120d16}
+body.fc-shelter-open{overflow:hidden}
+body.fc-shelter-open #player,
+body.fc-shelter-open .tabbar,
+body.fc-shelter-open #mini,
+body.fc-shelter-open #fv14,
+body.fc-shelter-open .fc-fw,
+body.fc-shelter-open #fcMvLayer{visibility:hidden!important}
+@media(prefers-reduced-motion:reduce){#fcShelterLayer{transition:none}}

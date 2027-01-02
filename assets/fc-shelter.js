@@ -292,6 +292,16 @@
     document.querySelectorAll('.sh-panel').forEach(function (p) { p.hidden = p.dataset.panel !== tab; });
   }
 
+  var backLink = document.querySelector('.sh-back');
+  if (backLink && window.parent !== window) {
+    backLink.textContent = '↓ 关闭树洞';
+    backLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      stopAll();
+      try { window.parent.postMessage({ type: 'fc-shelter-close' }, '*'); } catch (err) {}
+    });
+  }
+
   document.getElementById('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('[data-tab]'); if (b) switchTab(b.dataset.tab);
   });
