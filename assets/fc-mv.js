@@ -1280,6 +1280,25 @@
       var pt = document.getElementById('ptOpen');
       if (pt && pt.parentNode === times) times.insertBefore(b, pt); else times.appendChild(b);
     }
+    var pcSide = document.querySelector('#player .pc-side.end');
+    if (pcSide && !document.getElementById('fcMvPc')) {
+      var pc = document.createElement('button');
+      pc.id = 'fcMvPc';
+      pc.type = 'button';
+      pc.className = 'ib fc-mv-pc-btn';
+      pc.hidden = true;
+      pc.setAttribute('aria-label', '打开当前歌曲 MV');
+      pc.title = 'MV';
+      pc.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/></svg>';
+      pc.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var s = App.current ? App.current() : null;
+        if (!s) { if (window.FluidMV) FluidMV.toast('先播放一首歌'); return; }
+        openLayer(s);
+      });
+      var vol = pcSide.querySelector('.vol');
+      if (vol) pcSide.insertBefore(pc, vol); else pcSide.appendChild(pc);
+    }
     var mini = document.getElementById('mini');
     if (mini && !document.getElementById('fcMvMini')) {
       var m = document.createElement('button');
@@ -1299,7 +1318,7 @@
     }
   }
   function setEntryVisible(visible) {
-    ['fcMvEntry', 'fcMvMini'].forEach(function (id) {
+    ['fcMvEntry', 'fcMvMini', 'fcMvPc'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.hidden = !visible;
     });

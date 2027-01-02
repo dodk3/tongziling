@@ -124,7 +124,15 @@
 #fcMvEntry i{width:6px;height:6px;border-radius:50%;background:linear-gradient(135deg,#ff5f8f,#8b7cff)}
 #fcMvMini{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:inherit}
 #fcMvMini svg{width:18px;height:18px}
-#fcMvEntry[hidden],#fcMvMini[hidden]{display:none!important}
+#fcMvEntry[hidden],#fcMvMini[hidden],#fcMvPc[hidden]{display:none!important}
+#fcMvPc svg{width:21px;height:21px}
+@media(min-width:900px){
+  #fcMvEntry{display:none!important}
+  #fcMvPc:not([hidden]){display:grid}
+}
+@media(max-width:899px){
+  #fcMvPc{display:none!important}
+}
 
 @media(max-width:560px){
   .mv-top{gap:8px;padding-left:11px;padding-right:11px}
