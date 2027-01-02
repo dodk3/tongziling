@@ -748,48 +748,6 @@ body.fv14-open #mini { display: none !important; }
 #fv14.lyrics-open .fv-lrc-line em { display: none; }
 #fv14.lyrics-open .fv-controls { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
 
-.fv-sheet-mask {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  align-items: flex-end;
-  background: rgba(28, 17, 5, .42);
-  backdrop-filter: blur(8px);
-}
-#fv14 .fv-sheet-mask[hidden] { display: none; }
-.fv-sheet {
-  width: 100%;
-  padding: 10px 18px max(22px, env(safe-area-inset-bottom));
-  border-radius: 28px 28px 0 0;
-  background: rgba(42, 29, 16, .86);
-  border-top: 1px solid rgba(255,255,255,.16);
-  box-shadow: 0 -24px 60px rgba(0,0,0,.32);
-}
-.fv-sheet-grip { width: 42px; height: 4px; border-radius: 99px; background: rgba(255,255,255,.28); margin: 0 auto 14px; }
-.fv-sheet-title { font-size: 13px; color: rgba(255,255,255,.58); margin: 0 4px 10px; }
-.fv-sheet-item {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 15px 14px;
-  margin-top: 8px;
-  border-radius: 18px;
-  text-align: left;
-  background: rgba(255,255,255,.08);
-  border: 1px solid rgba(255,255,255,.10);
-}
-.fv-sheet-item b { font-size: 16px; }
-.fv-sheet-item span { font-size: 12px; color: rgba(255,255,255,.56); }
-.fv-sheet-item.on {
-  background: rgba(255,239,205,.92);
-  border-color: transparent;
-  color: #3a260d;
-}
-.fv-sheet-item.on span { color: rgba(58,38,13,.62); }
-
 @media (min-width: 820px) {
   .fv-style-open { font-size: 14px; }
   .fv-stage { height: min(68vh, 620px); min-height: 500px; }
@@ -803,8 +761,6 @@ body.fv14-open #mini { display: none !important; }
   #fv14.is-playing .fv-arm { transform: scale(1.28) rotate(-9deg); }
   #fv14.lyrics-open .fv-lrc-line { font-size: 23px; }
   #fv14.lyrics-open .fv-lrc-line.on { font-size: 30px; }
-  .fv-sheet-mask { align-items: center; justify-content: center; }
-  .fv-sheet { max-width: 460px; border-radius: 28px; }
 }
 
 @media (max-height: 720px) and (max-width: 819px) {

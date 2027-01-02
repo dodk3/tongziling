@@ -1,7 +1,7 @@
 /* Fluid Cloud · 离线外壳
    策略：页面与脚本「网络优先 + 缓存兜底」，图片字体「缓存优先」。
    这样断网能开，联网永远拿最新，不会被旧缓存卡住版本。 */
-var CACHE = 'liuti-v181-181-shelter-treehole';
+var CACHE = 'liuti-v182-style-redo';
 var SHELL = [
   './',
   './index.html',
@@ -53,8 +53,13 @@ var SHELL = [
   './assets/fc-v14-search.js',
   './assets/fc-v18-stability.css',
   './assets/fc-v18-stability.js',
-  './assets/fc-v181-style-center.css',
-  './assets/fc-v181-style-center.js',
+  './assets/fc-shelter-embed.css',
+  './assets/fc-shelter-embed.js',
+  './assets/fc-style-center.css',
+  './assets/fc-style-center.js',
+  './assets/style-previews/classic.jpg',
+  './assets/style-previews/vinyl.jpg',
+  './assets/style-previews/fireworks.jpg',
   './assets/fc-shelter.css',
   './assets/fc-shelter.js',
   './assets/fc-shelter-data.js',
