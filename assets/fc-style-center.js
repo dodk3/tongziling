@@ -9,37 +9,37 @@
     {
       id: 'classic', name: '原版', en: 'Classic',
       desc: '经典播放器布局，保留歌词、评论与全部原有控制。',
-      components: ['Original Player'], img: 'assets/style-previews/classic.jpg', accent: '#b8c4ff'
+      components: ['Original Player'], img: 'assets/style-previews/classic.jpg?v=191', accent: '#b8c4ff'
     },
     {
       id: 'aurora', name: '流光', en: 'Aurora',
       desc: '居中封面与歌词，底部悬浮玻璃底座，随封面取色的流体渐变。',
-      components: ['LyricPlayer', 'MeshGradientRenderer'], img: 'assets/style-previews/aurora.jpg', accent: '#ffae78'
+      components: ['LyricPlayer', 'MeshGradientRenderer'], img: 'assets/style-previews/aurora.jpg?v=191', accent: '#ffae78'
     },
     {
       id: 'titanium', name: '钛空', en: 'Titanium',
       desc: '冷银双栏布局，左侧唱片封面，右侧大字歌词与细线控制台。',
-      components: ['LyricPlayer', 'TitaniumRenderer'], img: 'assets/style-previews/titanium.jpg', accent: '#b6c6e8'
+      components: ['LyricPlayer', 'TitaniumRenderer'], img: 'assets/style-previews/titanium.jpg?v=191', accent: '#b6c6e8'
     },
     {
       id: 'prism', name: '幻彩', en: 'Prism',
       desc: '专辑取色铺满全屏，小封面浮标与超大歌词，沉浸感最强。',
-      components: ['LyricPlayer', 'PixiRenderer'], img: 'assets/style-previews/prism.jpg', accent: '#ff86bd'
+      components: ['LyricPlayer', 'PixiRenderer'], img: 'assets/style-previews/prism.jpg?v=191', accent: '#ff86bd'
     },
     {
       id: 'glass', name: '浮窗', en: 'Glass',
       desc: '专辑取色隔离背景，一整块毛玻璃浮层卡片，封面与歌词分列两侧。',
-      components: ['LyricPlayer', 'IsolationRenderer'], img: 'assets/style-previews/glass.jpg', accent: '#93d8ff'
+      components: ['LyricPlayer', 'IsolationRenderer'], img: 'assets/style-previews/glass.jpg?v=191', accent: '#93d8ff'
     },
     {
       id: 'mono', name: '墨白', en: 'Mono',
       desc: '去掉封面与装饰，只留黑白排版和超大 AMLL 歌词。',
-      components: ['LyricPlayer'], img: 'assets/style-previews/mono.jpg', accent: '#f4f4f5'
+      components: ['LyricPlayer'], img: 'assets/style-previews/mono.jpg?v=191', accent: '#f4f4f5'
     },
     {
       id: 'fireworks', name: '烟花', en: 'Fireworks',
       desc: '2027 城市夜空舞台，烟花随节奏绽放，可点屏幕燃放。',
-      components: ['Fireworks Stage'], img: 'assets/style-previews/fireworks.jpg', accent: '#ffd166'
+      components: ['Fireworks Stage'], img: 'assets/style-previews/fireworks.jpg?v=191', accent: '#ffd166'
     }
   ];
 
