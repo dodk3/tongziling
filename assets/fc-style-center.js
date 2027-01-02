@@ -54,7 +54,7 @@
             MODES.map(function (m) {
               return '<button type="button" class="fsc-card" role="radio" aria-checked="false" data-mode="' + m.id + '">' +
                 '<span class="fsc-shot">' +
-                  '<img src="' + m.img + '" alt="' + m.name + '样式预览" loading="lazy" decoding="async">' +
+                  '<img src="' + m.img + '" alt="' + m.name + '样式预览" decoding="async">' +
                   '<i class="fsc-check">✓</i>' +
                 '</span>' +
                 '<span class="fsc-meta">' +
